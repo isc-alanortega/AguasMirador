@@ -10,27 +10,14 @@
 else if (_data is not null)
 {
     <MudStack Spacing="4">
-        @* Filtros del Tab 1 *@
         <MudPaper Class="pa-3 glass-card" Elevation="0">
             <MudGrid Spacing="2" AlignItems="Center">
                 <MudItem xs="12" md="5">
                     <MudButtonGroup Class="flex-wrap">
-                        <MudButton Size="Size.Small"
-                                   Variant="@ChipVariant(TipoPeriodoDashboard.Hoy)"
-                                   Color="Color.Primary"
-                                   OnClick="@(() => CambiarPeriodo(TipoPeriodoDashboard.Hoy))">Hoy</MudButton>
-                        <MudButton Size="Size.Small"
-                                   Variant="@ChipVariant(TipoPeriodoDashboard.EstaSemana)"
-                                   Color="Color.Primary"
-                                   OnClick="@(() => CambiarPeriodo(TipoPeriodoDashboard.EstaSemana))">Esta semana</MudButton>
-                        <MudButton Size="Size.Small"
-                                   Variant="@ChipVariant(TipoPeriodoDashboard.EsteMes)"
-                                   Color="Color.Primary"
-                                   OnClick="@(() => CambiarPeriodo(TipoPeriodoDashboard.EsteMes))">Este mes</MudButton>
-                        <MudButton Size="Size.Small"
-                                   Variant="@ChipVariant(TipoPeriodoDashboard.Personalizado)"
-                                   Color="Color.Primary"
-                                   OnClick="@(() => CambiarPeriodo(TipoPeriodoDashboard.Personalizado))">Personalizado</MudButton>
+                        <MudButton Size="Size.Small" Variant="@ChipVariant(TipoPeriodoDashboard.Hoy)" Color="Color.Primary" OnClick="@(() => CambiarPeriodo(TipoPeriodoDashboard.Hoy))">Hoy</MudButton>
+                        <MudButton Size="Size.Small" Variant="@ChipVariant(TipoPeriodoDashboard.EstaSemana)" Color="Color.Primary" OnClick="@(() => CambiarPeriodo(TipoPeriodoDashboard.EstaSemana))">Esta semana</MudButton>
+                        <MudButton Size="Size.Small" Variant="@ChipVariant(TipoPeriodoDashboard.EsteMes)" Color="Color.Primary" OnClick="@(() => CambiarPeriodo(TipoPeriodoDashboard.EsteMes))">Este mes</MudButton>
+                        <MudButton Size="Size.Small" Variant="@ChipVariant(TipoPeriodoDashboard.Personalizado)" Color="Color.Primary" OnClick="@(() => CambiarPeriodo(TipoPeriodoDashboard.Personalizado))">Personalizado</MudButton>
                     </MudButtonGroup>
                 </MudItem>
 
@@ -62,29 +49,29 @@ else if (_data is not null)
                 </MudItem>
                 <MudItem xs="12" md="1" Class="d-flex justify-end">
                     <MudTooltip Text="Actualizar / Regenerar análisis IA">
-                        <MudIconButton Icon="@Icons.Material.Filled.Autorenew"
-                                       Color="Color.Primary"
-                                       Disabled="_cargando"
-                                       OnClick="RecargarAsync" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Autorenew" Color="Color.Primary" Disabled="_cargando" OnClick="RecargarAsync" />
                     </MudTooltip>
                 </MudItem>
             </MudGrid>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-                Alcance: @_filtro.vchEtiquetaPeriodo · datos simulados (mock)
-            </MudText>
+            <div class="d-flex align-center justify-space-between flex-wrap gap-2 mt-2">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    Alcance: @_filtro.vchEtiquetaPeriodo · datos simulados
+                </MudText>
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Class="ma-0">
+                    Última sync Handy: @_data.dtUltimaSyncHandy.ToString("HH:mm") (hace @MinutosDesdeSync() min)
+                </MudChip>
+            </div>
         </MudPaper>
 
-        @* KPIs *@
         <MudGrid>
             @foreach (var kpi in _data.Kpis)
             {
-                <MudItem xs="12" sm="6" lg="4" xl="2">
+                <MudItem xs="12" sm="6" lg="4" xl="3">
                     <KpiPulseCard Kpi="kpi" />
                 </MudItem>
             }
         </MudGrid>
 
-        @* Gráficas *@
         <MudGrid>
             <MudItem xs="12" lg="8">
                 <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
@@ -92,7 +79,7 @@ else if (_data is not null)
                         @(_data.bGranularidadPorHora ? "Progreso hora por hora" : "Progreso día por día")
                     </MudText>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3">
-                        Barras = venta · línea = devoluciones/mermas · punteado conceptual = periodo anterior
+                        Venta · Devolución (return) · Merma (ullage) · Periodo anterior
                     </MudText>
                     <MudChart T="double"
                               ChartType="ChartType.Line"
@@ -107,36 +94,47 @@ else if (_data is not null)
                 <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
                     <MudText Typo="Typo.h6" Class="mb-1">Ventas y merma por ruta</MudText>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3">
-                        Primaria = venta · secundaria = devolución
+                        Primaria = venta · secundaria = merma
                     </MudText>
                     <HorizontalBarList Items="_data.VentasPorRuta" MostrarSecundario="true" EsMoneda="true" />
                 </MudPaper>
             </MudItem>
         </MudGrid>
 
-        @* Narrativa IA *@
         <ResumenIaCard Resumen="_data.ResumenIa" />
 
-        @* Alertas *@
         <MudPaper Class="pa-4 glass-card" Elevation="0">
-            <MudText Typo="Typo.h6" Class="mb-3">Radar rápido de alertas</MudText>
+            <div class="d-flex justify-space-between align-center mb-3">
+                <MudText Typo="Typo.h6" Class="mb-0">Radar rápido de alertas</MudText>
+                <MudChip T="string" Size="Size.Small" Color="Color.Error" Class="ma-0">
+                    @_data.Alertas.Count(a => a.Estado == EstadoAlertaMock.Abierta) abiertas
+                </MudChip>
+            </div>
             <MudStack Spacing="2">
                 @foreach (var alerta in _data.Alertas)
                 {
-                    <MudPaper Class="pa-3 alerta-row" Elevation="0">
+                    <MudPaper Class="pa-3 alerta-row" Elevation="0" Style="@(alerta.Estado != EstadoAlertaMock.Abierta ? "opacity:0.55;" : null)">
                         <div class="d-flex align-center justify-space-between flex-wrap gap-2">
                             <div class="d-flex align-start gap-2" style="flex: 1;">
                                 <MudChip T="string" Size="Size.Small" Color="@ColorSeveridad(alerta.vchSeveridad)" Class="ma-0">
                                     @alerta.vchSeveridad
                                 </MudChip>
                                 <div>
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@alerta.vchCategoria</MudText>
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@alerta.vchCategoria · @alerta.Estado</MudText>
                                     <MudText Typo="Typo.body2">@alerta.vchDescripcion</MudText>
                                 </div>
                             </div>
-                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary">
-                                @alerta.vchAccion
-                            </MudButton>
+                            @if (alerta.Estado == EstadoAlertaMock.Abierta)
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
+                                           OnClick="@(() => AtenderAlertaAsync(alerta.iIdAlerta))">
+                                    Atender
+                                </MudButton>
+                            }
+                            else
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Success" Class="ma-0">Atendida</MudChip>
+                            }
                         </div>
                     </MudPaper>
                 }

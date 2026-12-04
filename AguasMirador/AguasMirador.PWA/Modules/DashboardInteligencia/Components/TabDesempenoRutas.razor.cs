@@ -8,7 +8,7 @@ using MudBlazor;
 namespace AguasMirador.PWA.Modules.DashboardInteligencia.Components;
 
 /// <summary>
-/// Tab 3 mock: ranking, geocerca, motivos sin venta y coaching de IA.
+/// Tab 3 mock: ranking, meta, km, geocerca, motivos sin venta y coaching IA.
 /// </summary>
 public partial class TabDesempenoRutas : ComponentBase
 {

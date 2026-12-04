@@ -19,31 +19,22 @@ else if (_data is not null)
                     </MudText>
                 </MudItem>
                 <MudItem xs="12" md="4">
-                    <MudSelect T="HorizonteMercado"
-                               Label="Horizonte interno"
-                               Value="_horizonte"
-                               ValueChanged="OnHorizonteChanged"
-                               Variant="Variant.Outlined"
-                               Margin="Margin.Dense"
-                               Dense="true">
+                    <MudSelect T="HorizonteMercado" Label="Horizonte interno" Value="_horizonte" ValueChanged="OnHorizonteChanged"
+                               Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
                         <MudSelectItem T="HorizonteMercado" Value="HorizonteMercado.Ultimos30Dias">Últimos 30 días</MudSelectItem>
                         <MudSelectItem T="HorizonteMercado" Value="HorizonteMercado.Ultimos90Dias">Últimos 90 días</MudSelectItem>
                         <MudSelectItem T="HorizonteMercado" Value="HorizonteMercado.ComparativaAnioAnterior">Comparativa año anterior</MudSelectItem>
                     </MudSelect>
                 </MudItem>
                 <MudItem xs="12" md="3" Class="d-flex justify-md-end">
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.TravelExplore"
-                               Disabled="_cargando"
-                               OnClick="RegenerarEstudioAsync">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.TravelExplore"
+                               Disabled="_cargando" OnClick="RegenerarEstudioAsync">
                         Actualizar estudio hoy
                     </MudButton>
                 </MudItem>
             </MudGrid>
         </MudPaper>
 
-        @* Radar temporada / clima / insumos *@
         <MudGrid>
             @foreach (var op in _data.Oportunidades)
             {
@@ -64,28 +55,22 @@ else if (_data is not null)
             }
         </MudGrid>
 
-        @* Cruce ventas + mermas *@
         <MudGrid>
             <MudItem xs="12" lg="6">
                 <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
-                    <MudText Typo="Typo.h6" Class="mb-1">Sabores: litros vs. merma</MudText>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3">
-                        Rentabilidad operativa cruzada con tendencia de mercado (mock)
-                    </MudText>
-                    <MudChart T="double"
-                              ChartType="ChartType.Bar"
-                              ChartSeries="_seriesSabores"
-                              XAxisLabels="_labelsSabores"
-                              Width="100%"
-                              Height="300px"
-                              ChartOptions="_chartOptions" />
+                    <MudText Typo="Typo.h6" Class="mb-1">Sabores: litros vs. merma / devolución</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3">Merma = ullage · Devolución = return</MudText>
+                    <MudChart T="double" ChartType="ChartType.Bar" ChartSeries="_seriesSabores" XAxisLabels="_labelsSabores"
+                              Width="100%" Height="280px" ChartOptions="_chartOptions" />
                     <div class="mt-3">
                         @foreach (var s in _data.Sabores)
                         {
-                            <div class="d-flex justify-space-between align-center py-1">
+                            <div class="d-flex justify-space-between align-center py-1 flex-wrap gap-1">
                                 <MudText Typo="Typo.body2">@s.vchSabor</MudText>
-                                <div class="d-flex align-center gap-2">
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@s.dcLitrosVendidos.ToString("N0") L · merma @s.dcPctMerma.ToString("0.0")%</MudText>
+                                <div class="d-flex align-center gap-2 flex-wrap">
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                        @s.dcLitrosVendidos.ToString("N0") L · merma @s.dcPctMerma.ToString("0.0")% · dev @s.dcPctDevolucion.ToString("0.0")%
+                                    </MudText>
                                     <MudChip T="string" Size="Size.Small" Color="@ColorTendencia(s.vchTendencia)" Class="ma-0">@s.vchTendencia</MudChip>
                                 </div>
                             </div>
@@ -112,22 +97,51 @@ else if (_data is not null)
             </MudItem>
         </MudGrid>
 
-        @* Competencia + plan de acción *@
+        <MudPaper Class="pa-4 glass-card" Elevation="0">
+            <MudText Typo="Typo.h6" Class="mb-1">Pronóstico de demanda 7 días</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3">
+                Litros esperados vs. producción sugerida (clima + temporada + historial)
+            </MudText>
+            <MudTable Items="_data.Pronostico7Dias" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm">
+                <HeaderContent>
+                    <MudTh>Sabor</MudTh>
+                    <MudTh>Pronóstico L</MudTh>
+                    <MudTh>Producción sugerida L</MudTh>
+                    <MudTh>Motivo</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Sabor">@context.vchSabor</MudTd>
+                    <MudTd DataLabel="Pronóstico">@context.dcLitrosPronosticados.ToString("N0")</MudTd>
+                    <MudTd DataLabel="Producción">
+                        <MudText Typo="Typo.body2" Style="@(context.dcLitrosSugeridosProduccion < context.dcLitrosPronosticados ? "color:#B45309;font-weight:600;" : null)">
+                            @context.dcLitrosSugeridosProduccion.ToString("N0")
+                        </MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Motivo">@context.vchMotivo</MudTd>
+                </RowTemplate>
+            </MudTable>
+        </MudPaper>
+
         <MudGrid>
-            <MudItem xs="12" md="4">
+            <MudItem xs="12" md="5">
                 <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
-                    <MudText Typo="Typo.h6" Class="mb-3">Tendencias de presentación</MudText>
+                    <MudText Typo="Typo.h6" Class="mb-1">Precios de insumos (7 días)</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3">Tendencia mock limón / jamaica / tamarindo / azúcar</MudText>
+                    <MudChart T="double" ChartType="ChartType.Line" ChartSeries="_seriesInsumos" XAxisLabels="_labelsInsumos"
+                              Width="100%" Height="260px" ChartOptions="_chartOptions" />
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
+                    <MudText Typo="Typo.h6" Class="mb-3">Tendencias presentación</MudText>
                     <MudList T="string" Dense="true">
                         @foreach (var t in _data.TendenciasPresentacion)
                         {
                             <MudListItem T="string" Icon="@Icons.Material.Filled.LocalDrink">@t</MudListItem>
                         }
                     </MudList>
-                </MudPaper>
-            </MudItem>
-            <MudItem xs="12" md="4">
-                <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
-                    <MudText Typo="Typo.h6" Class="mb-3">Estrategias de competencia</MudText>
+                    <MudDivider Class="my-3" />
+                    <MudText Typo="Typo.h6" Class="mb-3">Competencia</MudText>
                     <MudList T="string" Dense="true">
                         @foreach (var e in _data.EstrategiasCompetencia)
                         {
@@ -138,19 +152,45 @@ else if (_data is not null)
             </MudItem>
             <MudItem xs="12" md="4">
                 <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
-                    <MudText Typo="Typo.h6" Class="mb-3">Plan de acción sugerido</MudText>
+                    <MudText Typo="Typo.h6" Class="mb-3">Plan de acción (aprobar / descartar)</MudText>
                     <MudStack Spacing="2">
                         @foreach (var a in _data.PlanAccion)
                         {
                             <MudPaper Class="pa-3" Style="background: rgba(165,10,58,.04); border-radius: 10px;" Elevation="0">
-                                <MudText Typo="Typo.subtitle2">@a.vchMeta</MudText>
+                                <div class="d-flex justify-space-between align-start gap-2 mb-1">
+                                    <MudText Typo="Typo.subtitle2">@a.vchMeta</MudText>
+                                    <MudChip T="string" Size="Size.Small" Color="@ColorEstado(a.Estado)" Class="ma-0">@a.Estado</MudChip>
+                                </div>
                                 <MudText Typo="Typo.caption" Class="mud-text-secondary">@a.vchProducto · @a.vchSegmento</MudText>
                                 <MudText Typo="Typo.body2" Class="mt-1">“@a.vchMensajePromo”</MudText>
+                                @if (a.Estado == EstadoRecomendacionMock.Pendiente)
+                                {
+                                    <div class="d-flex gap-2 mt-2">
+                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success"
+                                                   OnClick="@(() => CambiarEstadoAsync(a.iIdRecomendacion, EstadoRecomendacionMock.Aprobada))">Aprobar</MudButton>
+                                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default"
+                                                   OnClick="@(() => CambiarEstadoAsync(a.iIdRecomendacion, EstadoRecomendacionMock.Descartada))">Descartar</MudButton>
+                                    </div>
+                                }
                             </MudPaper>
                         }
                     </MudStack>
                 </MudPaper>
             </MudItem>
         </MudGrid>
+
+        <MudPaper Class="pa-4 glass-card" Elevation="0">
+            <MudText Typo="Typo.h6" Class="mb-3">Historial de estudios</MudText>
+            <MudStack Spacing="2">
+                @foreach (var h in _data.HistorialEstudios)
+                {
+                    <MudPaper Class="pa-3 alerta-row" Elevation="0">
+                        <MudText Typo="Typo.subtitle2">@h.dtGenerado.ToString("dd/MM/yyyy HH:mm") · @h.vchHorizonte</MudText>
+                        <MudText Typo="Typo.body2" Class="mb-1">@h.vchResumen</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Fuentes: @string.Join(" · ", h.Fuentes)</MudText>
+                    </MudPaper>
+                }
+            </MudStack>
+        </MudPaper>
     </MudStack>
 }

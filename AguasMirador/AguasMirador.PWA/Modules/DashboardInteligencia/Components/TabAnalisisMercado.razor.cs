@@ -8,7 +8,7 @@ using MudBlazor;
 namespace AguasMirador.PWA.Modules.DashboardInteligencia.Components;
 
 /// <summary>
-/// Tab 2 mock: temporada, materias primas, cruce ventas/mermas y plan comercial.
+/// Tab 2 mock: temporada, insumos, pronóstico 7 días, plan accionable e historial de estudios.
 /// </summary>
 public partial class TabAnalisisMercado : ComponentBase
 {
@@ -23,12 +23,13 @@ public partial class TabAnalisisMercado : ComponentBase
 
     private List<ChartSeries<double>> _seriesSabores = new();
     private string[] _labelsSabores = Array.Empty<string>();
+    private List<ChartSeries<double>> _seriesInsumos = new();
+    private string[] _labelsInsumos = Array.Empty<string>();
     private readonly ChartOptions _chartOptions = new();
 
     /// <inheritdoc />
     protected override async Task OnParametersSetAsync()
     {
-        // Carga diferida: el estudio de mercado no corre en cada segundo al abrir el módulo.
         if (!_yaCargado)
         {
             _yaCargado = true;
@@ -44,6 +45,12 @@ public partial class TabAnalisisMercado : ComponentBase
 
     private async Task RegenerarEstudioAsync() => await CargarAsync(regenerar: true);
 
+    private async Task CambiarEstadoAsync(int iId, EstadoRecomendacionMock estado)
+    {
+        await MockService.CambiarEstadoAccionAsync(iId, estado);
+        await CargarAsync(regenerar: false);
+    }
+
     private async Task CargarAsync(bool regenerar)
     {
         _cargando = true;
@@ -51,7 +58,6 @@ public partial class TabAnalisisMercado : ComponentBase
         {
             _data = await MockService.GetAnalisisMercadoAsync(_horizonte, regenerar);
             _labelsSabores = _data.Sabores.Select(x => x.vchSabor).ToArray();
-            // Solo litros en la gráfica; el % merma se lee en la lista inferior para no mezclar escalas.
             _seriesSabores =
             [
                 new ChartSeries<double>
@@ -60,6 +66,22 @@ public partial class TabAnalisisMercado : ComponentBase
                     Data = _data.Sabores.Select(x => (double)x.dcLitrosVendidos).ToArray()
                 }
             ];
+
+            _labelsInsumos = _data.PreciosInsumo
+                .Select(x => x.vchEtiquetaFecha)
+                .Distinct()
+                .ToArray();
+
+            _seriesInsumos = _data.PreciosInsumo
+                .GroupBy(x => x.vchInsumo)
+                .Select(g => new ChartSeries<double>
+                {
+                    Name = g.Key,
+                    Data = _labelsInsumos
+                        .Select(fecha => (double)(g.FirstOrDefault(p => p.vchEtiquetaFecha == fecha)?.mPrecio ?? 0))
+                        .ToArray()
+                })
+                .ToList();
         }
         finally
         {
@@ -79,5 +101,13 @@ public partial class TabAnalisisMercado : ComponentBase
         "Alta" => Color.Error,
         "Media" => Color.Warning,
         _ => Color.Info
+    };
+
+    private static Color ColorEstado(EstadoRecomendacionMock estado) => estado switch
+    {
+        EstadoRecomendacionMock.Aprobada => Color.Success,
+        EstadoRecomendacionMock.Ejecutada => Color.Info,
+        EstadoRecomendacionMock.Descartada => Color.Default,
+        _ => Color.Warning
     };
 }

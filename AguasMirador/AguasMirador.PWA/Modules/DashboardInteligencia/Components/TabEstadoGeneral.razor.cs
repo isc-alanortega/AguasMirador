@@ -8,11 +8,11 @@ using MudBlazor;
 namespace AguasMirador.PWA.Modules.DashboardInteligencia.Components;
 
 /// <summary>
-/// Tab 1 mock: termómetro ejecutivo (KPIs, gráficas, narrativa IA y alertas).
+/// Tab 1 mock: termómetro ejecutivo con KPIs profesionales, frescura Handy y alertas atendibles.
 /// </summary>
 public partial class TabEstadoGeneral : ComponentBase
 {
-    /// <summary>Servicio mock inyectado desde la página contenedora o DI.</summary>
+    /// <summary>Servicio mock inyectado desde la página contenedora.</summary>
     [Parameter, EditorRequired]
     public MockDashboardService MockService { get; set; } = default!;
 
@@ -38,6 +38,9 @@ public partial class TabEstadoGeneral : ComponentBase
     private Variant ChipVariant(TipoPeriodoDashboard tipo) =>
         _filtro.TipoPeriodo == tipo ? Variant.Filled : Variant.Outlined;
 
+    private int MinutosDesdeSync() =>
+        _data is null ? 0 : Math.Max(0, (int)(DateTime.Now - _data.dtUltimaSyncHandy).TotalMinutes);
+
     private async Task CambiarPeriodo(TipoPeriodoDashboard tipo)
     {
         var ruta = _filtro.iIdRuta;
@@ -53,8 +56,7 @@ public partial class TabEstadoGeneral : ComponentBase
         _fechaInicioUi = value;
         if (_filtro.TipoPeriodo == TipoPeriodoDashboard.Personalizado)
         {
-            _filtro = MockService.ResolverPeriodo(TipoPeriodoDashboard.Personalizado, _fechaInicioUi, _fechaFinUi);
-            await RecargarAsync();
+            await SyncPersonalizadoAsync();
         }
     }
 
@@ -63,9 +65,18 @@ public partial class TabEstadoGeneral : ComponentBase
         _fechaFinUi = value;
         if (_filtro.TipoPeriodo == TipoPeriodoDashboard.Personalizado)
         {
-            _filtro = MockService.ResolverPeriodo(TipoPeriodoDashboard.Personalizado, _fechaInicioUi, _fechaFinUi);
-            await RecargarAsync();
+            await SyncPersonalizadoAsync();
         }
+    }
+
+    private async Task SyncPersonalizadoAsync()
+    {
+        var ruta = _filtro.iIdRuta;
+        var vendedor = _filtro.iIdVendedor;
+        _filtro = MockService.ResolverPeriodo(TipoPeriodoDashboard.Personalizado, _fechaInicioUi, _fechaFinUi);
+        _filtro.iIdRuta = ruta;
+        _filtro.iIdVendedor = vendedor;
+        await RecargarAsync();
     }
 
     private async Task OnRutaChanged(int value)
@@ -80,15 +91,17 @@ public partial class TabEstadoGeneral : ComponentBase
         await RecargarAsync();
     }
 
-    /// <summary>
-    /// Simula refresco de KPIs + regeneración de narrativa IA.
-    /// </summary>
+    private async Task AtenderAlertaAsync(int iIdAlerta)
+    {
+        await MockService.AtenderAlertaAsync(iIdAlerta);
+        await RecargarAsync();
+    }
+
     private async Task RecargarAsync()
     {
         _cargando = true;
         try
         {
-            // Preserve ruta/vendedor across ResolverPeriodo rebuilds
             var ruta = _filtro.iIdRuta;
             var vendedor = _filtro.iIdVendedor;
             _filtro = MockService.ResolverPeriodo(_filtro.TipoPeriodo, _fechaInicioUi, _fechaFinUi);
@@ -121,8 +134,13 @@ public partial class TabEstadoGeneral : ComponentBase
             },
             new ChartSeries<double>
             {
-                Name = "Devoluciones",
+                Name = "Devolución",
                 Data = _data.SerieVentasDevoluciones.Select(x => (double)x.mDevolucion).ToArray()
+            },
+            new ChartSeries<double>
+            {
+                Name = "Merma",
+                Data = _data.SerieVentasDevoluciones.Select(x => (double)x.mMerma).ToArray()
             },
             new ChartSeries<double>
             {

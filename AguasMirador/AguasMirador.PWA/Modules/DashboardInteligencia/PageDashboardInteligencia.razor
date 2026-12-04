@@ -6,7 +6,7 @@
         <div>
             <MudText Typo="Typo.h5" Class="mb-0">Inteligencia Comercial</MudText>
             <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                Dashboard ejecutivo mock — Aguas Frescas El Mirador (preventa, ruta y mercado)
+                Dashboard administrativo con IA — Aguas Frescas El Mirador (mock Fase 1)
             </MudText>
         </div>
         <MudChip T="string" Color="Color.Warning" Variant="Variant.Outlined" Size="Size.Small" Class="ma-0">
@@ -27,6 +27,12 @@
         </MudTabPanel>
         <MudTabPanel Text="Desempeño Rutas" Icon="@Icons.Material.Filled.Groups">
             <TabDesempenoRutas MockService="MockService" />
+        </MudTabPanel>
+        <MudTabPanel Text="Clientes y Crecimiento" Icon="@Icons.Material.Filled.Storefront">
+            <TabClientesCrecimiento MockService="MockService" />
+        </MudTabPanel>
+        <MudTabPanel Text="Bitácora IA" Icon="@Icons.Material.Filled.AutoAwesome">
+            <TabBitacoraIa MockService="MockService" />
         </MudTabPanel>
     </MudTabs>
 </div>

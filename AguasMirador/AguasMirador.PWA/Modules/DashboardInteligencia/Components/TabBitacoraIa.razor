@@ -1,0 +1,109 @@
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Models
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Services
+
+@if (_cargando && _data is null)
+{
+    <div class="d-flex justify-center pa-8">
+        <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+    </div>
+}
+else if (_data is not null)
+{
+    <MudStack Spacing="4">
+        <MudPaper Class="pa-3 glass-card" Elevation="0">
+            <div class="d-flex justify-space-between align-center flex-wrap gap-2">
+                <div>
+                    <MudText Typo="Typo.subtitle1" Class="mb-0">Bitácora IA y récords del negocio</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        Historial de análisis, impacto de recomendaciones y marcas históricas
+                    </MudText>
+                </div>
+                <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Class="ma-0">
+                    Costo IA del mes: $@_data.mCostoIaAcumuladoMes.ToString("0.00")
+                </MudChip>
+            </div>
+        </MudPaper>
+
+        <MudPaper Class="pa-4 glass-card" Elevation="0">
+            <MudText Typo="Typo.h6" Class="mb-3">Análisis generados</MudText>
+            <MudStack Spacing="2">
+                @foreach (var a in _data.Analisis)
+                {
+                    <MudPaper Class="pa-3 alerta-row" Elevation="0">
+                        <div class="d-flex justify-space-between align-start flex-wrap gap-2">
+                            <div style="flex:1;">
+                                <div class="d-flex align-center gap-2 mb-1 flex-wrap">
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Class="ma-0">@a.vchTipo</MudChip>
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                        @a.dtGenerado.ToString("dd/MM/yyyy HH:mm") · @a.vchAlcance · @a.vchModelo · $@a.mCostoEstimado.ToString("0.00")
+                                    </MudText>
+                                </div>
+                                <MudText Typo="Typo.body2">@a.vchResumen</MudText>
+                            </div>
+                            <div class="d-flex gap-1">
+                                <MudIconButton Icon="@Icons.Material.Filled.ThumbUp"
+                                               Color="@(a.bUtil == true ? Color.Success : Color.Default)"
+                                               Size="Size.Small"
+                                               OnClick="@(() => MarcarUtilAsync(a.iIdAnalisis, true))" />
+                                <MudIconButton Icon="@Icons.Material.Filled.ThumbDown"
+                                               Color="@(a.bUtil == false ? Color.Error : Color.Default)"
+                                               Size="Size.Small"
+                                               OnClick="@(() => MarcarUtilAsync(a.iIdAnalisis, false))" />
+                            </div>
+                        </div>
+                    </MudPaper>
+                }
+            </MudStack>
+        </MudPaper>
+
+        <MudGrid>
+            <MudItem xs="12" lg="6">
+                <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
+                    <MudText Typo="Typo.h6" Class="mb-3">Recomendaciones e impacto</MudText>
+                    <MudTable Items="_data.Recomendaciones" Dense="true" Hover="true">
+                        <HeaderContent>
+                            <MudTh>Acción</MudTh>
+                            <MudTh>Estado</MudTh>
+                            <MudTh>Impacto</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd>
+                                <MudText Typo="Typo.subtitle2" Class="mb-0">@context.vchAccion</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@context.vchProducto · @context.vchMetrica</MudText>
+                            </MudTd>
+                            <MudTd>
+                                <MudChip T="string" Size="Size.Small" Color="@ColorEstado(context.Estado)" Class="ma-0">@context.Estado</MudChip>
+                            </MudTd>
+                            <MudTd>
+                                @(context.dcImpactoPct.HasValue ? $"+{context.dcImpactoPct:0.0}%" : "Pendiente medición")
+                            </MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" lg="6">
+                <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
+                    <MudText Typo="Typo.h6" Class="mb-3">Récords del negocio</MudText>
+                    <MudGrid>
+                        @foreach (var r in _data.Records)
+                        {
+                            <MudItem xs="12" sm="6">
+                                <MudPaper Class="pa-3 record-card" Elevation="0">
+                                    <div class="d-flex align-center gap-2 mb-1">
+                                        <MudAvatar Size="Size.Small" Style="background: rgba(165,10,58,.12); color: #A50A3A;">
+                                            <MudIcon Icon="@r.vchIcono" Size="Size.Small" />
+                                        </MudAvatar>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@r.dtFecha.ToString("dd/MM/yyyy")</MudText>
+                                    </div>
+                                    <MudText Typo="Typo.subtitle2" Class="mb-0">@r.vchTitulo</MudText>
+                                    <MudText Typo="Typo.h5" Class="mb-1">@r.vchValor</MudText>
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@r.vchDetalle</MudText>
+                                </MudPaper>
+                            </MudItem>
+                        }
+                    </MudGrid>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    </MudStack>
+}

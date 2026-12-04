@@ -48,13 +48,8 @@ else if (_data is not null)
                     </MudSelect>
                 </MudItem>
                 <MudItem xs="12" md="2">
-                    <MudSelect T="CriterioRankingDesempeno"
-                               Label="Ordenar por"
-                               Value="_criterio"
-                               ValueChanged="OnCriterioChanged"
-                               Variant="Variant.Outlined"
-                               Margin="Margin.Dense"
-                               Dense="true">
+                    <MudSelect T="CriterioRankingDesempeno" Label="Ordenar por" Value="_criterio" ValueChanged="OnCriterioChanged"
+                               Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
                         <MudSelectItem T="CriterioRankingDesempeno" Value="CriterioRankingDesempeno.MayorVenta">Mayor venta</MudSelectItem>
                         <MudSelectItem T="CriterioRankingDesempeno" Value="CriterioRankingDesempeno.MayorEfectividad">Mayor efectividad</MudSelectItem>
                         <MudSelectItem T="CriterioRankingDesempeno" Value="CriterioRankingDesempeno.MenorMerma">Menor % merma</MudSelectItem>
@@ -80,14 +75,14 @@ else if (_data is not null)
             <MudItem xs="12" lg="7">
                 <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
                     <MudText Typo="Typo.h6" Class="mb-1">Venta vs. merma por ruta</MudText>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3">Compara facturación y producto regresado</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3">Incluye avance vs. meta en el detalle</MudText>
                     <HorizontalBarList Items="_data.VentaVsMermaPorRuta" MostrarSecundario="true" EsMoneda="true" />
                 </MudPaper>
             </MudItem>
             <MudItem xs="12" lg="5">
                 <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
                     <MudText Typo="Typo.h6" Class="mb-1">Motivos sin venta</MudText>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3">Distribución de visitas no convertidas</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3">Resultados no efectivos (visitResult)</MudText>
                     <HorizontalBarList Items="_data.MotivosSinVenta" MostrarSecundario="false" EsMoneda="false" />
                 </MudPaper>
             </MudItem>
@@ -100,11 +95,11 @@ else if (_data is not null)
                     <MudTh>Vendedor / Ruta</MudTh>
                     <MudTh>Visitados</MudTh>
                     <MudTh>Pedidos / Venta</MudTh>
+                    <MudTh>Meta</MudTh>
                     <MudTh>Efectividad</MudTh>
-                    <MudTh>Ticket</MudTh>
-                    <MudTh>Merma</MudTh>
+                    <MudTh>Merma / Dev</MudTh>
                     <MudTh>Cobranza</MudTh>
-                    <MudTh>Geocerca</MudTh>
+                    <MudTh>Km / Geocerca</MudTh>
                     <MudTh>Estatus</MudTh>
                 </HeaderContent>
                 <RowTemplate>
@@ -115,16 +110,19 @@ else if (_data is not null)
                     <MudTd DataLabel="Visitados">@context.iClientesVisitados / @context.iClientesAsignados</MudTd>
                     <MudTd DataLabel="Pedidos">
                         <MudText Typo="Typo.body2" Class="mb-0">@context.iPedidos · $@context.mVenta.ToString("N0")</MudText>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Meta @context.dcPctAvanceMeta.ToString("0")%</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Ticket $@context.mTicketPromedio.ToString("N0")</MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Meta">
+                        <MudText Typo="Typo.body2">@context.dcPctAvanceMeta.ToString("0")%</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">$@context.mMeta.ToString("N0")</MudText>
                     </MudTd>
                     <MudTd DataLabel="Efectividad">@context.dcEfectividadPct.ToString("0.0")%</MudTd>
-                    <MudTd DataLabel="Ticket">$@context.mTicketPromedio.ToString("N0")</MudTd>
                     <MudTd DataLabel="Merma">
-                        <MudText Typo="Typo.body2">@context.dcPctMerma.ToString("0.0")% · $@context.mMerma.ToString("N0")</MudText>
+                        <MudText Typo="Typo.body2">M @context.dcPctMerma.ToString("0.0")% · D $@context.mDevolucion.ToString("N0")</MudText>
                     </MudTd>
                     <MudTd DataLabel="Cobranza">$@context.mCobranza.ToString("N0")</MudTd>
-                    <MudTd DataLabel="Geocerca">
-                        <MudText Typo="Typo.body2" Class="mb-0">@context.dcPctGeocercaOk.ToString("0")%</MudText>
+                    <MudTd DataLabel="Km">
+                        <MudText Typo="Typo.body2" Class="mb-0">@context.dcKmRecorridos.ToString("0") km · @context.dcPctGeocercaOk.ToString("0")%</MudText>
                         <MudText Typo="Typo.caption" Class="mud-text-secondary">@context.iMinutosVisitaPromedio min/visita</MudText>
                     </MudTd>
                     <MudTd DataLabel="Estatus">
@@ -133,6 +131,50 @@ else if (_data is not null)
                 </RowTemplate>
             </MudTable>
         </MudPaper>
+
+        @if (_filtro.iIdVendedor > 0)
+        {
+            <MudGrid>
+                <MudItem xs="12" md="6">
+                    <MudPaper Class="pa-4 glass-card" Elevation="0">
+                        <MudText Typo="Typo.h6" Class="mb-3">Top clientes del vendedor</MudText>
+                        <MudTable Items="_data.ClientesTop" Dense="true" Hover="true">
+                            <HeaderContent>
+                                <MudTh>Cliente</MudTh>
+                                <MudTh>Segmento</MudTh>
+                                <MudTh>Venta</MudTh>
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd>@context.vchCliente</MudTd>
+                                <MudTd>@context.vchSegmento</MudTd>
+                                <MudTd>$@context.mVenta.ToString("N0")</MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <MudPaper Class="pa-4 glass-card" Elevation="0">
+                        <MudText Typo="Typo.h6" Class="mb-3">Dejaron de comprarle</MudText>
+                        <MudTable Items="_data.ClientesDejaronDeComprar" Dense="true" Hover="true">
+                            <HeaderContent>
+                                <MudTh>Cliente</MudTh>
+                                <MudTh>Días sin compra</MudTh>
+                                <MudTh>Estado</MudTh>
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd>@context.vchCliente</MudTd>
+                                <MudTd>@context.iDiasSinCompra</MudTd>
+                                <MudTd>
+                                    <MudChip T="string" Size="Size.Small" Color="@(context.vchEstado == "Perdido" ? Color.Error : Color.Warning)" Class="ma-0">
+                                        @context.vchEstado
+                                    </MudChip>
+                                </MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+        }
 
         <ResumenIaCard Resumen="_data.CoachingIa" />
     </MudStack>

@@ -240,3 +240,10 @@ code {
 .desempeno-table {
     background: transparent;
 }
+
+.record-card {
+    background: rgba(248, 250, 252, 0.95);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 12px;
+    height: 100%;
+}
