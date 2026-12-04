@@ -1,0 +1,30 @@
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Models
+
+<MudPaper Class="pa-4 kpi-pulse-card" Elevation="0">
+    <div class="d-flex justify-space-between align-start mb-2">
+        <MudText Typo="Typo.caption" Class="kpi-label">@Kpi.vchTitulo</MudText>
+        <MudAvatar Size="Size.Small" Style="@($"background:{Kpi.vchColorAccent}22; color:{Kpi.vchColorAccent};")">
+            <MudIcon Icon="@Kpi.vchIcono" Size="Size.Small" />
+        </MudAvatar>
+    </div>
+
+    <MudText Typo="Typo.h4" Class="kpi-value mb-1">@Kpi.vchValorPrincipal</MudText>
+    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@Kpi.vchSubtitulo</MudText>
+
+    <div class="d-flex align-center gap-2 flex-wrap">
+        <MudChip T="string"
+                 Size="Size.Small"
+                 Variant="Variant.Filled"
+                 Color="@(Kpi.dcVariacionPct >= 0 ? Color.Success : Color.Error)"
+                 Class="ma-0">
+            @(Kpi.dcVariacionPct >= 0 ? "+" : "")@Kpi.dcVariacionPct.ToString("0.0")%
+        </MudChip>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">@Kpi.vchEtiquetaContextual</MudText>
+    </div>
+</MudPaper>
+
+@code {
+    /// <summary>Datos de la tarjeta KPI.</summary>
+    [Parameter, EditorRequired]
+    public KpiPulsoMock Kpi { get; set; } = new();
+}

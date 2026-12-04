@@ -1,0 +1,34 @@
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Models
+
+<MudPaper Class="pa-4 glass-card resumen-ia-card" Elevation="0">
+    <div class="d-flex justify-space-between align-start flex-wrap gap-2 mb-3">
+        <div>
+            <MudText Typo="Typo.overline" Class="mud-text-secondary">Lectura ejecutiva del periodo</MudText>
+            <MudText Typo="Typo.h6" Class="mb-0">@Resumen.vchTituloRango</MudText>
+        </div>
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="ma-0">
+            Generado @Resumen.dtUltimaGeneracion.ToString("dd/MM/yyyy HH:mm")
+        </MudChip>
+    </div>
+
+    <MudStack Spacing="3">
+        <div class="ia-bullet">
+            <MudText Typo="Typo.subtitle2" Class="mb-1">1. Cómo estuvo la venta</MudText>
+            <MudText Typo="Typo.body2">@Resumen.vchComoEstuvoLaVenta</MudText>
+        </div>
+        <div class="ia-bullet">
+            <MudText Typo="Typo.subtitle2" Class="mb-1">2. Qué llamó la atención</MudText>
+            <MudText Typo="Typo.body2">@Resumen.vchQueLlamoLaAtencion</MudText>
+        </div>
+        <div class="ia-bullet">
+            <MudText Typo="Typo.subtitle2" Class="mb-1">3. Qué conviene hacer</MudText>
+            <MudText Typo="Typo.body2">@Resumen.vchQueConvieneHacer</MudText>
+        </div>
+    </MudStack>
+</MudPaper>
+
+@code {
+    /// <summary>Narrativa IA mock a mostrar.</summary>
+    [Parameter, EditorRequired]
+    public ResumenIaMock Resumen { get; set; } = new();
+}

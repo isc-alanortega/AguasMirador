@@ -1,0 +1,63 @@
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Models
+
+@if (Items is null || Items.Count == 0)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">Sin datos para el filtro.</MudText>
+}
+else
+{
+    var max = Items.Max(x => Math.Max(x.mValorPrincipal, x.mValorSecundario));
+    if (max <= 0) { max = 1; }
+
+    <MudStack Spacing="3">
+        @foreach (var item in Items)
+        {
+            var pctPrincipal = (double)(item.mValorPrincipal / max * 100m);
+            var pctSecundario = MostrarSecundario ? (double)(item.mValorSecundario / max * 100m) : 0;
+
+            <div>
+                <div class="d-flex justify-space-between align-center mb-1">
+                    <div>
+                        <MudText Typo="Typo.subtitle2" Class="mb-0">@item.vchEtiqueta</MudText>
+                        @if (!string.IsNullOrWhiteSpace(item.vchDetalle))
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@item.vchDetalle</MudText>
+                        }
+                    </div>
+                    <MudText Typo="Typo.subtitle2">
+                        @FormatoPrincipal(item.mValorPrincipal)
+                        @if (MostrarSecundario)
+                        {
+                            <span class="mud-text-secondary"> · @FormatoSecundario(item.mValorSecundario)</span>
+                        }
+                    </MudText>
+                </div>
+                <MudProgressLinear Color="Color.Primary" Value="@pctPrincipal" Class="mb-1" Rounded="true" Size="Size.Medium" />
+                @if (MostrarSecundario)
+                {
+                    <MudProgressLinear Color="Color.Warning" Value="@pctSecundario" Rounded="true" Size="Size.Small" />
+                }
+            </div>
+        }
+    </MudStack>
+}
+
+@code {
+    /// <summary>Barras a renderizar.</summary>
+    [Parameter]
+    public IList<BarraComparativaMock>? Items { get; set; }
+
+    /// <summary>Si true, muestra la segunda métrica (ej. merma) debajo.</summary>
+    [Parameter]
+    public bool MostrarSecundario { get; set; } = true;
+
+    /// <summary>Prefijo/formato del valor principal (moneda o unidades).</summary>
+    [Parameter]
+    public bool EsMoneda { get; set; } = true;
+
+    private string FormatoPrincipal(decimal valor) =>
+        EsMoneda ? $"${valor:N0}" : valor.ToString("N0");
+
+    private string FormatoSecundario(decimal valor) =>
+        EsMoneda ? $"merma ${valor:N0}" : valor.ToString("N0");
+}

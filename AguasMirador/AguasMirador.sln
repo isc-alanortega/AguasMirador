@@ -9,8 +9,6 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "AguasMirador.PWA", "AguasMi
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "AguasMirador.Share", "AguasMirador.Share\AguasMirador.Share.csproj", "{26BE2A75-691C-4F9E-9D12-53D1AF3C3AA1}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EngramaCoreStandar", "..\EngramaCoreStandar\EngramaCoreStandar\EngramaCoreStandar.csproj", "{BEA1EED7-D539-4379-91BE-CCE5CBB54EA2}"
-EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -57,18 +55,6 @@ Global
 		{26BE2A75-691C-4F9E-9D12-53D1AF3C3AA1}.Release|x64.Build.0 = Release|Any CPU
 		{26BE2A75-691C-4F9E-9D12-53D1AF3C3AA1}.Release|x86.ActiveCfg = Release|Any CPU
 		{26BE2A75-691C-4F9E-9D12-53D1AF3C3AA1}.Release|x86.Build.0 = Release|Any CPU
-		{BEA1EED7-D539-4379-91BE-CCE5CBB54EA2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{BEA1EED7-D539-4379-91BE-CCE5CBB54EA2}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{BEA1EED7-D539-4379-91BE-CCE5CBB54EA2}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{BEA1EED7-D539-4379-91BE-CCE5CBB54EA2}.Debug|x64.Build.0 = Debug|Any CPU
-		{BEA1EED7-D539-4379-91BE-CCE5CBB54EA2}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{BEA1EED7-D539-4379-91BE-CCE5CBB54EA2}.Debug|x86.Build.0 = Debug|Any CPU
-		{BEA1EED7-D539-4379-91BE-CCE5CBB54EA2}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{BEA1EED7-D539-4379-91BE-CCE5CBB54EA2}.Release|Any CPU.Build.0 = Release|Any CPU
-		{BEA1EED7-D539-4379-91BE-CCE5CBB54EA2}.Release|x64.ActiveCfg = Release|Any CPU
-		{BEA1EED7-D539-4379-91BE-CCE5CBB54EA2}.Release|x64.Build.0 = Release|Any CPU
-		{BEA1EED7-D539-4379-91BE-CCE5CBB54EA2}.Release|x86.ActiveCfg = Release|Any CPU
-		{BEA1EED7-D539-4379-91BE-CCE5CBB54EA2}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -181,3 +181,62 @@ code {
     border-radius: 8px;
     transition: background 0.3s ease;
 }
+
+/* Dashboard Inteligencia Comercial (mock UI) */
+.dashboard-inteligencia {
+    max-width: 1400px;
+    margin: 0 auto;
+}
+
+.dashboard-inner-tabs .mud-tab {
+    text-transform: none;
+    font-weight: 600;
+}
+
+.kpi-pulse-card {
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 14px;
+    height: 100%;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.kpi-pulse-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+.kpi-label {
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #64748b;
+    font-weight: 600;
+}
+
+.kpi-value {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #0f172a;
+}
+
+.resumen-ia-card {
+    border-left: 4px solid #A50A3A;
+}
+
+.ia-bullet {
+    padding-left: 0.25rem;
+}
+
+.alerta-row {
+    background: rgba(248, 250, 252, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 10px;
+}
+
+.oportunidad-card {
+    border-top: 3px solid #A50A3A;
+}
+
+.desempeno-table {
+    background: transparent;
+}

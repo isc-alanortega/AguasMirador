@@ -7,6 +7,7 @@ using MudBlazor.Services;
 
 using AguasMirador.PWA;
 using AguasMirador.PWA.Helpers;
+using AguasMirador.PWA.Modules.DashboardInteligencia.Services;
 using AguasMirador.PWA.Shared.Workspace;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
@@ -29,5 +30,8 @@ builder.Services.AddEngramaDependenciesBlazor();
 
 /*Workspace Service for tab management*/
 builder.Services.AddSingleton<WorkspaceService>();
+
+/*Dashboard ejecutivo — servicio mock (Fase 1 UI sin API real)*/
+builder.Services.AddScoped<MockDashboardService>();
 
 await builder.Build().RunAsync();

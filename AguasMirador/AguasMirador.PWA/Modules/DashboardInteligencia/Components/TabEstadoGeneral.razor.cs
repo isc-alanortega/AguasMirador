@@ -1,0 +1,141 @@
+using AguasMirador.PWA.Modules.DashboardInteligencia.Models;
+using AguasMirador.PWA.Modules.DashboardInteligencia.Services;
+
+using Microsoft.AspNetCore.Components;
+
+using MudBlazor;
+
+namespace AguasMirador.PWA.Modules.DashboardInteligencia.Components;
+
+/// <summary>
+/// Tab 1 mock: termómetro ejecutivo (KPIs, gráficas, narrativa IA y alertas).
+/// </summary>
+public partial class TabEstadoGeneral : ComponentBase
+{
+    /// <summary>Servicio mock inyectado desde la página contenedora o DI.</summary>
+    [Parameter, EditorRequired]
+    public MockDashboardService MockService { get; set; } = default!;
+
+    private FiltroDashboardMock _filtro = new();
+    private EstadoGeneralMock? _data;
+    private bool _cargando;
+    private DateTime? _fechaInicioUi;
+    private DateTime? _fechaFinUi;
+
+    private List<ChartSeries<double>> _seriesChart = new();
+    private string[] _xLabels = Array.Empty<string>();
+    private readonly ChartOptions _chartOptions = new();
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        _filtro = MockService.ResolverPeriodo(TipoPeriodoDashboard.Hoy);
+        _fechaInicioUi = _filtro.dtFechaInicio;
+        _fechaFinUi = _filtro.dtFechaFin;
+        await RecargarAsync();
+    }
+
+    private Variant ChipVariant(TipoPeriodoDashboard tipo) =>
+        _filtro.TipoPeriodo == tipo ? Variant.Filled : Variant.Outlined;
+
+    private async Task CambiarPeriodo(TipoPeriodoDashboard tipo)
+    {
+        var ruta = _filtro.iIdRuta;
+        var vendedor = _filtro.iIdVendedor;
+        _filtro = MockService.ResolverPeriodo(tipo, _fechaInicioUi, _fechaFinUi);
+        _filtro.iIdRuta = ruta;
+        _filtro.iIdVendedor = vendedor;
+        await RecargarAsync();
+    }
+
+    private async Task OnInicioChanged(DateTime? value)
+    {
+        _fechaInicioUi = value;
+        if (_filtro.TipoPeriodo == TipoPeriodoDashboard.Personalizado)
+        {
+            _filtro = MockService.ResolverPeriodo(TipoPeriodoDashboard.Personalizado, _fechaInicioUi, _fechaFinUi);
+            await RecargarAsync();
+        }
+    }
+
+    private async Task OnFinChanged(DateTime? value)
+    {
+        _fechaFinUi = value;
+        if (_filtro.TipoPeriodo == TipoPeriodoDashboard.Personalizado)
+        {
+            _filtro = MockService.ResolverPeriodo(TipoPeriodoDashboard.Personalizado, _fechaInicioUi, _fechaFinUi);
+            await RecargarAsync();
+        }
+    }
+
+    private async Task OnRutaChanged(int value)
+    {
+        _filtro.iIdRuta = value;
+        await RecargarAsync();
+    }
+
+    private async Task OnVendedorChanged(int value)
+    {
+        _filtro.iIdVendedor = value;
+        await RecargarAsync();
+    }
+
+    /// <summary>
+    /// Simula refresco de KPIs + regeneración de narrativa IA.
+    /// </summary>
+    private async Task RecargarAsync()
+    {
+        _cargando = true;
+        try
+        {
+            // Preserve ruta/vendedor across ResolverPeriodo rebuilds
+            var ruta = _filtro.iIdRuta;
+            var vendedor = _filtro.iIdVendedor;
+            _filtro = MockService.ResolverPeriodo(_filtro.TipoPeriodo, _fechaInicioUi, _fechaFinUi);
+            _filtro.iIdRuta = ruta;
+            _filtro.iIdVendedor = vendedor;
+
+            _data = await MockService.GetEstadoGeneralAsync(_filtro);
+            ArmarSerie();
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private void ArmarSerie()
+    {
+        if (_data is null)
+        {
+            return;
+        }
+
+        _xLabels = _data.SerieVentasDevoluciones.Select(x => x.vchEtiqueta).ToArray();
+        _seriesChart =
+        [
+            new ChartSeries<double>
+            {
+                Name = "Venta",
+                Data = _data.SerieVentasDevoluciones.Select(x => (double)x.mVenta).ToArray()
+            },
+            new ChartSeries<double>
+            {
+                Name = "Devoluciones",
+                Data = _data.SerieVentasDevoluciones.Select(x => (double)x.mDevolucion).ToArray()
+            },
+            new ChartSeries<double>
+            {
+                Name = "Periodo anterior",
+                Data = _data.SerieVentasDevoluciones.Select(x => (double)x.mPeriodoAnterior).ToArray()
+            }
+        ];
+    }
+
+    private static Color ColorSeveridad(string severidad) => severidad switch
+    {
+        "Alta" => Color.Error,
+        "Media" => Color.Warning,
+        _ => Color.Info
+    };
+}

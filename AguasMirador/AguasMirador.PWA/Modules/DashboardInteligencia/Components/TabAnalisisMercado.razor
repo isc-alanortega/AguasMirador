@@ -1,0 +1,156 @@
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Models
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Services
+
+@if (_cargando && _data is null)
+{
+    <div class="d-flex justify-center pa-8">
+        <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+    </div>
+}
+else if (_data is not null)
+{
+    <MudStack Spacing="4">
+        <MudPaper Class="pa-3 glass-card" Elevation="0">
+            <MudGrid Spacing="2" AlignItems="Center">
+                <MudItem xs="12" md="5">
+                    <MudText Typo="Typo.subtitle1" Class="mb-0">Análisis de mercado e inteligencia comercial</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        Actualizado @_data.dtUltimoEstudio.ToString("dddd, d 'de' MMMM 'de' yyyy HH:mm", new System.Globalization.CultureInfo("es-MX"))
+                    </MudText>
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudSelect T="HorizonteMercado"
+                               Label="Horizonte interno"
+                               Value="_horizonte"
+                               ValueChanged="OnHorizonteChanged"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Dense="true">
+                        <MudSelectItem T="HorizonteMercado" Value="HorizonteMercado.Ultimos30Dias">Últimos 30 días</MudSelectItem>
+                        <MudSelectItem T="HorizonteMercado" Value="HorizonteMercado.Ultimos90Dias">Últimos 90 días</MudSelectItem>
+                        <MudSelectItem T="HorizonteMercado" Value="HorizonteMercado.ComparativaAnioAnterior">Comparativa año anterior</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" md="3" Class="d-flex justify-md-end">
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.TravelExplore"
+                               Disabled="_cargando"
+                               OnClick="RegenerarEstudioAsync">
+                        Actualizar estudio hoy
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        @* Radar temporada / clima / insumos *@
+        <MudGrid>
+            @foreach (var op in _data.Oportunidades)
+            {
+                <MudItem xs="12" md="4">
+                    <MudPaper Class="pa-4 glass-card oportunidad-card" Elevation="0" Style="height: 100%;">
+                        <div class="d-flex align-center gap-2 mb-2">
+                            <MudAvatar Style="background: rgba(165,10,58,.12); color: #A50A3A;">
+                                <MudIcon Icon="@op.vchIcono" />
+                            </MudAvatar>
+                            <div>
+                                <MudText Typo="Typo.subtitle1" Class="mb-0">@op.vchTitulo</MudText>
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="ma-0">@op.vchEtiqueta</MudChip>
+                            </div>
+                        </div>
+                        <MudText Typo="Typo.body2">@op.vchCuerpo</MudText>
+                    </MudPaper>
+                </MudItem>
+            }
+        </MudGrid>
+
+        @* Cruce ventas + mermas *@
+        <MudGrid>
+            <MudItem xs="12" lg="6">
+                <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
+                    <MudText Typo="Typo.h6" Class="mb-1">Sabores: litros vs. merma</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3">
+                        Rentabilidad operativa cruzada con tendencia de mercado (mock)
+                    </MudText>
+                    <MudChart T="double"
+                              ChartType="ChartType.Bar"
+                              ChartSeries="_seriesSabores"
+                              XAxisLabels="_labelsSabores"
+                              Width="100%"
+                              Height="300px"
+                              ChartOptions="_chartOptions" />
+                    <div class="mt-3">
+                        @foreach (var s in _data.Sabores)
+                        {
+                            <div class="d-flex justify-space-between align-center py-1">
+                                <MudText Typo="Typo.body2">@s.vchSabor</MudText>
+                                <div class="d-flex align-center gap-2">
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@s.dcLitrosVendidos.ToString("N0") L · merma @s.dcPctMerma.ToString("0.0")%</MudText>
+                                    <MudChip T="string" Size="Size.Small" Color="@ColorTendencia(s.vchTendencia)" Class="ma-0">@s.vchTendencia</MudChip>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" lg="6">
+                <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
+                    <MudText Typo="Typo.h6" Class="mb-3">Diagnóstico cruzado de IA</MudText>
+                    <MudStack Spacing="3">
+                        @foreach (var d in _data.Diagnosticos)
+                        {
+                            <MudPaper Class="pa-3 alerta-row" Elevation="0">
+                                <div class="d-flex align-center gap-2 mb-1">
+                                    <MudChip T="string" Size="Size.Small" Color="@ColorSeveridad(d.vchSeveridad)" Class="ma-0">@d.vchCaso</MudChip>
+                                    <MudText Typo="Typo.subtitle2" Class="mb-0">@d.vchTitulo</MudText>
+                                </div>
+                                <MudText Typo="Typo.body2">@d.vchRecomendacion</MudText>
+                            </MudPaper>
+                        }
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        @* Competencia + plan de acción *@
+        <MudGrid>
+            <MudItem xs="12" md="4">
+                <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
+                    <MudText Typo="Typo.h6" Class="mb-3">Tendencias de presentación</MudText>
+                    <MudList T="string" Dense="true">
+                        @foreach (var t in _data.TendenciasPresentacion)
+                        {
+                            <MudListItem T="string" Icon="@Icons.Material.Filled.LocalDrink">@t</MudListItem>
+                        }
+                    </MudList>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" md="4">
+                <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
+                    <MudText Typo="Typo.h6" Class="mb-3">Estrategias de competencia</MudText>
+                    <MudList T="string" Dense="true">
+                        @foreach (var e in _data.EstrategiasCompetencia)
+                        {
+                            <MudListItem T="string" Icon="@Icons.Material.Filled.Campaign">@e</MudListItem>
+                        }
+                    </MudList>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" md="4">
+                <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
+                    <MudText Typo="Typo.h6" Class="mb-3">Plan de acción sugerido</MudText>
+                    <MudStack Spacing="2">
+                        @foreach (var a in _data.PlanAccion)
+                        {
+                            <MudPaper Class="pa-3" Style="background: rgba(165,10,58,.04); border-radius: 10px;" Elevation="0">
+                                <MudText Typo="Typo.subtitle2">@a.vchMeta</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@a.vchProducto · @a.vchSegmento</MudText>
+                                <MudText Typo="Typo.body2" Class="mt-1">“@a.vchMensajePromo”</MudText>
+                            </MudPaper>
+                        }
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    </MudStack>
+}
