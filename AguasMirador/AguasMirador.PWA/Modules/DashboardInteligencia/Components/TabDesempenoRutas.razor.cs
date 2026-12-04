@@ -1,4 +1,4 @@
-using AguasMirador.PWA.Modules.DashboardInteligencia.Models;
+﻿using AguasMirador.PWA.Modules.DashboardInteligencia.Models;
 using AguasMirador.PWA.Modules.DashboardInteligencia.Services;
 
 using Microsoft.AspNetCore.Components;
@@ -12,9 +12,9 @@ namespace AguasMirador.PWA.Modules.DashboardInteligencia.Components;
 /// </summary>
 public partial class TabDesempenoRutas : ComponentBase
 {
-    /// <summary>Servicio mock del dashboard.</summary>
+    /// <summary>Servicio API del dashboard.</summary>
     [Parameter, EditorRequired]
-    public MockDashboardService MockService { get; set; } = default!;
+    public DashboardApiService ApiService { get; set; } = default!;
 
     private FiltroDashboardMock _filtro = new();
     private DesempenoEquipoMock? _data;
@@ -26,7 +26,7 @@ public partial class TabDesempenoRutas : ComponentBase
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
-        _filtro = MockService.ResolverPeriodo(TipoPeriodoDashboard.EstaSemana);
+        _filtro = ApiService.ResolverPeriodo(TipoPeriodoDashboard.EstaSemana);
         _fechaInicioUi = _filtro.dtFechaInicio;
         _fechaFinUi = _filtro.dtFechaFin;
         await RecargarAsync();
@@ -39,7 +39,7 @@ public partial class TabDesempenoRutas : ComponentBase
     {
         var ruta = _filtro.iIdRuta;
         var vendedor = _filtro.iIdVendedor;
-        _filtro = MockService.ResolverPeriodo(tipo, _fechaInicioUi, _fechaFinUi);
+        _filtro = ApiService.ResolverPeriodo(tipo, _fechaInicioUi, _fechaFinUi);
         _filtro.iIdRuta = ruta;
         _filtro.iIdVendedor = vendedor;
         await RecargarAsync();
@@ -67,7 +67,7 @@ public partial class TabDesempenoRutas : ComponentBase
     {
         var ruta = _filtro.iIdRuta;
         var vendedor = _filtro.iIdVendedor;
-        _filtro = MockService.ResolverPeriodo(TipoPeriodoDashboard.Personalizado, _fechaInicioUi, _fechaFinUi);
+        _filtro = ApiService.ResolverPeriodo(TipoPeriodoDashboard.Personalizado, _fechaInicioUi, _fechaFinUi);
         _filtro.iIdRuta = ruta;
         _filtro.iIdVendedor = vendedor;
         await RecargarAsync();
@@ -96,7 +96,7 @@ public partial class TabDesempenoRutas : ComponentBase
         _cargando = true;
         try
         {
-            _data = await MockService.GetDesempenoAsync(_filtro, _criterio);
+            _data = await ApiService.GetDesempenoAsync(_filtro, _criterio);
         }
         finally
         {

@@ -1,32 +1,37 @@
+@inherits EngramaComponent
+@implements IDisposable
 @using AguasMirador.PWA.Modules.DashboardInteligencia.Components
 @using AguasMirador.PWA.Modules.DashboardInteligencia.Services
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
+@using EngramaCoreStandar.Dapper.Results
 
 <div class="dashboard-inteligencia">
     <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-4">
         <div>
             <MudText Typo="Typo.h5" Class="mb-0">Inteligencia Comercial</MudText>
             <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                Dashboard administrativo con IA — Aguas Frescas El Mirador (mock Fase 1)
+                Dashboard administrativo con IA — Aguas Frescas El Mirador
             </MudText>
         </div>
-        <MudChip T="string" Color="Color.Warning" Variant="Variant.Outlined" Size="Size.Small" Class="ma-0">
-            Modo simulado · sin API real
-        </MudChip>
     </div>
 
-    <MudTabs Elevation="0"
+    <HandySyncPanel Handy="HandySync" OnSincronizado="OnSincronizadoAsync" />
+
+    @* La llave fuerza a re-crear los tabs 1-3 tras una sincronización exitosa para releer datos *@
+    <MudTabs @key="_refreshKey"
+             Elevation="0"
              Rounded="true"
              ApplyEffectsToContainer="true"
              PanelClass="pt-4"
              Class="dashboard-inner-tabs">
         <MudTabPanel Text="Estado General" Icon="@Icons.Material.Filled.Speed">
-            <TabEstadoGeneral MockService="MockService" />
+            <TabEstadoGeneral ApiService="ApiService" />
         </MudTabPanel>
         <MudTabPanel Text="Análisis de Mercado" Icon="@Icons.Material.Filled.TravelExplore">
-            <TabAnalisisMercado MockService="MockService" />
+            <TabAnalisisMercado ApiService="ApiService" />
         </MudTabPanel>
         <MudTabPanel Text="Desempeño Rutas" Icon="@Icons.Material.Filled.Groups">
-            <TabDesempenoRutas MockService="MockService" />
+            <TabDesempenoRutas ApiService="ApiService" />
         </MudTabPanel>
         <MudTabPanel Text="Clientes y Crecimiento" Icon="@Icons.Material.Filled.Storefront">
             <TabClientesCrecimiento MockService="MockService" />
@@ -38,9 +43,44 @@
 </div>
 
 @code {
+    private int _refreshKey;
+
     /// <summary>
-    /// Instancia mock inyectada por el workspace (DynamicComponent Parameter).
+    /// Servicio API (tabs 1-3) inyectado por el workspace (DynamicComponent Parameter).
     /// </summary>
     [Parameter, EditorRequired]
+    public DashboardApiService ApiService { get; set; } = default!;
+
+    /// <summary>Main* de sincronización Handy (panel superior).</summary>
+    [Parameter, EditorRequired]
+    public MainHandySync HandySync { get; set; } = default!;
+
+    /// <summary>Servicio mock que solo alimenta los tabs 4-5 (aún sin API).</summary>
+    [Parameter, EditorRequired]
     public MockDashboardService MockService { get; set; } = default!;
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        // Los tabs no heredan EngramaComponent: los errores de API se muestran aquí
+        ApiService.MensajeError += OnMensajeError;
+    }
+
+    private void OnMensajeError(SeverityMessage mensaje)
+    {
+        ShowSnake(mensaje);
+    }
+
+    private Task OnSincronizadoAsync()
+    {
+        _refreshKey++;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        ApiService.MensajeError -= OnMensajeError;
+    }
 }

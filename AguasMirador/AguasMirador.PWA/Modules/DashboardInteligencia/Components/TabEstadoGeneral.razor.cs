@@ -1,4 +1,4 @@
-using AguasMirador.PWA.Modules.DashboardInteligencia.Models;
+﻿using AguasMirador.PWA.Modules.DashboardInteligencia.Models;
 using AguasMirador.PWA.Modules.DashboardInteligencia.Services;
 
 using Microsoft.AspNetCore.Components;
@@ -12,9 +12,9 @@ namespace AguasMirador.PWA.Modules.DashboardInteligencia.Components;
 /// </summary>
 public partial class TabEstadoGeneral : ComponentBase
 {
-    /// <summary>Servicio mock inyectado desde la página contenedora.</summary>
+    /// <summary>Servicio API del dashboard inyectado desde la página contenedora.</summary>
     [Parameter, EditorRequired]
-    public MockDashboardService MockService { get; set; } = default!;
+    public DashboardApiService ApiService { get; set; } = default!;
 
     private FiltroDashboardMock _filtro = new();
     private EstadoGeneralMock? _data;
@@ -29,7 +29,7 @@ public partial class TabEstadoGeneral : ComponentBase
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
-        _filtro = MockService.ResolverPeriodo(TipoPeriodoDashboard.Hoy);
+        _filtro = ApiService.ResolverPeriodo(TipoPeriodoDashboard.Hoy);
         _fechaInicioUi = _filtro.dtFechaInicio;
         _fechaFinUi = _filtro.dtFechaFin;
         await RecargarAsync();
@@ -45,7 +45,7 @@ public partial class TabEstadoGeneral : ComponentBase
     {
         var ruta = _filtro.iIdRuta;
         var vendedor = _filtro.iIdVendedor;
-        _filtro = MockService.ResolverPeriodo(tipo, _fechaInicioUi, _fechaFinUi);
+        _filtro = ApiService.ResolverPeriodo(tipo, _fechaInicioUi, _fechaFinUi);
         _filtro.iIdRuta = ruta;
         _filtro.iIdVendedor = vendedor;
         await RecargarAsync();
@@ -73,7 +73,7 @@ public partial class TabEstadoGeneral : ComponentBase
     {
         var ruta = _filtro.iIdRuta;
         var vendedor = _filtro.iIdVendedor;
-        _filtro = MockService.ResolverPeriodo(TipoPeriodoDashboard.Personalizado, _fechaInicioUi, _fechaFinUi);
+        _filtro = ApiService.ResolverPeriodo(TipoPeriodoDashboard.Personalizado, _fechaInicioUi, _fechaFinUi);
         _filtro.iIdRuta = ruta;
         _filtro.iIdVendedor = vendedor;
         await RecargarAsync();
@@ -93,7 +93,7 @@ public partial class TabEstadoGeneral : ComponentBase
 
     private async Task AtenderAlertaAsync(int iIdAlerta)
     {
-        await MockService.AtenderAlertaAsync(iIdAlerta);
+        await ApiService.AtenderAlertaAsync(iIdAlerta);
         await RecargarAsync();
     }
 
@@ -104,11 +104,11 @@ public partial class TabEstadoGeneral : ComponentBase
         {
             var ruta = _filtro.iIdRuta;
             var vendedor = _filtro.iIdVendedor;
-            _filtro = MockService.ResolverPeriodo(_filtro.TipoPeriodo, _fechaInicioUi, _fechaFinUi);
+            _filtro = ApiService.ResolverPeriodo(_filtro.TipoPeriodo, _fechaInicioUi, _fechaFinUi);
             _filtro.iIdRuta = ruta;
             _filtro.iIdVendedor = vendedor;
 
-            _data = await MockService.GetEstadoGeneralAsync(_filtro);
+            _data = await ApiService.GetEstadoGeneralAsync(_filtro);
             ArmarSerie();
         }
         finally

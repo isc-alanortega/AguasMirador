@@ -3,6 +3,7 @@
 @using AguasMirador.PWA.Modules.TestModule.Utiles
 @using AguasMirador.PWA.Modules.DashboardInteligencia
 @using AguasMirador.PWA.Modules.DashboardInteligencia.Services
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
 @using EngramaCoreStandar.Servicios
 @using EngramaCoreStandar.Mapper
 @inject WorkspaceService WorkspaceService
@@ -24,7 +25,7 @@
                 <MudCardContent>
                     <MudText Typo="Typo.h6" Class="mb-2">Inteligencia Comercial</MudText>
                     <MudText Typo="Typo.body2" Class="mb-3">
-                        Dashboard mock: Estado General, Análisis de Mercado y Desempeño de Rutas con datos simulados.
+                        Dashboard con datos reales de Handy: Estado General, Análisis de Mercado y Desempeño de Rutas, más sincronización.
                     </MudText>
                     <MudButton Variant="Variant.Filled"
                                Color="Color.Primary"
@@ -79,8 +80,14 @@
             Text = "Inteligencia Comercial",
             TipoControl = typeof(PageDashboardInteligencia),
             EntityId = "dashboard-inteligencia",
+            // Tabs 1-3 y panel Handy usan la API real (Main* creados aquí, como MainTest);
+            // tabs 4-5 siguen con MockDashboardService hasta que exista su API.
             Parameters = new Dictionary<string, object>
             {
+                ["ApiService"] = new DashboardApiService(
+                    new MainDashboardInteligencia(HttpService, ValidaServicioService),
+                    MockDashboardService),
+                ["HandySync"] = new MainHandySync(HttpService, ValidaServicioService),
                 ["MockService"] = MockDashboardService
             }
         };

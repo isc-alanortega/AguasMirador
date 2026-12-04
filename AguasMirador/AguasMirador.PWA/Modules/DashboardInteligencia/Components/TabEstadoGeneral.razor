@@ -1,4 +1,4 @@
-@using AguasMirador.PWA.Modules.DashboardInteligencia.Models
+﻿@using AguasMirador.PWA.Modules.DashboardInteligencia.Models
 @using AguasMirador.PWA.Modules.DashboardInteligencia.Services
 
 @if (_cargando && _data is null)
@@ -33,7 +33,7 @@ else if (_data is not null)
 
                 <MudItem xs="12" sm="6" md="2">
                     <MudSelect T="int" Label="Ruta" Value="_filtro.iIdRuta" ValueChanged="OnRutaChanged" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
-                        @foreach (var r in MockService.Rutas)
+                        @foreach (var r in ApiService.Rutas)
                         {
                             <MudSelectItem T="int" Value="r.iId">@r.vchNombre</MudSelectItem>
                         }
@@ -41,7 +41,7 @@ else if (_data is not null)
                 </MudItem>
                 <MudItem xs="12" sm="6" md="2">
                     <MudSelect T="int" Label="Vendedor" Value="_filtro.iIdVendedor" ValueChanged="OnVendedorChanged" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
-                        @foreach (var v in MockService.Vendedores)
+                        @foreach (var v in ApiService.Vendedores)
                         {
                             <MudSelectItem T="int" Value="v.iId">@v.vchNombre</MudSelectItem>
                         }
@@ -55,10 +55,17 @@ else if (_data is not null)
             </MudGrid>
             <div class="d-flex align-center justify-space-between flex-wrap gap-2 mt-2">
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Alcance: @_filtro.vchEtiquetaPeriodo · datos simulados
+                    Alcance: @_filtro.vchEtiquetaPeriodo · datos Handy / AMIA
                 </MudText>
                 <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Class="ma-0">
-                    Última sync Handy: @_data.dtUltimaSyncHandy.ToString("HH:mm") (hace @MinutosDesdeSync() min)
+                    @if (_data.dtUltimaSyncHandy.Year <= 1900)
+                    {
+                        <text>Handy: sin sincronizar</text>
+                    }
+                    else
+                    {
+                        <text>Última sync Handy: @_data.dtUltimaSyncHandy.ToString("HH:mm") (hace @MinutosDesdeSync() min)</text>
+                    }
                 </MudChip>
             </div>
         </MudPaper>

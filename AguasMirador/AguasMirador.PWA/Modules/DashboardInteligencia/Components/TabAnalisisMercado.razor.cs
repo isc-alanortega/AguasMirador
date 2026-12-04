@@ -1,4 +1,4 @@
-using AguasMirador.PWA.Modules.DashboardInteligencia.Models;
+﻿using AguasMirador.PWA.Modules.DashboardInteligencia.Models;
 using AguasMirador.PWA.Modules.DashboardInteligencia.Services;
 
 using Microsoft.AspNetCore.Components;
@@ -12,9 +12,9 @@ namespace AguasMirador.PWA.Modules.DashboardInteligencia.Components;
 /// </summary>
 public partial class TabAnalisisMercado : ComponentBase
 {
-    /// <summary>Servicio mock del dashboard.</summary>
+    /// <summary>Servicio API del dashboard.</summary>
     [Parameter, EditorRequired]
-    public MockDashboardService MockService { get; set; } = default!;
+    public DashboardApiService ApiService { get; set; } = default!;
 
     private AnalisisMercadoMock? _data;
     private HorizonteMercado _horizonte = HorizonteMercado.Ultimos30Dias;
@@ -47,7 +47,7 @@ public partial class TabAnalisisMercado : ComponentBase
 
     private async Task CambiarEstadoAsync(int iId, EstadoRecomendacionMock estado)
     {
-        await MockService.CambiarEstadoAccionAsync(iId, estado);
+        await ApiService.CambiarEstadoAccionAsync(iId, estado);
         await CargarAsync(regenerar: false);
     }
 
@@ -56,7 +56,7 @@ public partial class TabAnalisisMercado : ComponentBase
         _cargando = true;
         try
         {
-            _data = await MockService.GetAnalisisMercadoAsync(_horizonte, regenerar);
+            _data = await ApiService.GetAnalisisMercadoAsync(_horizonte, regenerar);
             _labelsSabores = _data.Sabores.Select(x => x.vchSabor).ToArray();
             _seriesSabores =
             [
