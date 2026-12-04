@@ -1,0 +1,10 @@
+{
+  "name": "Engrama Template",
+  "short_name": "Engrama",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#A50A3A",
+  "prefer_related_applications": false,
+  "icons": []
+}
