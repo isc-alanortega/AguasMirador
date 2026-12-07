@@ -41,11 +41,13 @@ else if (_data is not null)
                                 <MudText Typo="Typo.body2">@a.vchResumen</MudText>
                             </div>
                             <div class="d-flex gap-1">
-                                <MudIconButton Icon="@Icons.Material.Filled.ThumbUp"
+                                <MudIconButton Icon="@Icons.Material.Rounded.ThumbUp"
+                                               Class="mirador-circle-btn"
                                                Color="@(a.bUtil == true ? Color.Success : Color.Default)"
                                                Size="Size.Small"
                                                OnClick="@(() => MarcarUtilAsync(a.iIdAnalisis, true))" />
-                                <MudIconButton Icon="@Icons.Material.Filled.ThumbDown"
+                                <MudIconButton Icon="@Icons.Material.Rounded.ThumbDown"
+                                               Class="mirador-circle-btn"
                                                Color="@(a.bUtil == false ? Color.Error : Color.Default)"
                                                Size="Size.Small"
                                                OnClick="@(() => MarcarUtilAsync(a.iIdAnalisis, false))" />
@@ -89,14 +91,14 @@ else if (_data is not null)
                         {
                             <MudItem xs="12" sm="6">
                                 <MudPaper Class="pa-3 record-card" Elevation="0">
-                                    <div class="d-flex align-center gap-2 mb-1">
-                                        <MudAvatar Size="Size.Small" Style="background: rgba(165,10,58,.12); color: #A50A3A;">
+                                    <div class="d-flex align-center gap-2 mb-2">
+                                        <span class="icon-orb-sm orb-orange">
                                             <MudIcon Icon="@r.vchIcono" Size="Size.Small" />
-                                        </MudAvatar>
+                                        </span>
                                         <MudText Typo="Typo.caption" Class="mud-text-secondary">@r.dtFecha.ToString("dd/MM/yyyy")</MudText>
                                     </div>
-                                    <MudText Typo="Typo.subtitle2" Class="mb-0">@r.vchTitulo</MudText>
-                                    <MudText Typo="Typo.h5" Class="mb-1">@r.vchValor</MudText>
+                                    <MudText Typo="Typo.subtitle2" Class="mb-0" Style="font-weight: 700;">@r.vchTitulo</MudText>
+                                    <MudText Typo="Typo.h5" Class="mb-1" Style="font-weight: 800;">@r.vchValor</MudText>
                                     <MudText Typo="Typo.caption" Class="mud-text-secondary">@r.vchDetalle</MudText>
                                 </MudPaper>
                             </MudItem>

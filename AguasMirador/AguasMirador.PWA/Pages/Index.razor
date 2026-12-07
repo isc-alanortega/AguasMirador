@@ -13,55 +13,158 @@
 @inject MockDashboardService MockDashboardService
 @inject NavigationManager Navigation
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
-    <MudText Typo="Typo.h3" Class="mb-2">Aguas Mirador</MudText>
-    <MudText Typo="Typo.body1" Class="mb-4 mud-text-secondary">
-        Plataforma de preventa, venta en ruta e inteligencia comercial. Backoffice Engrama (API + Blazor WASM PWA).
-    </MudText>
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4 mb-10">
+    @* Hero ejecutivo inspirado en landing-mirador-prod *@
+    <div class="mirador-hero-card mb-6">
+        <MudGrid Spacing="4" Class="align-center">
+            <MudItem xs="12" md="7">
+                <span class="mirador-eyebrow">
+                    <span class="mirador-eyebrow-dot"></span>
+                    AGUAS FRESCAS · DURANGO · BACKOFFICE
+                </span>
 
-    <MudGrid>
-        <MudItem xs="12" md="6">
-            <MudCard Class="glass-card" Style="height: 100%;">
-                <MudCardContent>
-                    <MudText Typo="Typo.h6" Class="mb-2">Inteligencia Comercial</MudText>
-                    <MudText Typo="Typo.body2" Class="mb-3">
-                        Dashboard con datos reales de Handy: Estado General, Análisis de Mercado y Desempeño de Rutas, más sincronización.
-                    </MudText>
+                <h1 class="mirador-hero-title">
+                    INTELIGENCIA<br />
+                    <span class="mirador-sheen">COMERCIAL</span>
+                </h1>
+
+                <p class="mirador-hero-lead">
+                    Plataforma administrativa de preventa, venta en ruta, sincronización Handy y análisis operativo para <strong>Aguas Frescas El Mirador®</strong>.
+                </p>
+
+                <div class="d-flex flex-wrap gap-3">
                     <MudButton Variant="Variant.Filled"
                                Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.Analytics"
+                               Size="Size.Large"
+                               StartIcon="@Icons.Material.Rounded.AutoGraph"
+                               EndIcon="@Icons.Material.Rounded.ArrowForward"
+                               OnClick="OpenDashboardInteligencia">
+                        Abrir Inteligencia Comercial
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Size="Size.Large"
+                               StartIcon="@Icons.Material.Rounded.TableView"
+                               OnClick="OpenTestTable">
+                        Catálogo Demo
+                    </MudButton>
+                </div>
+
+                <ul class="mirador-feature-chips">
+                    <li><i></i>100% natural</li>
+                    <li><i></i>Sincronización Handy</li>
+                    <li><i></i>Cadena de frío &amp; merma</li>
+                    <li><i></i>Lectura ejecutiva IA</li>
+                </ul>
+            </MudItem>
+
+            <MudItem xs="12" md="5">
+                <div class="mirador-bottle-trio">
+                    <div class="mirador-bottle-tile tile-horchata">
+                        <span class="mirador-bottle-badge">Top ventas</span>
+                        <img src="img/horchata-duo.webp" alt="Botellas de Horchata El Mirador" loading="lazy" />
+                        <span class="mirador-bottle-name">Horchata</span>
+                    </div>
+                    <div class="mirador-bottle-tile tile-jamaica">
+                        <span class="mirador-bottle-badge">Flor natural</span>
+                        <img src="img/jamaica-duo.webp" alt="Botellas de Jamaica El Mirador" loading="lazy" />
+                        <span class="mirador-bottle-name">Jamaica</span>
+                    </div>
+                    <div class="mirador-bottle-tile tile-limon">
+                        <span class="mirador-bottle-badge">Con chía</span>
+                        <img src="img/limon-chia-duo.webp" alt="Botellas de Limón con chía El Mirador" loading="lazy" />
+                        <span class="mirador-bottle-name">Limón chía</span>
+                    </div>
+                </div>
+            </MudItem>
+        </MudGrid>
+    </div>
+
+    @* Tarjetas Bento de módulos con iconos circulares (orbs) *@
+    <div class="d-flex align-center justify-space-between mb-3 px-1">
+        <span class="mirador-kicker">MÓDULOS DEL SISTEMA</span>
+        <span class="mirador-kicker d-none d-sm-inline">ENGRAMA CLEAN ARCHITECTURE</span>
+    </div>
+
+    <MudGrid Spacing="3">
+        <MudItem xs="12" md="4">
+            <MudCard Class="mirador-module-card" Elevation="0">
+                <MudCardContent Class="pa-5 d-flex flex-column justify-space-between" Style="height: 100%;">
+                    <div>
+                        <div class="d-flex align-center justify-space-between mb-4">
+                            <span class="icon-orb-lg orb-orange">
+                                <MudIcon Icon="@Icons.Material.Rounded.Insights" Size="Size.Medium" />
+                            </span>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="ma-0">
+                                Handy + IA
+                            </MudChip>
+                        </div>
+                        <MudText Typo="Typo.h6" Class="mb-2" Style="font-weight: 800;">Inteligencia Comercial</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+                            Estado General, Análisis de Mercado, Desempeño de Rutas, Clientes y Bitácora IA conectados a sincronización Handy.
+                        </MudText>
+                    </div>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               FullWidth="true"
+                               StartIcon="@Icons.Material.Rounded.AutoGraph"
+                               EndIcon="@Icons.Material.Rounded.ArrowForward"
                                OnClick="OpenDashboardInteligencia">
                         Abrir dashboard
                     </MudButton>
                 </MudCardContent>
             </MudCard>
         </MudItem>
-        <MudItem xs="12" md="6">
-            <MudCard Class="glass-card" Style="height: 100%;">
-                <MudCardContent>
-                    <MudText Typo="Typo.h6" Class="mb-2">Módulos demo</MudText>
-                    <MudText Typo="Typo.body2" Class="mb-3">
-                        GetAll, Save y GetAllWithList (TVP) sobre Test_Table — patrón Engrama de referencia.
-                    </MudText>
+
+        <MudItem xs="12" md="4">
+            <MudCard Class="mirador-module-card" Elevation="0">
+                <MudCardContent Class="pa-5 d-flex flex-column justify-space-between" Style="height: 100%;">
+                    <div>
+                        <div class="d-flex align-center justify-space-between mb-4">
+                            <span class="icon-orb-lg orb-jamaica">
+                                <MudIcon Icon="@Icons.Material.Rounded.TableView" Size="Size.Medium" />
+                            </span>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Tertiary" Class="ma-0">
+                                CRUD + TVP
+                            </MudChip>
+                        </div>
+                        <MudText Typo="Typo.h6" Class="mb-2" Style="font-weight: 800;">Catálogo Demo</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+                            Módulo de referencia con <code>GetAll</code>, <code>Save</code> y filtrado TVP sobre <code>Test_Table</code> en pestañas dinámicas.
+                        </MudText>
+                    </div>
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.TableChart"
+                               FullWidth="true"
+                               StartIcon="@Icons.Material.Rounded.GridView"
                                OnClick="OpenTestTable">
-                        Catálogo de Test Table
+                        Abrir catálogo
                     </MudButton>
                 </MudCardContent>
             </MudCard>
         </MudItem>
-        <MudItem xs="12" md="6">
-            <MudCard Class="glass-card" Style="height: 100%;">
-                <MudCardContent>
-                    <MudText Typo="Typo.h6" Class="mb-2">Guía EngramaCoreStandar</MudText>
-                    <MudText Typo="Typo.body2" Class="mb-3">
-                        DI, helpers Dapper, TVP, HttpService, Mapper y ejemplos listos para copiar.
-                    </MudText>
+
+        <MudItem xs="12" md="4">
+            <MudCard Class="mirador-module-card" Elevation="0">
+                <MudCardContent Class="pa-5 d-flex flex-column justify-space-between" Style="height: 100%;">
+                    <div>
+                        <div class="d-flex align-center justify-space-between mb-4">
+                            <span class="icon-orb-lg orb-limon">
+                                <MudIcon Icon="@Icons.Material.Rounded.MenuBook" Size="Size.Medium" />
+                            </span>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success" Class="ma-0">
+                                Docs v1.1.2
+                            </MudChip>
+                        </div>
+                        <MudText Typo="Typo.h6" Class="mb-2" Style="font-weight: 800;">Guía EngramaCoreStandar</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+                            Referencia interactiva de DI, helpers Dapper, TVP, <code>IHttpService</code>, <code>MapperHelper</code> y ejemplos listos.
+                        </MudText>
+                    </div>
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.MenuBook"
+                               FullWidth="true"
+                               StartIcon="@Icons.Material.Rounded.Explore"
                                Href="/guia-engrama-core">
                         Abrir guía completa
                     </MudButton>
@@ -76,7 +179,7 @@
     {
         var tab = new WorkspaceTab
         {
-            Icono = Icons.Material.Filled.Analytics,
+            Icono = Icons.Material.Rounded.AutoGraph,
             Text = "Inteligencia Comercial",
             TipoControl = typeof(PageDashboardInteligencia),
             EntityId = "dashboard-inteligencia",
@@ -98,7 +201,7 @@
     {
         var tab = new WorkspaceTab
         {
-            Icono = Icons.Material.Filled.TableChart,
+            Icono = Icons.Material.Rounded.TableView,
             Text = "Catálogo de Test Table",
             TipoControl = typeof(Modules.TestModule.Components.GridTestTable),
             Parameters = new Dictionary<string, object>

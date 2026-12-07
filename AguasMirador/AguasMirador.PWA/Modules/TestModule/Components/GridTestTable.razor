@@ -3,34 +3,58 @@
 @using MudBlazor
 @inherits EngramaComponent
 
-<MudTable Items="@FilteredItems" Hover="true" T="Test_Table" Dense="true" Striped="true" RowsPerPage="15">
-    <ToolBarContent>
-        <MudText Typo="Typo.h6">Test Table Registros</MudText>
-        <MudSpacer />
-        <MudTextField @bind-Value="filtroTexto" Placeholder="Buscar..." Adornment="Adornment.Start"
-                      AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0" />
-    </ToolBarContent>
-    <HeaderContent>
-        <MudTh>ID</MudTh>
-        <MudTh>Nombre</MudTh>
-        <MudTh>Email</MudTh>
-        <MudTh>Fecha Registro</MudTh>
-        <MudTh>Acciones</MudTh>
-    </HeaderContent>
-    <RowTemplate>
-        <MudTd DataLabel="ID">@context.iIdTest_Table</MudTd>
-        <MudTd DataLabel="Nombre">@context.vchName</MudTd>
-        <MudTd DataLabel="Email">@context.vchEmail</MudTd>
-        <MudTd DataLabel="Fecha Registro">@context.dtRegistered.ToString("dd/MM/yyyy")</MudTd>
-        <MudTd DataLabel="Acciones">
-            <MudTooltip Text="Ver">
-                <MudIconButton Icon="@Icons.Material.Filled.Visibility" Color="Color.Info"
-                               OnClick="@(() => OnViewRegistro(context))" />
-            </MudTooltip>
-            <MudTooltip Text="Editar">
-                <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary"
-                               OnClick="@(() => OnEditRegistro(context))" />
-            </MudTooltip>
-        </MudTd>
-    </RowTemplate>
-</MudTable>
+<MudPaper Class="pa-4 glass-card" Elevation="0">
+    <MudTable Items="@FilteredItems" Hover="true" T="Test_Table" Dense="true" RowsPerPage="15" Elevation="0" Class="mirador-table">
+        <ToolBarContent>
+            <div class="d-flex align-center gap-3">
+                <span class="icon-orb orb-jamaica">
+                    <MudIcon Icon="@Icons.Material.Rounded.TableView" Size="Size.Small" />
+                </span>
+                <div>
+                    <MudText Typo="Typo.h6" Class="mb-0" Style="font-weight: 800;">Test Table Registros</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Catálogo CRUD Engrama</MudText>
+                </div>
+            </div>
+            <MudSpacer />
+            <MudTextField @bind-Value="filtroTexto"
+                          Placeholder="Buscar registro..."
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Rounded.Search"
+                          IconSize="Size.Small"
+                          Class="mt-0" />
+        </ToolBarContent>
+        <HeaderContent>
+            <MudTh>ID</MudTh>
+            <MudTh>Nombre</MudTh>
+            <MudTh>Email</MudTh>
+            <MudTh>Fecha Registro</MudTh>
+            <MudTh Style="text-align: right;">Acciones</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="ID">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">#@context.iIdTest_Table</MudChip>
+            </MudTd>
+            <MudTd DataLabel="Nombre">
+                <MudText Typo="Typo.subtitle2" Class="mb-0" Style="font-weight: 700;">@context.vchName</MudText>
+            </MudTd>
+            <MudTd DataLabel="Email">@context.vchEmail</MudTd>
+            <MudTd DataLabel="Fecha Registro">@context.dtRegistered.ToString("dd/MM/yyyy")</MudTd>
+            <MudTd DataLabel="Acciones" Style="text-align: right;">
+                <MudTooltip Text="Ver detalle">
+                    <MudIconButton Icon="@Icons.Material.Rounded.Visibility"
+                                   Size="Size.Small"
+                                   Class="mirador-circle-btn mr-1"
+                                   OnClick="@(() => OnViewRegistro(context))" />
+                </MudTooltip>
+                <MudTooltip Text="Editar registro">
+                    <MudIconButton Icon="@Icons.Material.Rounded.Edit"
+                                   Size="Size.Small"
+                                   Class="mirador-circle-btn"
+                                   OnClick="@(() => OnEditRegistro(context))" />
+                </MudTooltip>
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+</MudPaper>

@@ -25,7 +25,11 @@ public partial class TabAnalisisMercado : ComponentBase
     private string[] _labelsSabores = Array.Empty<string>();
     private List<ChartSeries<double>> _seriesInsumos = new();
     private string[] _labelsInsumos = Array.Empty<string>();
-    private readonly ChartOptions _chartOptions = new();
+    // Paleta de sabores e insumos El Mirador (Naranja, Jamaica, Limón Chía, Rompope, Agua)
+    private readonly ChartOptions _chartOptions = new()
+    {
+        ChartPalette = ["#F27A1A", "#C23B4A", "#5E9E28", "#D99B00", "#0284C7"]
+    };
 
     /// <inheritdoc />
     protected override async Task OnParametersSetAsync()

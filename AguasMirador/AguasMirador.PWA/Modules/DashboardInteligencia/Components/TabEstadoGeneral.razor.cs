@@ -24,7 +24,11 @@ public partial class TabEstadoGeneral : ComponentBase
 
     private List<ChartSeries<double>> _seriesChart = new();
     private string[] _xLabels = Array.Empty<string>();
-    private readonly ChartOptions _chartOptions = new();
+    // Paleta de serie alineada con El Mirador (Naranja venta, Jamaica devolución, Rompope merma, Gris anterior)
+    private readonly ChartOptions _chartOptions = new()
+    {
+        ChartPalette = ["#F27A1A", "#C23B4A", "#D99B00", "#94A3B8"]
+    };
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()

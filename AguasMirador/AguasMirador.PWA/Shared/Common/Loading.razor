@@ -1,42 +1,42 @@
-@using AguasMirador.PWA.Helpers;
-
+@using AguasMirador.PWA.Helpers
+@implements IDisposable
 @inject LoadingState _spinnerService
 
 @if (IsVisible)
 {
-
-	<MudOverlay Visible="IsVisible" DarkBackground="true">
-
-@* 		<MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-7" />
-		<MudProgressLinear Color="Color.Secondary" Indeterminate="true" Class="my-7" />
- *@
-		<MudProgressCircular Color="Color.Default" Indeterminate="true" />
-	</MudOverlay>
-
-
+    <MudOverlay Visible="IsVisible" DarkBackground="true" ZIndex="2000">
+        <div class="d-flex flex-column align-center gap-2 pa-5 glass-card">
+            <MudProgressCircular Color="Color.Primary" Size="Size.Large" Indeterminate="true" />
+            <MudText Typo="Typo.caption" Class="mono-font">Procesando...</MudText>
+        </div>
+    </MudOverlay>
 }
+
 @code
 {
-	protected bool IsVisible { get; set; }
-	protected override void OnInitialized()
-	{
-		_spinnerService.OnShow += ShowLoadingSpinner;
-		_spinnerService.OnHide += HideLoadingSpinner;
-	}
+    protected bool IsVisible { get; set; }
 
-	public void ShowLoadingSpinner()
-	{
-		IsVisible = true;
-		if (IsVisible == true)
-			StateHasChanged();
-	}
+    protected override void OnInitialized()
+    {
+        _spinnerService.OnShow += ShowLoadingSpinner;
+        _spinnerService.OnHide += HideLoadingSpinner;
+    }
 
-	public void HideLoadingSpinner()
-	{
-		IsVisible = false;
-		//  await Task.Delay(1);
+    public void ShowLoadingSpinner()
+    {
+        IsVisible = true;
+        StateHasChanged();
+    }
 
-		if (IsVisible == false)
-			StateHasChanged();
-	}
+    public void HideLoadingSpinner()
+    {
+        IsVisible = false;
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        _spinnerService.OnShow -= ShowLoadingSpinner;
+        _spinnerService.OnHide -= HideLoadingSpinner;
+    }
 }

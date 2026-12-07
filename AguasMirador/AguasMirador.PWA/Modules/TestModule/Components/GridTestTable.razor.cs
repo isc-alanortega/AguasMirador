@@ -83,7 +83,7 @@ namespace AguasMirador.PWA.Modules.TestModule.Components
 		private void OnClickShowForm()
 		{
 			OpenFormTab(
-				Icons.Material.Filled.AddBox,
+				Icons.Material.Rounded.AddCircle,
 				"Nuevo Registro",
 				TipoEstadoControl.Alta,
 				new Test_Table(),
@@ -93,13 +93,13 @@ namespace AguasMirador.PWA.Modules.TestModule.Components
 		private void OnViewRegistro(object registro)
 		{
 			var entity = (Test_Table)registro;
-			OpenFormTab(Icons.Material.Filled.Visibility, $"Ver {entity.iIdTest_Table}", TipoEstadoControl.Lectura, entity);
+			OpenFormTab(Icons.Material.Rounded.Visibility, $"Ver {entity.iIdTest_Table}", TipoEstadoControl.Lectura, entity);
 		}
 
 		private void OnEditRegistro(object registro)
 		{
 			var entity = (Test_Table)registro;
-			OpenFormTab(Icons.Material.Filled.Edit, $"Editar {entity.iIdTest_Table}", TipoEstadoControl.Edicion, entity);
+			OpenFormTab(Icons.Material.Rounded.Edit, $"Editar {entity.iIdTest_Table}", TipoEstadoControl.Edicion, entity);
 		}
 
 		protected override List<MenuItemModel> GetMenuItems()
@@ -109,15 +109,15 @@ namespace AguasMirador.PWA.Modules.TestModule.Components
 				new MenuItemModel
 				{
 					Text = "Agregar",
-					Icon = Icons.Material.Filled.Add,
-					Color = Color.Success,
+					Icon = Icons.Material.Rounded.AddCircle,
+					Color = Color.Primary,
 					Action = EventCallback.Factory.Create(this, OnClickShowForm)
 				},
 				new MenuItemModel
 				{
 					Text = "Filtrar por TVP",
-					Icon = Icons.Material.Filled.FilterList,
-					Color = Color.Info,
+					Icon = Icons.Material.Rounded.FilterAlt,
+					Color = Color.Secondary,
 					Action = EventCallback.Factory.Create(this, OnFilterByDataType)
 				}
 			};

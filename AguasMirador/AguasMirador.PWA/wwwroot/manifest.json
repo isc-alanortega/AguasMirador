@@ -1,10 +1,21 @@
 {
-  "name": "Engrama Template",
-  "short_name": "Engrama",
+  "name": "Aguas Frescas El Mirador — Backoffice",
+  "short_name": "El Mirador",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#F8FAFC",
-  "theme_color": "#A50A3A",
+  "background_color": "#FFFDF9",
+  "theme_color": "#F27A1A",
   "prefer_related_applications": false,
-  "icons": []
+  "icons": [
+    {
+      "src": "img/logo-el-mirador.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ]
 }

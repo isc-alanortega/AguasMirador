@@ -2,20 +2,36 @@
 @using MudBlazor
 @inject IJSRuntime JS
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4 mb-8">
-    <MudText Typo="Typo.h3" Class="mb-2">Guía EngramaCoreStandar</MudText>
-    <MudText Typo="Typo.subtitle1" Class="mb-4" Style="opacity:0.85;">
-        Cómo usar el proyecto local <code>EngramaCoreStandar</code> (v1.1.2) desde API y PWA — con ejemplos del Template.
-    </MudText>
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4 mb-10">
+    <div class="mirador-hero-card mb-5">
+        <span class="mirador-eyebrow mb-3">
+            <span class="mirador-eyebrow-dot"></span>
+            DOCUMENTACIÓN TÉCNICA · ENGRAMACORESTANDAR
+        </span>
+        <div class="d-flex align-center gap-3 mt-2 mb-2">
+            <span class="icon-orb-lg orb-orange">
+                <MudIcon Icon="@Icons.Material.Rounded.MenuBook" Size="Size.Medium" />
+            </span>
+            <div>
+                <MudText Typo="Typo.h4" Class="display-font mb-0">Guía EngramaCoreStandar</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Cómo usar el paquete <code>EngramaCoreStandar</code> (v1.1.2) desde API y PWA con ejemplos del Template.
+                </MudText>
+            </div>
+        </div>
+    </div>
 
-    <MudAlert Severity="Severity.Info" Variant="Variant.Filled" Class="mb-4" Dense="true">
-        Este template referencia el código fuente en
-        <strong>EngramaCoreStandar/EngramaCoreStandar</strong>, no el NuGet de nuget.org.
-        Cualquier cambio en Dapper o Servicios se prueba al recompilar la solución.
+    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-4 glass-card" Dense="true">
+        Este proyecto aplica la arquitectura limpia Engrama con <strong>EngramaCoreStandar</strong> para acceso a SPs, mapeo y validación HTTP.
     </MudAlert>
 
-    <MudPaper Class="pa-4 mb-4 glass-card" Elevation="0">
-        <MudText Typo="Typo.h6" Class="mb-2">Índice</MudText>
+    <MudPaper Class="pa-4 mb-5 glass-card" Elevation="0">
+        <div class="d-flex align-center gap-2 mb-2">
+            <span class="icon-orb-sm orb-orange">
+                <MudIcon Icon="@Icons.Material.Rounded.FormatListBulleted" Size="Size.Small" />
+            </span>
+            <MudText Typo="Typo.h6" Class="mb-0" Style="font-weight: 800;">Índice rápido</MudText>
+        </div>
         <MudStack Spacing="0">
             @foreach (var item in _index)
             {
@@ -120,11 +136,11 @@
                 Para enviar una colección a SQL Server como Table-Valued Parameter:
             </MudText>
             <MudList T="string" Dense="true">
-                <MudListItem Icon="@Icons.Material.Filled.LooksOne">SQL: <code>CREATE TYPE dbo.DTParameterType AS TABLE (...)</code></MudListItem>
-                <MudListItem Icon="@Icons.Material.Filled.LooksTwo">SP: <code>@@Parameters DTParameterType READONLY</code> y usar la tabla en el WHERE/JOIN</MudListItem>
-                <MudListItem Icon="@Icons.Material.Filled.Looks3">C#: clase <code>DTParameterType</code> con las mismas columnas (el nombre = tipo SQL)</MudListItem>
-                <MudListItem Icon="@Icons.Material.Filled.Looks4">Request: <code>IEnumerable&lt;DTParameterType&gt; Parameters</code> (nombre = parámetro SQL)</MudListItem>
-                <MudListItem Icon="@Icons.Material.Filled.Looks5">Repo: <code>GetAllWithListAsync</code> o <code>GetWithListAsync</code></MudListItem>
+                <MudListItem Icon="@Icons.Material.Rounded.LooksOne">SQL: <code>CREATE TYPE dbo.DTParameterType AS TABLE (...)</code></MudListItem>
+                <MudListItem Icon="@Icons.Material.Rounded.LooksTwo">SP: <code>@@Parameters DTParameterType READONLY</code> y usar la tabla en el WHERE/JOIN</MudListItem>
+                <MudListItem Icon="@Icons.Material.Rounded.Looks3">C#: clase <code>DTParameterType</code> con las mismas columnas (el nombre = tipo SQL)</MudListItem>
+                <MudListItem Icon="@Icons.Material.Rounded.Looks4">Request: <code>IEnumerable&lt;DTParameterType&gt; Parameters</code> (nombre = parámetro SQL)</MudListItem>
+                <MudListItem Icon="@Icons.Material.Rounded.Looks5">Repo: <code>GetAllWithListAsync</code> o <code>GetWithListAsync</code></MudListItem>
             </MudList>
             <MudText Typo="Typo.subtitle2" Class="mb-1 mt-3">Ejemplo repositorio</MudText>
             <pre class="code-block">@RepoTvp</pre>
@@ -179,19 +195,19 @@
             <MudText Class="mb-3">Prueba cada helper desde la UI:</MudText>
             <MudStack Row="true" Spacing="2" Class="mb-3 flex-wrap">
                 <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.TableChart"
+                           StartIcon="@Icons.Material.Rounded.TableView"
                            Href="/">
                     Inicio → Catálogo
                 </MudButton>
             </MudStack>
             <MudList T="string" Dense="true">
-                <MudListItem Icon="@Icons.Material.Filled.Download">
+                <MudListItem Icon="@Icons.Material.Rounded.Download">
                     <strong>GetAll</strong> — al abrir “Catálogo de Test Table” carga con <code>GetAllAsync</code> / <code>spGetTestTable</code>
                 </MudListItem>
-                <MudListItem Icon="@Icons.Material.Filled.Add">
+                <MudListItem Icon="@Icons.Material.Rounded.AddCircle">
                     <strong>Save / Get</strong> — botón Agregar → formulario → Guardar → <code>GetAsync</code> / <code>spSaveTest_Table</code>
                 </MudListItem>
-                <MudListItem Icon="@Icons.Material.Filled.FilterList">
+                <MudListItem Icon="@Icons.Material.Rounded.FilterAlt">
                     <strong>GetAllWithList</strong> — “Filtrar por TVP” → <code>GetAllWithListAsync</code> / <code>spGetTestTableDataType</code>
                 </MudListItem>
             </MudList>
@@ -203,20 +219,6 @@
 
     </MudExpansionPanels>
 </MudContainer>
-
-<style>
-    .code-block {
-        background: #0f172a;
-        color: #e2e8f0;
-        padding: 1rem;
-        border-radius: 8px;
-        overflow-x: auto;
-        font-size: 0.8rem;
-        line-height: 1.45;
-        white-space: pre-wrap;
-        font-family: ui-monospace, Consolas, monospace;
-    }
-</style>
 
 @code {
     private bool _expSetup = true;

@@ -96,8 +96,8 @@ public sealed class MockDashboardService
                     vchSubtitulo = esHoy ? "Bruta $48,720 · 62 pedidos" : "Bruta $286,450 · 341 pedidos",
                     dcVariacionPct = esHoy ? 7.8m : 4.9m,
                     vchEtiquetaContextual = "vs. periodo comparable",
-                    vchIcono = Icons.Material.Filled.Payments,
-                    vchColorAccent = "#A50A3A"
+                    vchIcono = Icons.Material.Rounded.Payments,
+                    vchColorAccent = "#F27A1A"
                 },
                 new KpiPulsoMock
                 {
@@ -106,7 +106,7 @@ public sealed class MockDashboardService
                     vchSubtitulo = "garrafón / bidón / presentación",
                     dcVariacionPct = esHoy ? 6.2m : 3.8m,
                     vchEtiquetaContextual = "volumen operativo",
-                    vchIcono = Icons.Material.Filled.WaterDrop,
+                    vchIcono = Icons.Material.Rounded.WaterDrop,
                     vchColorAccent = "#0284C7"
                 },
                 new KpiPulsoMock
@@ -116,8 +116,8 @@ public sealed class MockDashboardService
                     vchSubtitulo = esHoy ? "Recup. 89% · Cartera vencida $6,420" : "Recup. 89% · Cartera $38,200",
                     dcVariacionPct = esHoy ? 3.1m : 1.8m,
                     vchEtiquetaContextual = "efectivo 62% · transf. 38%",
-                    vchIcono = Icons.Material.Filled.AccountBalanceWallet,
-                    vchColorAccent = "#0F766E"
+                    vchIcono = Icons.Material.Rounded.AccountBalanceWallet,
+                    vchColorAccent = "#5E9E28"
                 },
                 new KpiPulsoMock
                 {
@@ -126,8 +126,8 @@ public sealed class MockDashboardService
                     vchSubtitulo = "motivo tipo return",
                     dcVariacionPct = esHoy ? -0.4m : 0.2m,
                     vchEtiquetaContextual = "separado de merma",
-                    vchIcono = Icons.Material.Filled.Undo,
-                    vchColorAccent = "#B45309"
+                    vchIcono = Icons.Material.Rounded.Undo,
+                    vchColorAccent = "#D97706"
                 },
                 new KpiPulsoMock
                 {
@@ -136,8 +136,8 @@ public sealed class MockDashboardService
                     vchSubtitulo = "motivo tipo ullage · meta ≤ 3.5%",
                     dcVariacionPct = esHoy ? 0.8m : 1.1m,
                     vchEtiquetaContextual = "salud operativa",
-                    vchIcono = Icons.Material.Filled.Recycling,
-                    vchColorAccent = "#C2410C"
+                    vchIcono = Icons.Material.Rounded.Recycling,
+                    vchColorAccent = "#C23B4A"
                 },
                 new KpiPulsoMock
                 {
@@ -146,8 +146,8 @@ public sealed class MockDashboardService
                     vchSubtitulo = esHoy ? "63 de 85 con venta" : "412 de 580 con venta",
                     dcVariacionPct = esHoy ? 2.5m : -0.8m,
                     vchEtiquetaContextual = "resultado efectivo Handy",
-                    vchIcono = Icons.Material.Filled.WhereToVote,
-                    vchColorAccent = "#1D4ED8"
+                    vchIcono = Icons.Material.Rounded.WhereToVote,
+                    vchColorAccent = "#0F766E"
                 },
                 new KpiPulsoMock
                 {
@@ -156,8 +156,8 @@ public sealed class MockDashboardService
                     vchSubtitulo = "venta neta / pedidos efectivos",
                     dcVariacionPct = esHoy ? 4.0m : 2.1m,
                     vchEtiquetaContextual = "HORECA + abarrotes",
-                    vchIcono = Icons.Material.Filled.ReceiptLong,
-                    vchColorAccent = "#7C3AED"
+                    vchIcono = Icons.Material.Rounded.ReceiptLong,
+                    vchColorAccent = "#B47B00"
                 },
                 new KpiPulsoMock
                 {
@@ -166,8 +166,8 @@ public sealed class MockDashboardService
                     vchSubtitulo = "entregado / levantado (fill rate)",
                     dcVariacionPct = esHoy ? -1.0m : 0.4m,
                     vchEtiquetaContextual = "preventa",
-                    vchIcono = Icons.Material.Filled.LocalShipping,
-                    vchColorAccent = "#0EA5E9"
+                    vchIcono = Icons.Material.Rounded.LocalShipping,
+                    vchColorAccent = "#0284C7"
                 },
                 new KpiPulsoMock
                 {
@@ -176,8 +176,8 @@ public sealed class MockDashboardService
                     vchSubtitulo = esHoy ? "meta día $45,200" : "meta periodo $280,000",
                     dcVariacionPct = esHoy ? 2.0m : -3.0m,
                     vchEtiquetaContextual = "prorrateo días hábiles",
-                    vchIcono = Icons.Material.Filled.Flag,
-                    vchColorAccent = "#BE185D"
+                    vchIcono = Icons.Material.Rounded.Flag,
+                    vchColorAccent = "#F27A1A"
                 }
             ],
             SerieVentasDevoluciones = esHoy ? ConstruirSerieHoraria() : ConstruirSerieDiaria(filtro),
@@ -232,21 +232,21 @@ public sealed class MockDashboardService
                 {
                     vchTitulo = "Temporada / Festividad",
                     vchEtiqueta = "Posadas y cenas",
-                    vchIcono = Icons.Material.Filled.Celebration,
+                    vchIcono = Icons.Material.Rounded.Celebration,
                     vchCuerpo = "Temporada de Posadas y eventos de fin de año. Impulsa Rompope, Ponche Navideño o Canela en garrafón/bidón (10L–20L) para banquetes, taquerías y restaurantes."
                 },
                 new()
                 {
                     vchTitulo = "Materias primas",
                     vchEtiqueta = "Limón / Naranja",
-                    vchIcono = Icons.Material.Filled.Agriculture,
+                    vchIcono = Icons.Material.Rounded.Agriculture,
                     vchCuerpo = "Baja de precio en limón y naranja: alto margen. Promo '3x2 bidón Limón con Chía' o descuento por volumen las próximas 2 semanas."
                 },
                 new()
                 {
                     vchTitulo = "Clima y consumo",
                     vchEtiqueta = "Frente frío",
-                    vchIcono = Icons.Material.Filled.Thermostat,
+                    vchIcono = Icons.Material.Rounded.Thermostat,
                     vchCuerpo = "Descenso de temperatura: baja rotación de ácidos/fríos. Refuerza Horchata, Rompope y Tamarindo; ajusta carga para evitar merma (ullage)."
                 }
             ],
@@ -425,8 +425,8 @@ public sealed class MockDashboardService
                     vchSubtitulo = lider is null ? "Sin datos" : $"{lider.vchVendedor} · meta {lider.dcPctAvanceMeta:0}%",
                     dcVariacionPct = lider?.dcPctAvanceMeta - 100m ?? 0,
                     vchEtiquetaContextual = "vs. meta prorrateada",
-                    vchIcono = Icons.Material.Filled.EmojiEvents,
-                    vchColorAccent = "#A50A3A"
+                    vchIcono = Icons.Material.Rounded.EmojiEvents,
+                    vchColorAccent = "#F27A1A"
                 },
                 new KpiPulsoMock
                 {
@@ -435,8 +435,8 @@ public sealed class MockDashboardService
                     vchSubtitulo = "visitas efectivas / totales",
                     dcVariacionPct = -0.8m,
                     vchEtiquetaContextual = "vs. periodo anterior",
-                    vchIcono = Icons.Material.Filled.Insights,
-                    vchColorAccent = "#1D4ED8"
+                    vchIcono = Icons.Material.Rounded.Insights,
+                    vchColorAccent = "#0284C7"
                 },
                 new KpiPulsoMock
                 {
@@ -447,8 +447,8 @@ public sealed class MockDashboardService
                     vchSubtitulo = "visitados vs. programados",
                     dcVariacionPct = 1.5m,
                     vchEtiquetaContextual = "calendarEvent Handy",
-                    vchIcono = Icons.Material.Filled.Map,
-                    vchColorAccent = "#0F766E"
+                    vchIcono = Icons.Material.Rounded.Map,
+                    vchColorAccent = "#5E9E28"
                 },
                 new KpiPulsoMock
                 {
@@ -459,8 +459,8 @@ public sealed class MockDashboardService
                         : $"Merma máx {tabla.Max(x => x.dcPctMerma):0.0}% · {tabla.OrderByDescending(x => x.dcPctMerma).First().vchRuta}",
                     dcVariacionPct = -2.4m,
                     vchEtiquetaContextual = "distanceTravelled + ullage",
-                    vchIcono = Icons.Material.Filled.WarningAmber,
-                    vchColorAccent = "#B45309"
+                    vchIcono = Icons.Material.Rounded.WarningAmber,
+                    vchColorAccent = "#C23B4A"
                 }
             ],
             VentaVsMermaPorRuta = tabla.Select(x => new BarraComparativaMock
@@ -530,8 +530,8 @@ public sealed class MockDashboardService
                     vchSubtitulo = "con compra en el periodo",
                     dcVariacionPct = 4.2m,
                     vchEtiquetaContextual = "base HORECA + detalle",
-                    vchIcono = Icons.Material.Filled.Store,
-                    vchColorAccent = "#0F766E"
+                    vchIcono = Icons.Material.Rounded.Store,
+                    vchColorAccent = "#5E9E28"
                 },
                 new KpiPulsoMock
                 {
@@ -540,8 +540,8 @@ public sealed class MockDashboardService
                     vchSubtitulo = "alta en el periodo",
                     dcVariacionPct = 20m,
                     vchEtiquetaContextual = "prospectos convertidos",
-                    vchIcono = Icons.Material.Filled.PersonAdd,
-                    vchColorAccent = "#1D4ED8"
+                    vchIcono = Icons.Material.Rounded.PersonAdd,
+                    vchColorAccent = "#0284C7"
                 },
                 new KpiPulsoMock
                 {
@@ -550,8 +550,8 @@ public sealed class MockDashboardService
                     vchSubtitulo = ">1.5× su frecuencia sin compra",
                     dcVariacionPct = -5m,
                     vchEtiquetaContextual = "asignar a ruta",
-                    vchIcono = Icons.Material.Filled.WarningAmber,
-                    vchColorAccent = "#B45309"
+                    vchIcono = Icons.Material.Rounded.WarningAmber,
+                    vchColorAccent = "#D97706"
                 },
                 new KpiPulsoMock
                 {
@@ -560,8 +560,8 @@ public sealed class MockDashboardService
                     vchSubtitulo = ">60 días sin compra / reactivados",
                     dcVariacionPct = 2m,
                     vchEtiquetaContextual = filtro.vchEtiquetaPeriodo,
-                    vchIcono = Icons.Material.Filled.SyncAlt,
-                    vchColorAccent = "#A50A3A"
+                    vchIcono = Icons.Material.Rounded.SyncAlt,
+                    vchColorAccent = "#F27A1A"
                 }
             ],
             ParetoTop20 =
@@ -666,7 +666,7 @@ public sealed class MockDashboardService
                     vchValor = "$62,480",
                     vchDetalle = "Viernes de quincena · Ruta Centro lideró",
                     dtFecha = DateTime.Today.AddDays(-11),
-                    vchIcono = Icons.Material.Filled.EmojiEvents
+                    vchIcono = Icons.Material.Rounded.EmojiEvents
                 },
                 new()
                 {
@@ -674,7 +674,7 @@ public sealed class MockDashboardService
                     vchValor = "$312,900",
                     vchDetalle = "Semana Posadas · +18% vs promedio",
                     dtFecha = DateTime.Today.AddDays(-18),
-                    vchIcono = Icons.Material.Filled.CalendarMonth
+                    vchIcono = Icons.Material.Rounded.CalendarMonth
                 },
                 new()
                 {
@@ -682,7 +682,7 @@ public sealed class MockDashboardService
                     vchValor = "$1,240",
                     vchDetalle = "María López · banquetes Rompope",
                     dtFecha = DateTime.Today.AddDays(-9),
-                    vchIcono = Icons.Material.Filled.ReceiptLong
+                    vchIcono = Icons.Material.Rounded.ReceiptLong
                 },
                 new()
                 {
@@ -690,7 +690,7 @@ public sealed class MockDashboardService
                     vchValor = "91%",
                     vchDetalle = "Ruta Centro · 29/32 visitas con venta",
                     dtFecha = DateTime.Today.AddDays(-4),
-                    vchIcono = Icons.Material.Filled.Insights
+                    vchIcono = Icons.Material.Rounded.Insights
                 },
                 new()
                 {
@@ -698,7 +698,7 @@ public sealed class MockDashboardService
                     vchValor = "12,860 L",
                     vchDetalle = "Mix Horchata + Jamaica + Rompope",
                     dtFecha = DateTime.Today.AddDays(-11),
-                    vchIcono = Icons.Material.Filled.WaterDrop
+                    vchIcono = Icons.Material.Rounded.WaterDrop
                 },
                 new()
                 {
@@ -706,7 +706,7 @@ public sealed class MockDashboardService
                     vchValor = "1.8%",
                     vchDetalle = "Tras ajuste de carga Limón-Pepino",
                     dtFecha = DateTime.Today.AddDays(-25),
-                    vchIcono = Icons.Material.Filled.Recycling
+                    vchIcono = Icons.Material.Rounded.Recycling
                 }
             ]
         };

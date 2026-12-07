@@ -49,7 +49,7 @@ else if (_data is not null)
                 </MudItem>
                 <MudItem xs="12" md="1" Class="d-flex justify-end">
                     <MudTooltip Text="Actualizar / Regenerar análisis IA">
-                        <MudIconButton Icon="@Icons.Material.Filled.Autorenew" Color="Color.Primary" Disabled="_cargando" OnClick="RecargarAsync" />
+                        <MudIconButton Icon="@Icons.Material.Rounded.Autorenew" Class="mirador-circle-btn" Disabled="_cargando" OnClick="RecargarAsync" />
                     </MudTooltip>
                 </MudItem>
             </MudGrid>
@@ -57,7 +57,7 @@ else if (_data is not null)
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
                     Alcance: @_filtro.vchEtiquetaPeriodo · datos Handy / AMIA
                 </MudText>
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Class="ma-0">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Icon="@Icons.Material.Rounded.CloudDone" Class="ma-0">
                     @if (_data.dtUltimaSyncHandy.Year <= 1900)
                     {
                         <text>Handy: sin sincronizar</text>
@@ -82,10 +82,15 @@ else if (_data is not null)
         <MudGrid>
             <MudItem xs="12" lg="8">
                 <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
-                    <MudText Typo="Typo.h6" Class="mb-1">
-                        @(_data.bGranularidadPorHora ? "Progreso hora por hora" : "Progreso día por día")
-                    </MudText>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3">
+                    <div class="d-flex align-center gap-2 mb-1">
+                        <span class="icon-orb-sm orb-orange">
+                            <MudIcon Icon="@Icons.Material.Rounded.Timeline" Size="Size.Small" />
+                        </span>
+                        <MudText Typo="Typo.h6" Class="mb-0" Style="font-weight: 800;">
+                            @(_data.bGranularidadPorHora ? "Progreso hora por hora" : "Progreso día por día")
+                        </MudText>
+                    </div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3 d-block">
                         Venta · Devolución (return) · Merma (ullage) · Periodo anterior
                     </MudText>
                     <MudChart T="double"
@@ -99,8 +104,13 @@ else if (_data is not null)
             </MudItem>
             <MudItem xs="12" lg="4">
                 <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
-                    <MudText Typo="Typo.h6" Class="mb-1">Ventas y merma por ruta</MudText>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3">
+                    <div class="d-flex align-center gap-2 mb-1">
+                        <span class="icon-orb-sm orb-limon">
+                            <MudIcon Icon="@Icons.Material.Rounded.Route" Size="Size.Small" />
+                        </span>
+                        <MudText Typo="Typo.h6" Class="mb-0" Style="font-weight: 800;">Ventas y merma por ruta</MudText>
+                    </div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3 d-block">
                         Primaria = venta · secundaria = merma
                     </MudText>
                     <HorizontalBarList Items="_data.VentasPorRuta" MostrarSecundario="true" EsMoneda="true" />
@@ -112,8 +122,13 @@ else if (_data is not null)
 
         <MudPaper Class="pa-4 glass-card" Elevation="0">
             <div class="d-flex justify-space-between align-center mb-3">
-                <MudText Typo="Typo.h6" Class="mb-0">Radar rápido de alertas</MudText>
-                <MudChip T="string" Size="Size.Small" Color="Color.Error" Class="ma-0">
+                <div class="d-flex align-center gap-2">
+                    <span class="icon-orb-sm orb-jamaica">
+                        <MudIcon Icon="@Icons.Material.Rounded.Radar" Size="Size.Small" />
+                    </span>
+                    <MudText Typo="Typo.h6" Class="mb-0" Style="font-weight: 800;">Radar rápido de alertas</MudText>
+                </div>
+                <MudChip T="string" Size="Size.Small" Color="Color.Error" Icon="@Icons.Material.Rounded.NotificationsActive" Class="ma-0">
                     @_data.Alertas.Count(a => a.Estado == EstadoAlertaMock.Abierta) abiertas
                 </MudChip>
             </div>

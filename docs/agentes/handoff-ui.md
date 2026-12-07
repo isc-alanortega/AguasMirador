@@ -51,3 +51,49 @@ Servicio: `MockDashboardService` (estado en memoria para alertas, acciones y fee
 
 - Fase 1 UI: lo que Handy no tiene (análisis, IA, crecimiento, récords).
 - Copiloto MCP chat queda fuera de este mock.
+
+---
+
+## Módulo: Rediseño Visual PWA — Identidad «El Mirador®»
+
+- **Fecha:** 2026-12-07 (`America/Mexico_City`)
+- **Estado:** `ui-lista`
+- **Referencia visual:** `D:\Proyectos\landing-mirador-prod` (paleta Naranja Mirador `#F27A1A`, Tinta `#121212`, Jamaica `#C23B4A`, Limón Chía `#5E9E28`, Horchata `#C4A15A`, Rompope `#D99B00`; fuentes `Archivo Black`, `Manrope` e `IBM Plex Mono`).
+- **Rutas y superficies actualizadas:**
+  - `/` (`Pages/Index.razor`): Hero ejecutivo con vitrina de sabores (`horchata-duo.webp`, `jamaica-duo.webp`, `limon-chia-duo.webp`), chips de marca y tarjetas Bento de módulos con orbes circulares.
+  - Layout global (`Shared/MainLayout.razor`, `Shared/Workspace/ToolbarSuperior.razor`, `Shared/Common/Loading.razor`): AppBar traslúcida estilo cristal con logotipo circular oficial `logo-el-mirador.png`, navegación en píldoras, retorno rápido a Inicio sin perder pestañas abiertas y menú móvil renovado.
+  - `/guia-engrama-core` (`Pages/GuiaEngramaCore.razor`): Encabezado de marca, bloques de código oscuros y listado con iconografía redondeada.
+  - Workspace **Inteligencia Comercial** y **Catálogo Test Table** (`Modules/DashboardInteligencia/**`, `Modules/TestModule/**`): Migración integral de `Icons.Material.Filled.*` a `Icons.Material.Rounded.*`, iconos circulares (`.icon-orb`, `.kpi-icon-orb`, `.mirador-circle-btn`), botones y filtros tipo píldora (`border-radius: 999px`) y paletas de gráficas MudBlazor alineadas a la marca.
+
+### Estados de UI cubiertos
+
+- Loader inicial WASM con anillo de progreso naranja y logotipo circular de **El Mirador®**.
+- Estados de carga (`Loading`, `MudProgressCircular`, `MudProgressLinear`), estados vacíos, alertas abiertas/atendidas, estados de API key Handy y modos CRUD (`Alta`, `Edicion`, `Lectura`).
+
+### Forma de datos
+
+- Sin cambios en contratos de `AguasMirador.Share`, controladores de `AguasMirador.API` ni procedimientos almacenados; se conservan intactos los flujos reales de sincronización Handy y lectura de SPs en tabs 1–3 y los datos de negocio HORECA en tabs 4–5.
+
+### Archivos tocados
+
+- `AguasMirador.PWA/wwwroot/img/logo-el-mirador.png`
+- `AguasMirador.PWA/wwwroot/img/horchata-duo.webp`
+- `AguasMirador.PWA/wwwroot/img/jamaica-duo.webp`
+- `AguasMirador.PWA/wwwroot/img/limon-chia-duo.webp`
+- `AguasMirador.PWA/wwwroot/index.html`
+- `AguasMirador.PWA/wwwroot/manifest.json`
+- `AguasMirador.PWA/wwwroot/css/app.css`
+- `AguasMirador.PWA/Shared/MainLayout.razor`
+- `AguasMirador.PWA/Shared/Common/Loading.razor`
+- `AguasMirador.PWA/Shared/Workspace/ToolbarSuperior.razor`
+- `AguasMirador.PWA/Pages/Index.razor`
+- `AguasMirador.PWA/Pages/GuiaEngramaCore.razor`
+- `AguasMirador.PWA/Modules/DashboardInteligencia/**`
+- `AguasMirador.PWA/Modules/TestModule/**`
+- `docs/agentes/handoff-ui.md`
+- `docs/agentes/README.md`
+
+### Pendientes para el coordinador
+
+- Revisión visual de la nueva identidad gráfica **El Mirador®** en el backoffice PWA.
+- Actualización de capturas del manual de usuario y pruebas visuales E2E cuando se integren los tabs 4 y 5 a backend.

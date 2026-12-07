@@ -70,7 +70,7 @@ public sealed class KpiPulsoMock
     public decimal dcVariacionPct { get; set; }
     public string vchEtiquetaContextual { get; set; } = string.Empty;
     public string vchIcono { get; set; } = string.Empty;
-    public string vchColorAccent { get; set; } = "#A50A3A";
+    public string vchColorAccent { get; set; } = "#F27A1A";
 }
 
 /// <summary>Punto de serie temporal (hora o día) para gráficas.</summary>

@@ -1,5 +1,67 @@
+/* ==========================================================================
+   AGUAS FRESCAS EL MIRADOR® — Design System (Backoffice PWA)
+   Inspirado en landing-mirador-prod: Naranja Mirador, Tinta #121212,
+   Jamaica Rubí, Limón Chía, Horchata y Rompope + iconos redondos y píldoras.
+   ========================================================================== */
+
+:root {
+    --bg: #fffdf9;
+    --surface: #ffffff;
+    --ink: #121212;
+    --ink-soft: #262626;
+    --muted: #5c5c5c;
+    --accent: #f27a1a;
+    --accent-hot: #ff8d38;
+    --accent-soft: #ffb06b;
+    --accent-deep: #c45500;
+    --jamaica: #c23b4a;
+    --jamaica-deep: #8e2433;
+    --limon: #5e9e28;
+    --limon-soft: #7cad3a;
+    --horchata: #c4a15a;
+    --horchata-soft: #e7c98a;
+    --rompope: #d99b00;
+    --water: #0284c7;
+    --border-subtle: rgba(18, 18, 18, 0.08);
+    --border-accent: rgba(242, 122, 26, 0.28);
+    --display: "Archivo Black", Impact, sans-serif;
+    --sans: "Manrope", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* MudBlazor CSS typography tokens */
+    --mud-typography-default-family: "Manrope", ui-sans-serif, system-ui, sans-serif;
+    --mud-typography-h1-family: "Archivo Black", "Manrope", sans-serif;
+    --mud-typography-h2-family: "Archivo Black", "Manrope", sans-serif;
+    --mud-typography-h3-family: "Archivo Black", "Manrope", sans-serif;
+    --mud-typography-h4-family: "Manrope", sans-serif;
+    --mud-typography-h5-family: "Manrope", sans-serif;
+    --mud-typography-h6-family: "Manrope", sans-serif;
+    --mud-typography-subtitle1-family: "Manrope", sans-serif;
+    --mud-typography-subtitle2-family: "Manrope", sans-serif;
+    --mud-typography-body1-family: "Manrope", sans-serif;
+    --mud-typography-body2-family: "Manrope", sans-serif;
+    --mud-typography-button-family: "Manrope", sans-serif;
+    --mud-typography-caption-family: "IBM Plex Mono", "Manrope", monospace;
+    --mud-typography-overline-family: "IBM Plex Mono", "Manrope", monospace;
+}
+
+* {
+    box-sizing: border-box;
+}
+
 html, body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+    background: var(--accent);
+    color: var(--ink);
 }
 
 h1:focus {
@@ -7,243 +69,985 @@ h1:focus {
 }
 
 a, .btn-link {
-    color: #0071c1;
-}
-
-.btn-primary {
-    color: #fff;
-    background-color: #1b6ec2;
-    border-color: #1861ac;
-}
-
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
-}
-
-.content {
-    padding-top: 1.1rem;
-}
-
-.valid.modified:not([type=checkbox]) {
-    outline: 1px solid #26b050;
-}
-
-.invalid {
-    outline: 1px solid red;
-}
-
-.validation-message {
-    color: red;
-}
-
-#blazor-error-ui {
-    color-scheme: light only;
-    background: lightyellow;
-    bottom: 0;
-    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
-    box-sizing: border-box;
-    display: none;
-    left: 0;
-    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
-    position: fixed;
-    width: 100%;
-    z-index: 1000;
-}
-
-    #blazor-error-ui .dismiss {
-        cursor: pointer;
-        position: absolute;
-        right: 0.75rem;
-        top: 0.5rem;
-    }
-
-.blazor-error-boundary {
-    background: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTYiIGhlaWdodD0iNDkiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIG92ZXJmb33=") no-repeat 1rem/1.8rem, #b32121;
-    padding: 1rem 1rem 1rem 3.7rem;
-    color: white;
-}
-
-    .blazor-error-boundary::after {
-        content: "An error has occurred."
-    }
-
-.loading-progress {
-    position: relative;
-    display: block;
-    width: 8rem;
-    height: 8rem;
-    margin: 20vh auto 1rem auto;
-}
-
-    .loading-progress circle {
-        fill: none;
-        stroke: #e0e0e0;
-        stroke-width: 0.6rem;
-        transform-origin: 50% 50%;
-        transform: rotate(-90deg);
-    }
-
-        .loading-progress circle:last-child {
-            stroke: #1b6ec2;
-            stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
-            transition: stroke-dasharray 0.05s ease-in-out;
-        }
-
-.loading-progress-text {
-    position: absolute;
-    text-align: center;
-    font-weight: 700;
-}
-
-/* Mesh Gradients for Background (Aurora Effect) */
-.mesh-bg {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    z-index: -1;
-    background: #f8fafc;
-    overflow: hidden;
-}
-
-.mesh-bg::before, .mesh-bg::after {
-    content: '';
-    position: absolute;
-    width: 150%;
-    height: 150%;
-    top: -25%;
-    left: -25%;
-    background: radial-gradient(circle at 50% 50%, rgba(165, 10, 58, 0.25) 0%, transparent 50%),
-                radial-gradient(circle at 100% 0%, rgba(255, 215, 0, 0.15) 0%, transparent 40%),
-                radial-gradient(circle at 0% 100%, rgba(165, 10, 58, 0.2) 0%, transparent 50%);
-    animation: aurora 20s linear infinite;
-    transform-origin: center;
-}
-
-.mesh-bg::after {
-    animation: aurora 15s linear infinite reverse;
-    opacity: 0.5;
-}
-
-@keyframes aurora {
-    0% { transform: rotate(0deg) scale(1); }
-    50% { transform: rotate(180deg) scale(1.2); }
-    100% { transform: rotate(360deg) scale(1); }
+    color: var(--accent-deep);
+    text-decoration: none;
 }
 
 code {
-    color: #c02d76;
+    font-family: var(--mono);
+    font-size: 0.85em;
+    color: var(--accent-deep);
+    background: rgba(242, 122, 26, 0.1);
+    padding: 0.15rem 0.45rem;
+    border-radius: 999px;
 }
 
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-    color: var(--bs-secondary-color);
-    text-align: end;
+pre.code-block {
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    line-height: 1.6;
+    background: #161616;
+    color: #f8fafc;
+    padding: 1rem 1.25rem;
+    border-radius: 16px;
+    overflow-x: auto;
+    border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-    text-align: start;
+.display-font {
+    font-family: var(--display) !important;
+    letter-spacing: -0.03em;
+    font-weight: 400 !important;
 }
 
-/* Glass Effect for Tabs */
-.glass-effect {
-    background: rgba(255, 255, 255, 0.7);
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.3);
+.mono-font {
+    font-family: var(--mono) !important;
 }
 
-/* Glass Card for Forms */
-.glass-card {
-    background: rgba(255, 255, 255, 0.8);
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    border-radius: 12px;
+/* ==========================================================================
+   WASM Initial Loader (El Mirador Branded)
+   ========================================================================== */
+.mirador-loader {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    background:
+        radial-gradient(700px 420px at 20% 20%, rgba(242, 122, 26, 0.14), transparent 60%),
+        radial-gradient(600px 420px at 85% 80%, rgba(255, 176, 107, 0.24), transparent 55%),
+        var(--bg);
 }
 
-/* Modern AppBar */
-.modern-appbar {
-    backdrop-filter: blur(10px);
+.mirador-loader-ring {
+    position: relative;
+    width: 7.5rem;
+    height: 7.5rem;
+    display: grid;
+    place-items: center;
 }
 
-/* Mobile Menu */
+.loading-progress {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.loading-progress circle {
+    fill: none;
+    stroke: rgba(242, 122, 26, 0.16);
+    stroke-width: 6;
+    transform-origin: 50% 50%;
+    transform: rotate(-90deg);
+}
+
+.loading-progress circle:last-child {
+    stroke: var(--accent);
+    stroke-linecap: round;
+    stroke-dasharray: calc(3.267 * var(--blazor-load-percentage, 0%)), 500%;
+    transition: stroke-dasharray 0.08s ease-in-out;
+}
+
+.mirador-loader-logo {
+    width: 4.5rem;
+    height: 4.5rem;
+    border-radius: 50%;
+    object-fit: cover;
+    box-shadow: 0 10px 26px rgba(242, 122, 26, 0.3);
+}
+
+.mirador-loader-brand {
+    font-family: var(--display);
+    font-size: 1.35rem;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+    margin-top: 0.35rem;
+}
+
+.mirador-loader-brand sup {
+    font-family: var(--sans);
+    font-size: 0.55em;
+    font-weight: 800;
+}
+
+.mirador-loader-sub {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    color: var(--accent);
+}
+
+.loading-progress-text {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.loading-progress-text::after {
+    content: var(--blazor-load-percentage-text, "Cargando...");
+}
+
+/* ==========================================================================
+   Warm Citrus / Mirador Ambient Background
+   ========================================================================== */
+.mesh-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    overflow: hidden;
+    background:
+        radial-gradient(920px 540px at 10% 14%, rgba(242, 122, 26, 0.13), transparent 60%),
+        radial-gradient(760px 500px at 92% 84%, rgba(255, 176, 107, 0.22), transparent 58%),
+        radial-gradient(640px 440px at 82% 12%, rgba(194, 59, 74, 0.06), transparent 52%),
+        var(--bg);
+}
+
+.mesh-bg::before,
+.mesh-bg::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(64px);
+    pointer-events: none;
+}
+
+.mesh-bg::before {
+    top: 5rem;
+    left: -2rem;
+    width: 14rem;
+    height: 14rem;
+    background: rgba(242, 122, 26, 0.16);
+    animation: mirador-float 14s ease-in-out infinite;
+}
+
+.mesh-bg::after {
+    right: -2rem;
+    bottom: 4rem;
+    width: 18rem;
+    height: 18rem;
+    background: rgba(255, 176, 107, 0.24);
+    animation: mirador-float 18s ease-in-out infinite reverse;
+}
+
+@keyframes mirador-float {
+    50% {
+        transform: translate(18px, -22px) scale(1.07);
+    }
+}
+
+/* ==========================================================================
+   Header / AppBar (Frosted Light Glass — espejo de landing-mirador-prod)
+   ========================================================================== */
+.mirador-appbar.mud-appbar {
+    background: rgba(255, 255, 255, 0.86) !important;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid rgba(18, 18, 18, 0.08);
+    color: var(--ink) !important;
+    box-shadow: 0 8px 30px -22px rgba(18, 18, 18, 0.18) !important;
+}
+
+.mirador-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    text-decoration: none;
+    color: var(--ink);
+    cursor: pointer;
+    transition: transform 0.2s var(--ease);
+}
+
+.mirador-brand:hover {
+    transform: translateY(-1px);
+}
+
+.mirador-brand-logo {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    object-fit: cover;
+    box-shadow: 0 4px 14px rgba(242, 122, 26, 0.3);
+    border: 2px solid rgba(242, 122, 26, 0.22);
+    flex-shrink: 0;
+}
+
+.mirador-brand-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.16rem;
+    line-height: 1;
+}
+
+.mirador-brand-name {
+    font-family: var(--display);
+    font-size: 1.06rem;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+}
+
+.mirador-brand-reg {
+    font-family: var(--sans);
+    font-size: 0.55em;
+    font-weight: 800;
+    margin-left: 0.06em;
+    position: relative;
+    top: -0.5em;
+}
+
+.mirador-brand-sub {
+    font-family: var(--sans);
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+
+/* Pill navigation items in AppBar */
+.nav-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.42rem 0.95rem 0.42rem 0.5rem;
+    border-radius: 999px;
+    border: 1.5px solid transparent;
+    background: transparent;
+    color: rgba(18, 18, 18, 0.82);
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.25s var(--ease);
+    text-decoration: none;
+}
+
+.nav-pill:hover {
+    background: rgba(242, 122, 26, 0.1);
+    border-color: rgba(242, 122, 26, 0.25);
+    color: var(--ink);
+}
+
+.nav-pill.is-active {
+    background: var(--ink);
+    color: #ffffff;
+}
+
+.nav-pill.is-active .nav-pill-icon {
+    background: var(--accent);
+    color: var(--ink);
+}
+
+.nav-pill-cta {
+    background: var(--accent);
+    color: var(--ink);
+    font-weight: 800;
+    box-shadow: 0 8px 20px -10px rgba(242, 122, 26, 0.65);
+}
+
+.nav-pill-cta .nav-pill-icon {
+    background: rgba(18, 18, 18, 0.12);
+    color: var(--ink);
+}
+
+.nav-pill-cta:hover {
+    background: var(--accent-hot);
+    border-color: transparent;
+    transform: translateY(-1px);
+}
+
+.nav-pill-icon {
+    width: 1.85rem;
+    height: 1.85rem;
+    border-radius: 50%;
+    display: inline-grid;
+    place-items: center;
+    background: rgba(242, 122, 26, 0.14);
+    color: var(--accent-deep);
+    transition: all 0.25s var(--ease);
+    flex-shrink: 0;
+}
+
+/* Mobile Menu Drawer/Collapse */
 .mobile-menu {
     position: fixed;
-    top: 64px;
+    top: 68px;
     left: 0;
     right: 0;
-    z-index: 1000;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    z-index: 1200;
 }
 
-/* Navigation Button Hover */
-.nav-button:hover {
-    background: rgba(255, 255, 255, 0.1);
-    border-radius: 8px;
-    transition: background 0.3s ease;
+.mobile-menu-panel {
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(18px);
+    border-bottom: 1px solid rgba(18, 18, 18, 0.1);
+    box-shadow: 0 20px 40px -20px rgba(18, 18, 18, 0.22);
+    padding: 1rem 1.25rem 1.35rem;
 }
 
-/* Dashboard Inteligencia Comercial (mock UI) */
+/* ==========================================================================
+   Circular Icon Orbs ("iconos redondos")
+   ========================================================================== */
+.icon-orb {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    display: inline-grid;
+    place-items: center;
+    background: rgba(242, 122, 26, 0.14);
+    color: var(--accent-deep);
+    border: 1.5px solid rgba(242, 122, 26, 0.22);
+    flex-shrink: 0;
+    transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease), background 0.25s var(--ease);
+}
+
+.icon-orb-sm {
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 50%;
+    display: inline-grid;
+    place-items: center;
+    background: rgba(242, 122, 26, 0.13);
+    color: var(--accent-deep);
+    border: 1px solid rgba(242, 122, 26, 0.2);
+    flex-shrink: 0;
+}
+
+.icon-orb-lg {
+    width: 3.4rem;
+    height: 3.4rem;
+    border-radius: 50%;
+    display: inline-grid;
+    place-items: center;
+    background: rgba(242, 122, 26, 0.15);
+    color: var(--accent-deep);
+    border: 1.5px solid rgba(242, 122, 26, 0.26);
+    box-shadow: 0 10px 24px -12px rgba(242, 122, 26, 0.45);
+    flex-shrink: 0;
+    transition: transform 0.3s var(--ease), background 0.3s var(--ease), color 0.3s var(--ease);
+}
+
+.orb-orange {
+    background: rgba(242, 122, 26, 0.15);
+    color: #c45500;
+    border-color: rgba(242, 122, 26, 0.28);
+}
+
+.orb-jamaica {
+    background: rgba(194, 59, 74, 0.13);
+    color: var(--jamaica);
+    border-color: rgba(194, 59, 74, 0.25);
+}
+
+.orb-limon {
+    background: rgba(94, 158, 40, 0.14);
+    color: #3f7a1a;
+    border-color: rgba(94, 158, 40, 0.26);
+}
+
+.orb-rompope {
+    background: rgba(242, 194, 0, 0.18);
+    color: #9e7400;
+    border-color: rgba(217, 155, 0, 0.3);
+}
+
+.orb-water {
+    background: rgba(2, 132, 199, 0.13);
+    color: #0284c7;
+    border-color: rgba(2, 132, 199, 0.24);
+}
+
+.orb-ink {
+    background: rgba(18, 18, 18, 0.07);
+    color: var(--ink);
+    border-color: rgba(18, 18, 18, 0.14);
+}
+
+/* Circular action icon buttons (como .home-btn y .arrow en landing-mirador-prod) */
+.mud-icon-button {
+    border-radius: 50% !important;
+    transition: background 0.22s var(--ease), border-color 0.22s var(--ease), transform 0.18s var(--ease) !important;
+}
+
+.mirador-circle-btn.mud-icon-button {
+    border: 1.5px solid rgba(18, 18, 18, 0.12) !important;
+    background: rgba(255, 255, 255, 0.82) !important;
+    color: var(--ink) !important;
+}
+
+.mirador-circle-btn.mud-icon-button:hover {
+    border-color: var(--accent) !important;
+    background: rgba(242, 122, 26, 0.12) !important;
+    color: var(--accent-deep) !important;
+    transform: translateY(-1px);
+}
+
+/* Ensure all MudAvatar instances are crisp circles */
+.mud-avatar {
+    border-radius: 50% !important;
+}
+
+/* ==========================================================================
+   MudBlazor Global Component Modernizations (Pills, Inputs, Chips, Tables)
+   ========================================================================== */
+
+/* Pill Buttons */
+.mud-button-root {
+    border-radius: 999px !important;
+    text-transform: none !important;
+    font-family: var(--sans) !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.01em !important;
+    transition: transform 0.18s var(--ease), box-shadow 0.25s var(--ease), background-color 0.25s var(--ease) !important;
+}
+
+.mud-button-root:active {
+    transform: scale(0.98);
+}
+
+.mud-button-filled.mud-button-filled-primary {
+    background-color: var(--accent) !important;
+    color: var(--ink) !important;
+    font-weight: 800 !important;
+    box-shadow: 0 10px 22px -10px rgba(242, 122, 26, 0.65) !important;
+}
+
+.mud-button-filled.mud-button-filled-primary:hover {
+    background-color: var(--accent-hot) !important;
+    box-shadow: 0 14px 26px -10px rgba(242, 122, 26, 0.8) !important;
+}
+
+.mud-button-outlined.mud-button-outlined-primary {
+    border: 1.5px solid rgba(18, 18, 18, 0.2) !important;
+    color: var(--ink) !important;
+}
+
+.mud-button-outlined.mud-button-outlined-primary:hover {
+    border-color: var(--ink) !important;
+    background-color: var(--ink) !important;
+    color: #ffffff !important;
+}
+
+/* Segmented Pill ButtonGroup (Hoy / Semana / Mes / Rango) */
+.mud-button-group-root {
+    background: rgba(18, 18, 18, 0.045);
+    padding: 0.22rem;
+    border-radius: 999px !important;
+    border: 1px solid rgba(18, 18, 18, 0.08) !important;
+    gap: 0.2rem;
+}
+
+.mud-button-group-root .mud-button-root {
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 999px !important;
+    padding: 0.32rem 0.9rem !important;
+}
+
+.mud-button-group-root .mud-button-outlined {
+    background: transparent !important;
+    color: var(--muted) !important;
+}
+
+.mud-button-group-root .mud-button-outlined:hover {
+    background: rgba(18, 18, 18, 0.06) !important;
+    color: var(--ink) !important;
+}
+
+/* Pill Chips */
+.mud-chip {
+    border-radius: 999px !important;
+    font-weight: 700 !important;
+    font-family: var(--mono) !important;
+    font-size: 0.73rem !important;
+    letter-spacing: 0.01em;
+}
+
+/* Rounded Outlined Inputs & Selects */
+.mud-input-control > .mud-input-control-input-container > div.mud-input.mud-input-outlined {
+    border-radius: 14px !important;
+    background: rgba(255, 255, 255, 0.85);
+}
+
+.mud-input.mud-input-outlined .mud-input-outlined-border {
+    border-radius: 14px !important;
+    border-color: rgba(18, 18, 18, 0.14) !important;
+}
+
+.mud-input.mud-input-outlined:hover .mud-input-outlined-border {
+    border-color: rgba(242, 122, 26, 0.55) !important;
+}
+
+/* Rounded Progress Bars */
+.mud-progress-linear {
+    border-radius: 999px !important;
+    overflow: hidden;
+}
+
+/* ==========================================================================
+   Cards, Workspace Tabs & Toolbar
+   ========================================================================== */
+.glass-effect {
+    background: rgba(255, 255, 255, 0.86);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(18, 18, 18, 0.08);
+    box-shadow: 0 22px 52px -32px rgba(18, 18, 18, 0.22);
+}
+
+.glass-card {
+    background: rgba(255, 255, 255, 0.9) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(18, 18, 18, 0.08) !important;
+    border-radius: 20px !important;
+    box-shadow: 0 18px 42px -28px rgba(18, 18, 18, 0.18) !important;
+    transition: border-color 0.28s var(--ease), box-shadow 0.28s var(--ease), transform 0.28s var(--ease);
+}
+
+.mirador-workspace-toolbar {
+    background: rgba(255, 255, 255, 0.82) !important;
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(18, 18, 18, 0.08);
+    border-radius: 999px;
+    margin: 0.5rem 1rem 0.25rem;
+    padding: 0.25rem 0.75rem !important;
+    min-height: 50px !important;
+    box-shadow: 0 10px 26px -18px rgba(18, 18, 18, 0.18);
+}
+
+.mirador-workspace-tabs .mud-tabs-tabbar {
+    background: rgba(255, 252, 248, 0.92) !important;
+    border-bottom: 1px solid rgba(18, 18, 18, 0.07);
+    padding: 0.35rem 0.5rem 0;
+}
+
+.mirador-tab-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.35rem 0.55rem 0.35rem 0.45rem;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.2s var(--ease);
+}
+
+.mirador-tab-close.mud-icon-button {
+    width: 1.55rem;
+    height: 1.55rem;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    background: rgba(18, 18, 18, 0.06);
+}
+
+.mirador-tab-close.mud-icon-button:hover {
+    background: rgba(194, 59, 74, 0.16);
+    color: var(--jamaica);
+}
+
+/* ==========================================================================
+   Hero & Launchpad (Index.razor — estilo landing-mirador-prod)
+   ========================================================================== */
+.mirador-hero-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 28px;
+    border: 1.5px solid rgba(242, 122, 26, 0.2);
+    background:
+        radial-gradient(640px 380px at 8% 15%, rgba(242, 122, 26, 0.14), transparent 58%),
+        radial-gradient(520px 360px at 92% 85%, rgba(255, 176, 107, 0.28), transparent 56%),
+        #ffffff;
+    padding: clamp(1.5rem, 3.5vw, 2.6rem);
+    box-shadow: 0 26px 60px -34px rgba(194, 90, 30, 0.35);
+}
+
+.mirador-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.38rem 0.85rem;
+    border-radius: 999px;
+    background: var(--ink);
+    color: #ffffff;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+
+.mirador-eyebrow-dot {
+    width: 0.48rem;
+    height: 0.48rem;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 0 rgba(242, 122, 26, 0.75);
+    animation: mirador-pulse 2.2s ease-out infinite;
+}
+
+@keyframes mirador-pulse {
+    70% {
+        box-shadow: 0 0 0 8px rgba(242, 122, 26, 0);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(242, 122, 26, 0);
+    }
+}
+
+.mirador-hero-title {
+    font-family: var(--display);
+    font-size: clamp(2rem, 3.8vw, 3.35rem);
+    line-height: 0.96;
+    letter-spacing: -0.035em;
+    color: var(--ink);
+    margin: 0.9rem 0 0.75rem;
+}
+
+.mirador-sheen {
+    color: transparent;
+    background-image: linear-gradient(100deg, #f27a1a 0%, #ffb06b 45%, #f27a1a 70%, #c45500 100%);
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    animation: mirador-sheen-anim 7s linear infinite;
+}
+
+@keyframes mirador-sheen-anim {
+    to {
+        background-position: -220% 0;
+    }
+}
+
+.mirador-hero-lead {
+    max-width: 34rem;
+    color: rgba(18, 18, 18, 0.68);
+    font-family: var(--sans);
+    font-size: 1rem;
+    line-height: 1.6;
+    margin-bottom: 1.25rem;
+}
+
+.mirador-feature-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.1rem;
+    margin-top: 1.25rem;
+    padding: 0;
+    list-style: none;
+}
+
+.mirador-feature-chips li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    color: rgba(18, 18, 18, 0.68);
+}
+
+.mirador-feature-chips li i {
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 50%;
+    background: var(--accent);
+    display: inline-block;
+}
+
+/* Mini bottle trio showcase on Home hero */
+.mirador-bottle-trio {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+    align-items: stretch;
+}
+
+.mirador-bottle-tile {
+    position: relative;
+    border-radius: 20px;
+    padding: 0.85rem 0.65rem 0.75rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    border: 1px solid rgba(18, 18, 18, 0.08);
+    transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease);
+}
+
+.mirador-bottle-tile:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 18px 34px -20px rgba(18, 18, 18, 0.28);
+}
+
+.tile-horchata {
+    background: radial-gradient(circle at 50% 42%, #ffffff 0%, #fff7eb 58%, #f6e4c8 100%);
+}
+
+.tile-jamaica {
+    background: radial-gradient(circle at 50% 42%, #ffffff 0%, #fff1f3 58%, #f9d5dc 100%);
+}
+
+.tile-limon {
+    background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f7fceb 58%, #e2f3c4 100%);
+}
+
+.mirador-bottle-tile img {
+    height: 128px;
+    width: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 12px 18px rgba(24, 21, 18, 0.16));
+}
+
+.mirador-bottle-badge {
+    align-self: flex-start;
+    padding: 0.16rem 0.55rem;
+    border-radius: 999px;
+    font-family: var(--mono);
+    font-size: 0.63rem;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.86);
+    color: var(--ink);
+    border: 1px solid rgba(18, 18, 18, 0.08);
+    margin-bottom: 0.35rem;
+}
+
+.mirador-bottle-name {
+    margin-top: 0.45rem;
+    font-weight: 800;
+    font-size: 0.8rem;
+    color: var(--ink);
+    text-align: center;
+}
+
+/* Module Bento Cards on Home */
+.mirador-module-card {
+    position: relative;
+    height: 100%;
+    border-radius: 24px !important;
+    border: 1.5px solid rgba(18, 18, 18, 0.08) !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+    box-shadow: 0 20px 44px -28px rgba(18, 18, 18, 0.18) !important;
+    transition: transform 0.32s var(--ease), border-color 0.32s var(--ease), box-shadow 0.32s var(--ease) !important;
+    overflow: hidden;
+}
+
+.mirador-module-card:hover {
+    transform: translateY(-6px);
+    border-color: var(--accent) !important;
+    box-shadow: 0 24px 52px -26px rgba(242, 122, 26, 0.45) !important;
+}
+
+.mirador-module-card:hover .icon-orb-lg {
+    transform: scale(1.07);
+}
+
+.mirador-kicker {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+/* ==========================================================================
+   Dashboard Inteligencia Comercial & Tables
+   ========================================================================== */
 .dashboard-inteligencia {
-    max-width: 1400px;
+    max-width: 1440px;
     margin: 0 auto;
 }
 
-.dashboard-inner-tabs .mud-tab {
-    text-transform: none;
-    font-weight: 600;
+.dashboard-inner-tabs .mud-tabs-tabbar {
+    background: rgba(255, 255, 255, 0.78) !important;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(18, 18, 18, 0.08);
+    border-radius: 999px !important;
+    padding: 0.25rem;
 }
 
+.dashboard-inner-tabs .mud-tab {
+    text-transform: none !important;
+    font-weight: 700 !important;
+    border-radius: 999px !important;
+    min-height: 42px !important;
+    transition: background 0.22s var(--ease), color 0.22s var(--ease);
+}
+
+.dashboard-inner-tabs .mud-tab.mud-tab-active {
+    background: rgba(242, 122, 26, 0.14);
+    color: var(--ink) !important;
+}
+
+.dashboard-inner-tabs .mud-tab-slider {
+    display: none !important;
+}
+
+/* KPI Pulse Cards */
 .kpi-pulse-card {
-    background: rgba(255, 255, 255, 0.88);
-    border: 1px solid rgba(148, 163, 184, 0.25);
-    border-radius: 14px;
+    position: relative;
+    background: rgba(255, 255, 255, 0.94) !important;
+    border: 1.5px solid rgba(18, 18, 18, 0.07) !important;
+    border-radius: 22px !important;
     height: 100%;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    overflow: hidden;
+    box-shadow: 0 16px 38px -26px rgba(18, 18, 18, 0.18) !important;
+    transition: transform 0.25s var(--ease), border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
 }
 
 .kpi-pulse-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    transform: translateY(-4px);
+    border-color: rgba(242, 122, 26, 0.45) !important;
+    box-shadow: 0 22px 46px -24px rgba(242, 122, 26, 0.35) !important;
+}
+
+.kpi-icon-orb {
+    width: 2.65rem;
+    height: 2.65rem;
+    border-radius: 50%;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    transition: transform 0.25s var(--ease);
+}
+
+.kpi-pulse-card:hover .kpi-icon-orb {
+    transform: scale(1.08) rotate(-3deg);
 }
 
 .kpi-label {
-    letter-spacing: 0.04em;
+    font-family: var(--mono) !important;
+    font-size: 0.71rem !important;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #64748b;
+    color: var(--muted);
     font-weight: 600;
 }
 
 .kpi-value {
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    color: #0f172a;
+    font-family: var(--sans) !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.03em;
+    color: var(--ink);
 }
 
+/* Resumen IA Card */
 .resumen-ia-card {
-    border-left: 4px solid #A50A3A;
+    border-left: 4px solid var(--accent) !important;
+    background:
+        radial-gradient(500px 240px at 96% 10%, rgba(242, 122, 26, 0.09), transparent 60%),
+        rgba(255, 255, 255, 0.94) !important;
 }
 
 .ia-bullet {
-    padding-left: 0.25rem;
+    padding: 0.75rem 0.95rem;
+    border-radius: 16px;
+    background: rgba(242, 122, 26, 0.05);
+    border: 1px solid rgba(242, 122, 26, 0.14);
+}
+
+.ia-step-orb {
+    width: 1.65rem;
+    height: 1.65rem;
+    border-radius: 50%;
+    display: inline-grid;
+    place-items: center;
+    background: var(--accent);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    flex-shrink: 0;
 }
 
 .alerta-row {
-    background: rgba(248, 250, 252, 0.9);
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    border-radius: 10px;
+    background: rgba(255, 252, 248, 0.94) !important;
+    border: 1px solid rgba(18, 18, 18, 0.08) !important;
+    border-radius: 16px !important;
+    transition: border-color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+
+.alerta-row:hover {
+    border-color: rgba(242, 122, 26, 0.35) !important;
 }
 
 .oportunidad-card {
-    border-top: 3px solid #A50A3A;
+    border-top: 3px solid var(--accent) !important;
 }
 
-.desempeno-table {
-    background: transparent;
+.plan-accion-card {
+    background: rgba(242, 122, 26, 0.06) !important;
+    border: 1px solid rgba(242, 122, 26, 0.16) !important;
+    border-radius: 16px !important;
+}
+
+.desempeno-table,
+.mirador-table {
+    background: transparent !important;
+    border-radius: 16px;
+    overflow: hidden;
+}
+
+.mud-table-head .mud-table-cell {
+    font-family: var(--mono) !important;
+    font-size: 0.72rem !important;
+    font-weight: 600 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted) !important;
+    background: rgba(242, 122, 26, 0.05) !important;
 }
 
 .record-card {
-    background: rgba(248, 250, 252, 0.95);
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    border-radius: 12px;
+    background: rgba(255, 252, 248, 0.96) !important;
+    border: 1px solid rgba(242, 122, 26, 0.16) !important;
+    border-radius: 18px !important;
     height: 100%;
+    transition: transform 0.22s var(--ease), border-color 0.22s var(--ease);
+}
+
+.record-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent) !important;
+}
+
+/* ==========================================================================
+   Blazor Error UI
+   ========================================================================== */
+#blazor-error-ui {
+    color-scheme: light only;
+    background: #fff4e8;
+    border-top: 2px solid var(--accent);
+    color: var(--ink);
+    bottom: 0;
+    box-shadow: 0 -6px 20px rgba(18, 18, 18, 0.12);
+    box-sizing: border-box;
+    display: none;
+    left: 0;
+    padding: 0.7rem 1.5rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+    font-weight: 600;
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    position: absolute;
+    right: 1rem;
+    top: 0.65rem;
+}
+
+.blazor-error-boundary {
+    background: var(--jamaica);
+    border-radius: 16px;
+    padding: 1rem 1.25rem;
+    color: white;
+}
+
+.blazor-error-boundary::after {
+    content: "Ocurrió un error al renderizar este componente.";
 }

@@ -6,13 +6,22 @@
 @using EngramaCoreStandar.Dapper.Results
 
 <div class="dashboard-inteligencia">
-    <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-4">
-        <div>
-            <MudText Typo="Typo.h5" Class="mb-0">Inteligencia Comercial</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                Dashboard administrativo con IA — Aguas Frescas El Mirador
-            </MudText>
+    <div class="d-flex align-center justify-space-between flex-wrap gap-3 mb-4">
+        <div class="d-flex align-center gap-3">
+            <span class="icon-orb-lg orb-orange">
+                <MudIcon Icon="@Icons.Material.Rounded.AutoGraph" Size="Size.Medium" />
+            </span>
+            <div>
+                <MudText Typo="Typo.h5" Class="mb-0" Style="font-weight: 800;">Inteligencia Comercial</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Dashboard administrativo con IA — Aguas Frescas El Mirador®
+                </MudText>
+            </div>
         </div>
+        <span class="mirador-eyebrow">
+            <span class="mirador-eyebrow-dot"></span>
+            HANDY · AMIA
+        </span>
     </div>
 
     <HandySyncPanel Handy="HandySync" OnSincronizado="OnSincronizadoAsync" />
@@ -24,19 +33,19 @@
              ApplyEffectsToContainer="true"
              PanelClass="pt-4"
              Class="dashboard-inner-tabs">
-        <MudTabPanel Text="Estado General" Icon="@Icons.Material.Filled.Speed">
+        <MudTabPanel Text="Estado General" Icon="@Icons.Material.Rounded.Speed">
             <TabEstadoGeneral ApiService="ApiService" />
         </MudTabPanel>
-        <MudTabPanel Text="Análisis de Mercado" Icon="@Icons.Material.Filled.TravelExplore">
+        <MudTabPanel Text="Análisis de Mercado" Icon="@Icons.Material.Rounded.TravelExplore">
             <TabAnalisisMercado ApiService="ApiService" />
         </MudTabPanel>
-        <MudTabPanel Text="Desempeño Rutas" Icon="@Icons.Material.Filled.Groups">
+        <MudTabPanel Text="Desempeño Rutas" Icon="@Icons.Material.Rounded.Groups">
             <TabDesempenoRutas ApiService="ApiService" />
         </MudTabPanel>
-        <MudTabPanel Text="Clientes y Crecimiento" Icon="@Icons.Material.Filled.Storefront">
+        <MudTabPanel Text="Clientes y Crecimiento" Icon="@Icons.Material.Rounded.Storefront">
             <TabClientesCrecimiento MockService="MockService" />
         </MudTabPanel>
-        <MudTabPanel Text="Bitácora IA" Icon="@Icons.Material.Filled.AutoAwesome">
+        <MudTabPanel Text="Bitácora IA" Icon="@Icons.Material.Rounded.AutoAwesome">
             <TabBitacoraIa MockService="MockService" />
         </MudTabPanel>
     </MudTabs>

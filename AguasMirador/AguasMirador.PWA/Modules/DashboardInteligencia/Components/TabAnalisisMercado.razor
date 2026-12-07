@@ -27,7 +27,7 @@ else if (_data is not null)
                     </MudSelect>
                 </MudItem>
                 <MudItem xs="12" md="3" Class="d-flex justify-md-end">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.TravelExplore"
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.TravelExplore"
                                Disabled="_cargando" OnClick="RegenerarEstudioAsync">
                         Actualizar estudio hoy
                     </MudButton>
@@ -40,12 +40,12 @@ else if (_data is not null)
             {
                 <MudItem xs="12" md="4">
                     <MudPaper Class="pa-4 glass-card oportunidad-card" Elevation="0" Style="height: 100%;">
-                        <div class="d-flex align-center gap-2 mb-2">
-                            <MudAvatar Style="background: rgba(165,10,58,.12); color: #A50A3A;">
-                                <MudIcon Icon="@op.vchIcono" />
-                            </MudAvatar>
+                        <div class="d-flex align-center gap-3 mb-3">
+                            <span class="icon-orb orb-orange">
+                                <MudIcon Icon="@op.vchIcono" Size="Size.Small" />
+                            </span>
                             <div>
-                                <MudText Typo="Typo.subtitle1" Class="mb-0">@op.vchTitulo</MudText>
+                                <MudText Typo="Typo.subtitle1" Class="mb-0" Style="font-weight: 800;">@op.vchTitulo</MudText>
                                 <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="ma-0">@op.vchEtiqueta</MudChip>
                             </div>
                         </div>
@@ -133,30 +133,30 @@ else if (_data is not null)
             </MudItem>
             <MudItem xs="12" md="3">
                 <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
-                    <MudText Typo="Typo.h6" Class="mb-3">Tendencias presentación</MudText>
+                    <MudText Typo="Typo.h6" Class="mb-3" Style="font-weight: 800;">Tendencias presentación</MudText>
                     <MudList T="string" Dense="true">
                         @foreach (var t in _data.TendenciasPresentacion)
                         {
-                            <MudListItem T="string" Icon="@Icons.Material.Filled.LocalDrink">@t</MudListItem>
+                            <MudListItem T="string" Icon="@Icons.Material.Rounded.LocalDrink">@t</MudListItem>
                         }
                     </MudList>
                     <MudDivider Class="my-3" />
-                    <MudText Typo="Typo.h6" Class="mb-3">Competencia</MudText>
+                    <MudText Typo="Typo.h6" Class="mb-3" Style="font-weight: 800;">Competencia</MudText>
                     <MudList T="string" Dense="true">
                         @foreach (var e in _data.EstrategiasCompetencia)
                         {
-                            <MudListItem T="string" Icon="@Icons.Material.Filled.Campaign">@e</MudListItem>
+                            <MudListItem T="string" Icon="@Icons.Material.Rounded.Campaign">@e</MudListItem>
                         }
                     </MudList>
                 </MudPaper>
             </MudItem>
             <MudItem xs="12" md="4">
                 <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
-                    <MudText Typo="Typo.h6" Class="mb-3">Plan de acción (aprobar / descartar)</MudText>
+                    <MudText Typo="Typo.h6" Class="mb-3" Style="font-weight: 800;">Plan de acción (aprobar / descartar)</MudText>
                     <MudStack Spacing="2">
                         @foreach (var a in _data.PlanAccion)
                         {
-                            <MudPaper Class="pa-3" Style="background: rgba(165,10,58,.04); border-radius: 10px;" Elevation="0">
+                            <MudPaper Class="pa-3 plan-accion-card" Elevation="0">
                                 <div class="d-flex justify-space-between align-start gap-2 mb-1">
                                     <MudText Typo="Typo.subtitle2">@a.vchMeta</MudText>
                                     <MudChip T="string" Size="Size.Small" Color="@ColorEstado(a.Estado)" Class="ma-0">@a.Estado</MudChip>

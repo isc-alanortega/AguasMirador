@@ -4,13 +4,6 @@
 @inherits EngramaPage
 @page "/PageTestModule"
 
-<MudCard>
-    <MudCardHeader>
-        <CardHeaderContent>
-            <MudText Typo="Typo.h6">Test Table Page</MudText>
-        </CardHeaderContent>
-    </MudCardHeader>
-    <MudCardContent>
-        <GridTestTable Data="@Data" />
-    </MudCardContent>
-</MudCard>
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4 mb-8">
+    <GridTestTable Data="@Data" />
+</MudContainer>

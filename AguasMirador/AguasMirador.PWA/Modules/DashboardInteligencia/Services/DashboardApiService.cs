@@ -269,7 +269,7 @@ public sealed class DashboardApiService
             {
                 vchTitulo = "Venta por giro",
                 vchEtiqueta = g.vchGiro,
-                vchIcono = Icons.Material.Filled.Storefront,
+                vchIcono = Icons.Material.Rounded.Storefront,
                 vchCuerpo = $"{g.vchGiro}: {Dinero(g.mVenta)} vendidos en el periodo."
             });
         }
@@ -379,8 +379,8 @@ public sealed class DashboardApiService
             vchSubtitulo = lider is null ? "Sin datos" : $"{lider.vchVendedor} · meta {lider.dcPctAvanceMeta:0}%",
             dcVariacionPct = lider is null ? 0 : lider.dcPctAvanceMeta - 100m,
             vchEtiquetaContextual = "vs. meta prorrateada",
-            vchIcono = Icons.Material.Filled.EmojiEvents,
-            vchColorAccent = "#A50A3A"
+            vchIcono = Icons.Material.Rounded.EmojiEvents,
+            vchColorAccent = "#F27A1A"
         });
         data.KpisEquipo.Add(new KpiPulsoMock
         {
@@ -388,8 +388,8 @@ public sealed class DashboardApiService
             vchValorPrincipal = tabla.Count == 0 ? "—" : $"{tabla.Average(x => x.dcEfectividadPct):0}%",
             vchSubtitulo = "visitas efectivas / totales",
             vchEtiquetaContextual = "resultado efectivo Handy",
-            vchIcono = Icons.Material.Filled.Insights,
-            vchColorAccent = "#1D4ED8"
+            vchIcono = Icons.Material.Rounded.Insights,
+            vchColorAccent = "#0284C7"
         });
         data.KpisEquipo.Add(new KpiPulsoMock
         {
@@ -399,8 +399,8 @@ public sealed class DashboardApiService
                 : $"{tabla.Sum(x => x.iClientesVisitados)} / {tabla.Sum(x => x.iClientesAsignados)}",
             vchSubtitulo = "visitados vs. programados",
             vchEtiquetaContextual = "calendarEvent Handy",
-            vchIcono = Icons.Material.Filled.Map,
-            vchColorAccent = "#0F766E"
+            vchIcono = Icons.Material.Rounded.Map,
+            vchColorAccent = "#5E9E28"
         });
         data.KpisEquipo.Add(new KpiPulsoMock
         {
@@ -410,8 +410,8 @@ public sealed class DashboardApiService
                 ? "Sin datos"
                 : $"Merma máx {tabla.Max(x => x.dcPctMerma):0.0}% · {tabla.OrderByDescending(x => x.dcPctMerma).First().vchRuta}",
             vchEtiquetaContextual = "distanceTravelled + ullage",
-            vchIcono = Icons.Material.Filled.WarningAmber,
-            vchColorAccent = "#B45309"
+            vchIcono = Icons.Material.Rounded.WarningAmber,
+            vchColorAccent = "#C23B4A"
         });
 
         foreach (var x in tabla)
@@ -534,64 +534,64 @@ public sealed class DashboardApiService
             case "VENTA_NETA":
                 kpi.vchValorPrincipal = Dinero(f.mValor);
                 kpi.vchEtiquetaContextual = "vs. periodo comparable";
-                kpi.vchIcono = Icons.Material.Filled.Payments;
-                kpi.vchColorAccent = "#A50A3A";
+                kpi.vchIcono = Icons.Material.Rounded.Payments;
+                kpi.vchColorAccent = "#F27A1A";
                 break;
             case "LITROS":
                 kpi.vchValorPrincipal = $"{f.dcValor.ToString("N0", Cultura)} L";
                 kpi.vchEtiquetaContextual = "volumen operativo";
-                kpi.vchIcono = Icons.Material.Filled.WaterDrop;
+                kpi.vchIcono = Icons.Material.Rounded.WaterDrop;
                 kpi.vchColorAccent = "#0284C7";
                 break;
             case "COBRANZA":
                 kpi.vchValorPrincipal = Dinero(f.mValor);
                 kpi.vchEtiquetaContextual = $"Recup. {f.dcValor.ToString("0", Cultura)}% de venta neta";
-                kpi.vchIcono = Icons.Material.Filled.AccountBalanceWallet;
-                kpi.vchColorAccent = "#0F766E";
+                kpi.vchIcono = Icons.Material.Rounded.AccountBalanceWallet;
+                kpi.vchColorAccent = "#5E9E28";
                 break;
             case "DEVOLUCION":
                 kpi.vchValorPrincipal = $"{Dinero(f.mValor)} ({f.dcValor.ToString("0.0", Cultura)}%)";
                 kpi.vchEtiquetaContextual = "separado de merma";
-                kpi.vchIcono = Icons.Material.Filled.Undo;
-                kpi.vchColorAccent = "#B45309";
+                kpi.vchIcono = Icons.Material.Rounded.Undo;
+                kpi.vchColorAccent = "#D97706";
                 break;
             case "MERMA":
                 kpi.vchValorPrincipal = $"{Dinero(f.mValor)} ({f.dcValor.ToString("0.0", Cultura)}%)";
                 kpi.vchEtiquetaContextual = "meta ≤ 3.5%";
-                kpi.vchIcono = Icons.Material.Filled.Recycling;
-                kpi.vchColorAccent = "#C2410C";
+                kpi.vchIcono = Icons.Material.Rounded.Recycling;
+                kpi.vchColorAccent = "#C23B4A";
                 break;
             case "EFECTIVIDAD":
                 kpi.vchValorPrincipal = $"{f.dcValor.ToString("0", Cultura)}%";
                 kpi.vchEtiquetaContextual = "resultado efectivo Handy";
-                kpi.vchIcono = Icons.Material.Filled.WhereToVote;
-                kpi.vchColorAccent = "#1D4ED8";
+                kpi.vchIcono = Icons.Material.Rounded.WhereToVote;
+                kpi.vchColorAccent = "#0F766E";
                 break;
             case "TICKET":
                 kpi.vchValorPrincipal = Dinero(f.mValor);
                 kpi.vchEtiquetaContextual = $"{f.iEntero} pedidos efectivos";
-                kpi.vchIcono = Icons.Material.Filled.ReceiptLong;
-                kpi.vchColorAccent = "#7C3AED";
+                kpi.vchIcono = Icons.Material.Rounded.ReceiptLong;
+                kpi.vchColorAccent = "#B47B00";
                 break;
             case "FILL_RATE":
                 kpi.vchValorPrincipal = $"{f.dcValor.ToString("0", Cultura)}%";
                 kpi.vchEtiquetaContextual = "preventa";
-                kpi.vchIcono = Icons.Material.Filled.LocalShipping;
-                kpi.vchColorAccent = "#0EA5E9";
+                kpi.vchIcono = Icons.Material.Rounded.LocalShipping;
+                kpi.vchColorAccent = "#0284C7";
                 break;
             case "META":
                 kpi.vchValorPrincipal = $"{f.dcValor.ToString("0", Cultura)}%";
                 // mValor = meta, mValorSecundario = venta neta acumulada
                 kpi.vchSubtitulo = $"meta {Dinero(f.mValor)} · avance {Dinero(f.mValorSecundario)}";
                 kpi.vchEtiquetaContextual = "prorrateo pendiente";
-                kpi.vchIcono = Icons.Material.Filled.Flag;
-                kpi.vchColorAccent = "#BE185D";
+                kpi.vchIcono = Icons.Material.Rounded.Flag;
+                kpi.vchColorAccent = "#F27A1A";
                 break;
             default:
                 // KPI nuevo del SP aún sin formato dedicado: se muestra el valor monetario
                 kpi.vchValorPrincipal = Dinero(f.mValor);
-                kpi.vchIcono = Icons.Material.Filled.Insights;
-                kpi.vchColorAccent = "#A50A3A";
+                kpi.vchIcono = Icons.Material.Rounded.Insights;
+                kpi.vchColorAccent = "#F27A1A";
                 break;
         }
 

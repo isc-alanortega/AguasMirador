@@ -1,14 +1,20 @@
 @inherits EngramaComponent
 
-<MudPaper Class="pa-3 glass-card mb-4" Elevation="0">
-    <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-2">
+<MudPaper Class="pa-4 glass-card mb-4" Elevation="0">
+    <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
         <div class="d-flex align-center gap-2">
-            <MudIcon Icon="@Icons.Material.Filled.CloudSync" Color="Color.Primary" />
-            <MudText Typo="Typo.subtitle1" Class="mb-0">Sincronización Handy</MudText>
+            <span class="icon-orb orb-orange">
+                <MudIcon Icon="@Icons.Material.Rounded.CloudSync" Size="Size.Small" />
+            </span>
+            <div>
+                <MudText Typo="Typo.subtitle1" Class="mb-0" Style="font-weight: 800;">Sincronización Handy</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">Conector operativo de pedidos, rutas, visitas y cobranza</MudText>
+            </div>
         </div>
         @if (Handy.Estado is { } estado)
         {
             <MudChip T="string" Size="Size.Small" Class="ma-0"
+                     Icon="@(estado.bTieneToken ? Icons.Material.Rounded.Verified : Icons.Material.Rounded.KeyOff)"
                      Color="@(estado.bTieneToken ? Color.Success : Color.Warning)"
                      Variant="Variant.Outlined">
                 @(estado.bTieneToken ? $"API key: {estado.vchApiKeyMasked}" : "Sin API key")
@@ -42,7 +48,7 @@
         </MudItem>
         <MudItem xs="12" md="4" Class="d-flex flex-wrap gap-2 justify-end">
             <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                       StartIcon="@Icons.Material.Filled.Key"
+                       StartIcon="@Icons.Material.Rounded.VpnKey"
                        Disabled="Ocupado" OnClick="GuardarApiKeyAsync">
                 @if (_guardando)
                 {
@@ -51,16 +57,16 @@
                 Guardar API Key
             </MudButton>
             <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                       StartIcon="@Icons.Material.Filled.Sync"
+                       StartIcon="@Icons.Material.Rounded.Sync"
                        Disabled="Ocupado" OnClick="@(() => SincronizarAsync(false))">
                 @if (_sincronizando && !_fullBackfillEnCurso)
                 {
                     <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
                 }
-                Actualizar from Handy
+                Sincronizar Handy
             </MudButton>
             <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Size="Size.Small"
-                       StartIcon="@Icons.Material.Filled.History"
+                       StartIcon="@Icons.Material.Rounded.History"
                        Disabled="Ocupado" OnClick="@(() => SincronizarAsync(true))">
                 @if (_sincronizando && _fullBackfillEnCurso)
                 {
@@ -73,12 +79,12 @@
 
     @if (_cargandoEstado && Handy.Estado is null)
     {
-        <MudProgressLinear Indeterminate="true" Class="mt-2" />
+        <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="mt-3" />
     }
     else if (Handy.Estado is { } e)
     {
         <div class="d-flex flex-wrap gap-2 mt-3 align-center">
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Rounded.Schedule" Class="ma-0">
                 Última sync: @(e.dtUltimaSyncUtc.Year <= 1900 ? "nunca" : DateTime.SpecifyKind(e.dtUltimaSyncUtc, DateTimeKind.Utc).ToLocalTime().ToString("dd/MM/yyyy HH:mm"))
             </MudChip>
             <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">Pedidos: @e.iPedidos</MudChip>
@@ -90,7 +96,7 @@
         </div>
         @if (!string.IsNullOrWhiteSpace(e.vchUltimoMensaje))
         {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
+            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2 d-block">
                 Último mensaje@(string.IsNullOrWhiteSpace(e.vchUltimoRecurso) ? "" : $" ({e.vchUltimoRecurso})"): @e.vchUltimoMensaje
             </MudText>
         }

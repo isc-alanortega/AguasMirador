@@ -69,7 +69,7 @@ namespace AguasMirador.PWA.Modules.TestModule.Components
 				EstadoControl = TipoEstadoControl.Lectura;
 				WorkspaceService.SetCurrentTabName(
 					Registro.iIdTest_Table > 0 ? $"Registro {Registro.iIdTest_Table}" : "Registro Guardado",
-					Icons.Material.Filled.Check);
+					Icons.Material.Rounded.CheckCircle);
 				WorkspaceService.SetMenuItems(GetMenuItems());
 				StateHasChanged();
 			}
@@ -84,7 +84,7 @@ namespace AguasMirador.PWA.Modules.TestModule.Components
 				items.Add(new MenuItemModel
 				{
 					Text = "Editar",
-					Icon = Icons.Material.Filled.Edit,
+					Icon = Icons.Material.Rounded.Edit,
 					Color = Color.Primary,
 					Action = EventCallback.Factory.Create(this, EnableEdit)
 				});
@@ -94,8 +94,8 @@ namespace AguasMirador.PWA.Modules.TestModule.Components
 				items.Add(new MenuItemModel
 				{
 					Text = "Guardar",
-					Icon = Icons.Material.Filled.Save,
-					Color = Color.Success,
+					Icon = Icons.Material.Rounded.CheckCircle,
+					Color = Color.Primary,
 					Action = EventCallback.Factory.Create(this, Submit)
 				});
 			}
@@ -103,8 +103,8 @@ namespace AguasMirador.PWA.Modules.TestModule.Components
 			items.Add(new MenuItemModel
 			{
 				Text = "Cerrar",
-				Icon = Icons.Material.Filled.Close,
-				Color = Color.Error,
+				Icon = Icons.Material.Rounded.Close,
+				Color = Color.Secondary,
 				Action = EventCallback.Factory.Create(this, CerrarTab)
 			});
 
