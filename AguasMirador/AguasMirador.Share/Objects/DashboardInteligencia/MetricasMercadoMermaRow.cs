@@ -1,7 +1,7 @@
 namespace AguasMirador.Share.Objects.DashboardInteligencia
 {
 	/// <summary>
-	/// Fila tipada de <c>TAIMA.spGetMetricasMercadoYMerma</c>
+	/// Fila tipada de <c>TAMIA.spGetMetricasMercadoYMerma</c>
 	/// (<c>vchTipoRegistro</c>: SABOR | GIRO).
 	/// </summary>
 	public class MetricasMercadoMermaRow
@@ -10,6 +10,7 @@ namespace AguasMirador.Share.Objects.DashboardInteligencia
 		public string vchSabor { get; set; } = string.Empty;
 		public string vchPresentacion { get; set; } = string.Empty;
 		public string vchGiro { get; set; } = string.Empty;
+		/// <summary>Unidades vendidas (SUM dcCantidad). Nombre histórico dcLitros; ya no es volumen en litros.</summary>
 		public decimal dcLitros { get; set; }
 		public decimal mVenta { get; set; }
 		public decimal mDevolucion { get; set; }

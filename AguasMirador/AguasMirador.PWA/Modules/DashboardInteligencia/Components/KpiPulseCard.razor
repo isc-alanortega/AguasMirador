@@ -1,8 +1,15 @@
 @using AguasMirador.PWA.Modules.DashboardInteligencia.Models
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
 
 <MudPaper Class="pa-4 kpi-pulse-card" Elevation="0">
     <div class="d-flex justify-space-between align-center mb-3">
-        <MudText Typo="Typo.caption" Class="kpi-label">@Kpi.vchTitulo</MudText>
+        <div class="d-flex align-center gap-1">
+            <MudText Typo="Typo.caption" Class="kpi-label mb-0">@Kpi.vchTitulo</MudText>
+            @if (!string.IsNullOrWhiteSpace(AyudaEfectiva))
+            {
+                <MetricInfoButton Titulo="@Kpi.vchTitulo" Texto="@AyudaEfectiva" />
+            }
+        </div>
         <span class="kpi-icon-orb"
               style="@($"background:{Kpi.vchColorAccent}1F; color:{Kpi.vchColorAccent}; border:1.5px solid {Kpi.vchColorAccent}3D;")">
             <MudIcon Icon="@Kpi.vchIcono" Size="Size.Small" />
@@ -13,14 +20,17 @@
     <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">@Kpi.vchSubtitulo</MudText>
 
     <div class="d-flex align-center gap-2 flex-wrap">
-        <MudChip T="string"
-                 Size="Size.Small"
-                 Variant="Variant.Filled"
-                 Icon="@(Kpi.dcVariacionPct >= 0 ? Icons.Material.Rounded.TrendingUp : Icons.Material.Rounded.TrendingDown)"
-                 Color="@(Kpi.dcVariacionPct >= 0 ? Color.Success : Color.Error)"
-                 Class="ma-0">
-            @(Kpi.dcVariacionPct >= 0 ? "+" : "")@Kpi.dcVariacionPct.ToString("0.0")%
-        </MudChip>
+        @if (Kpi.bMostrarVariacion)
+        {
+            <MudChip T="string"
+                     Size="Size.Small"
+                     Variant="Variant.Filled"
+                     Icon="@(Kpi.dcVariacionPct >= 0 ? Icons.Material.Rounded.TrendingUp : Icons.Material.Rounded.TrendingDown)"
+                     Color="@(Kpi.dcVariacionPct >= 0 ? Color.Success : Color.Error)"
+                     Class="ma-0">
+                @(Kpi.dcVariacionPct >= 0 ? "+" : "")@Kpi.dcVariacionPct.ToString("0.0")%
+            </MudChip>
+        }
         <MudText Typo="Typo.caption" Class="mud-text-secondary">@Kpi.vchEtiquetaContextual</MudText>
     </div>
 </MudPaper>
@@ -29,4 +39,9 @@
     /// <summary>Datos de la tarjeta KPI.</summary>
     [Parameter, EditorRequired]
     public KpiPulsoMock Kpi { get; set; } = new();
+
+    private string AyudaEfectiva =>
+        !string.IsNullOrWhiteSpace(Kpi.vchAyuda)
+            ? Kpi.vchAyuda
+            : (!string.IsNullOrWhiteSpace(Kpi.vchClave) ? DashboardMetricHelp.ForKpi(Kpi.vchClave) : string.Empty);
 }

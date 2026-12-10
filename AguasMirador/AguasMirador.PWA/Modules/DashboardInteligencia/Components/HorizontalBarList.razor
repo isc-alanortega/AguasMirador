@@ -14,8 +14,12 @@ else
         {
             var pctPrincipal = (double)(item.mValorPrincipal / max * 100m);
             var pctSecundario = MostrarSecundario ? (double)(item.mValorSecundario / max * 100m) : 0;
+            var clickable = ItemClicked.HasDelegate;
 
-            <div>
+            <div @onclick="@(clickable ? () => OnItemClick(item) : null)"
+                 style="@(clickable ? "cursor:pointer;" : null)"
+                 class="@(clickable ? "barra-clickable" : null)"
+                 title="@(clickable ? "Ver desglose" : null)">
                 <div class="d-flex justify-space-between align-center mb-1">
                     <div>
                         <MudText Typo="Typo.subtitle2" Class="mb-0">@item.vchEtiqueta</MudText>
@@ -54,6 +58,12 @@ else
     /// <summary>Prefijo/formato del valor principal (moneda o unidades).</summary>
     [Parameter]
     public bool EsMoneda { get; set; } = true;
+
+    /// <summary>Opcional: clic en una barra (drill-down).</summary>
+    [Parameter]
+    public EventCallback<BarraComparativaMock> ItemClicked { get; set; }
+
+    private Task OnItemClick(BarraComparativaMock item) => ItemClicked.InvokeAsync(item);
 
     private string FormatoPrincipal(decimal valor) =>
         EsMoneda ? $"${valor:N0}" : valor.ToString("N0");

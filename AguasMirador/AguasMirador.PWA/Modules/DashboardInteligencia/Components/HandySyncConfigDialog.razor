@@ -1,0 +1,126 @@
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
+@using AguasMirador.Share.DtoModels.HandySync
+@using EngramaCoreStandar.Dapper.Results
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">Configuración de sincronización Handy</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudStack Spacing="3" Class="mt-2">
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                Ajustes técnicos del conector. El día a día usa el botón Actualizar del panel principal.
+            </MudText>
+            <MudTextField T="string" @bind-Value="_apiKey" Label="API key"
+                          Placeholder="@(Estado?.bTieneToken == true ? "Dejar vacío para conservar la actual" : "Bearer token")"
+                          InputType="InputType.Password" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudSwitch T="bool" @bind-Value="_autoSync" Label="Auto-sync" Color="Color.Primary" />
+            <MudNumericField T="int" @bind-Value="_backfillDias" Label="Días de carga inicial" Min="1" Max="730"
+                             Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <div class="d-flex flex-wrap gap-2">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                           Disabled="_busy" OnClick="GuardarAsync">Guardar API key</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Size="Size.Small"
+                           Disabled="_busy" OnClick="SyncInicialAsync">Sincronización inicial</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small"
+                           Disabled="_busy" OnClick="ProbeAsync">Probar endpoints</MudButton>
+            </div>
+            @if (Handy.ProbeEstado is { iIdHandyProbeRun: > 0 } pe)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    Última prueba: #@pe.iIdHandyProbeRun · OK @pe.iEndpointsOk · Con datos @pe.iEndpointsConDatos · Error @pe.iEndpointsError
+                </MudText>
+            }
+            @if (Estado is { } e && !string.IsNullOrWhiteSpace(e.vchUltimoMensaje))
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@e.vchUltimoMensaje</MudText>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cerrar" Variant="Variant.Text">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>Main Handy del dashboard.</summary>
+    [Parameter, EditorRequired] public MainHandySync Handy { get; set; } = default!;
+
+    /// <summary>Callback tras sync inicial encolada.</summary>
+    [Parameter] public EventCallback OnSyncEncolada { get; set; }
+
+    private string _apiKey = string.Empty;
+    private bool _autoSync = true;
+    private int _backfillDias = 400;
+    private bool _busy;
+
+    private Share.Objects.HandySync.HandySyncEstado? Estado => Handy.Estado;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (Estado is null) return;
+        _autoSync = Estado.bAutoSync;
+        if (Estado.iBackfillDias > 0) _backfillDias = Estado.iBackfillDias;
+    }
+
+    private void Cerrar() => MudDialog.Close();
+
+    private async Task GuardarAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_apiKey))
+        {
+            Snackbar.Add("Captura la API key para guardarla.", Severity.Warning);
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var msg = await Handy.PostSaveApiKey(new DtoSaveHandyApiKey
+            {
+                vchApiKey = _apiKey.Trim(),
+                bAutoSync = _autoSync,
+                iBackfillDias = Math.Max(1, _backfillDias)
+            });
+            Snackbar.Add(msg.vchMessage ?? "Guardado", msg.Severity == SeverityTag.Success ? Severity.Success : Severity.Warning);
+            if (msg.Severity == SeverityTag.Success)
+            {
+                _apiKey = string.Empty;
+                await Handy.PostGetEstado();
+            }
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task SyncInicialAsync()
+    {
+        _busy = true;
+        try
+        {
+            var msg = await Handy.PostSyncNow(true);
+            Snackbar.Add(string.IsNullOrWhiteSpace(msg.vchMessage) ? "Carga inicial en curso…" : msg.vchMessage,
+                msg.bResult ? Severity.Info : Severity.Warning);
+            await OnSyncEncolada.InvokeAsync();
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task ProbeAsync()
+    {
+        _busy = true;
+        try
+        {
+            var msg = await Handy.PostProbeAll();
+            Snackbar.Add(string.IsNullOrWhiteSpace(msg.vchMessage) ? "Prueba de endpoints iniciada…" : msg.vchMessage,
+                msg.bResult ? Severity.Info : Severity.Warning);
+            await Handy.PostGetProbeLast();
+            await OnSyncEncolada.InvokeAsync();
+        }
+        finally { _busy = false; }
+    }
+}

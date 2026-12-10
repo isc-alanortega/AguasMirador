@@ -1,0 +1,153 @@
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Models
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Services
+@using AguasMirador.Share.Objects.DashboardInteligencia
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">Motivo: @vchMotivo</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_cargando)
+        {
+            <div class="d-flex justify-center pa-6">
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+            </div>
+        }
+        else if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Warning">@_error</MudAlert>
+        }
+        else
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3">
+                @_visitas visitas · @_clientes clientes distintos · @Filtro.vchEtiquetaPeriodo
+            </MudText>
+
+            <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pt-3">
+                <MudTabPanel Text="Por cliente" Icon="@Icons.Material.Rounded.Storefront">
+                    @if (_clientesLista.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Sin clientes para este motivo.</MudText>
+                    }
+                    else
+                    {
+                        <MudTable Items="_clientesLista" Dense="true" Hover="true" T="DashboardDetalleRow"
+                                  OnRowClick="@(args => AbrirClienteAsync(args.Item))" RowStyle="cursor:pointer;">
+                            <HeaderContent>
+                                <MudTh>Cliente</MudTh>
+                                <MudTh>Vendedor</MudTh>
+                                <MudTh>Visitas</MudTh>
+                                <MudTh>Última visita</MudTh>
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd>@context.vchEtiqueta</MudTd>
+                                <MudTd>@context.vchSecundario</MudTd>
+                                <MudTd>@context.iEntero</MudTd>
+                                <MudTd>@(context.dtFecha.Year > 1900 ? context.dtFecha.ToString("dd/MM/yyyy") : "—")</MudTd>
+                            </RowTemplate>
+                            <FooterContent>
+                                <MudTd><b>Total</b></MudTd>
+                                <MudTd><b>@_clientesLista.Count clientes</b></MudTd>
+                                <MudTd><b>@_clientesLista.Sum(x => x.iEntero)</b></MudTd>
+                                <MudTd></MudTd>
+                            </FooterContent>
+                        </MudTable>
+                    }
+                </MudTabPanel>
+                <MudTabPanel Text="Por visita" Icon="@Icons.Material.Rounded.EventNote">
+                    @if (_visitasLista.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Sin visitas.</MudText>
+                    }
+                    else
+                    {
+                        <MudTable Items="_visitasLista" Dense="true" Hover="true" T="DashboardDetalleRow"
+                                  OnRowClick="@(args => AbrirClienteAsync(args.Item))" RowStyle="cursor:pointer;">
+                            <HeaderContent>
+                                <MudTh>Fecha</MudTh>
+                                <MudTh>Cliente</MudTh>
+                                <MudTh>Vendedor</MudTh>
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd>@(context.dtFecha.Year > 1900 ? context.dtFecha.ToString("dd/MM/yyyy") : "—")</MudTd>
+                                <MudTd>@context.vchEtiqueta</MudTd>
+                                <MudTd>@context.vchSecundario</MudTd>
+                            </RowTemplate>
+                            <FooterContent>
+                                <MudTd><b>Total</b></MudTd>
+                                <MudTd><b>@_visitasLista.Count visitas</b></MudTd>
+                                <MudTd></MudTd>
+                            </FooterContent>
+                        </MudTable>
+                    }
+                </MudTabPanel>
+            </MudTabs>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cerrar" Variant="Variant.Text">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [Inject] private IDialogService DialogService { get; set; } = default!;
+
+    /// <summary>Servicio API del dashboard.</summary>
+    [Parameter, EditorRequired] public DashboardApiService ApiService { get; set; } = default!;
+
+    /// <summary>Filtro global del periodo.</summary>
+    [Parameter, EditorRequired] public FiltroDashboardMock Filtro { get; set; } = new();
+
+    /// <summary>Texto del motivo (misma etiqueta de la barra).</summary>
+    [Parameter] public string vchMotivo { get; set; } = string.Empty;
+
+    private bool _cargando = true;
+    private string? _error;
+    private int _visitas;
+    private int _clientes;
+    private List<DashboardDetalleRow> _clientesLista = new();
+    private List<DashboardDetalleRow> _visitasLista = new();
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        var filas = await ApiService.GetMotivoSinVentaDetalleAsync(Filtro, vchMotivo);
+        var resumen = filas.FirstOrDefault(f => f.vchTipoRegistro == "RESUMEN");
+        if (resumen is null && filas.All(f => !f.bResult || string.IsNullOrEmpty(f.vchTipoRegistro)))
+        {
+            _error = filas.FirstOrDefault()?.vchMessage ?? "Sin visitas para ese motivo en el periodo.";
+        }
+        else
+        {
+            _visitas = resumen?.iEntero ?? 0;
+            _clientes = (int)(resumen?.dcParticipacionPct ?? 0);
+            _clientesLista = filas.Where(f => f.vchTipoRegistro == "CLIENTE").ToList();
+            _visitasLista = filas.Where(f => f.vchTipoRegistro == "VISITA").ToList();
+            if (_visitas == 0 && _clientesLista.Count == 0)
+            {
+                _error = "Sin visitas para ese motivo en el periodo.";
+            }
+        }
+        _cargando = false;
+    }
+
+    private async Task AbrirClienteAsync(DashboardDetalleRow row)
+    {
+        if (row.iIdCliente <= 0) return;
+
+        var parameters = new DialogParameters<ClienteDetalleDialog>
+        {
+            { x => x.ApiService, ApiService },
+            { x => x.Filtro, Filtro },
+            { x => x.iIdCliente, row.iIdCliente },
+            { x => x.vchCliente, row.vchEtiqueta }
+        };
+        await DialogService.ShowAsync<ClienteDetalleDialog>(
+            row.vchEtiqueta,
+            parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseOnEscapeKey = true });
+    }
+
+    private void Cerrar() => MudDialog.Close();
+}

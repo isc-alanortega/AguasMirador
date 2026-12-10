@@ -3,8 +3,8 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for TAIMA.spSaveAnalisisIACache — inserta análisis + TVP @Hallazgos.
-	/// Repository: GetWithListAsync (1 fila Result) con schema TAIMA.
+	/// Entity for TAMIA.spSaveAnalisisIACache — inserta análisis + TVP @Hallazgos.
+	/// Repository: GetWithListAsync (1 fila Result) con schema TAMIA.
 	/// </summary>
 	public class spSaveAnalisisIACache
 	{
@@ -29,7 +29,7 @@ namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 			public string vchResumenCorto { get; set; } = string.Empty;
 			public DateTime dtExpiracionUtc { get; set; }
 
-			/// <summary>Maps to @Hallazgos TAIMA.DTIaHallazgo READONLY.</summary>
+			/// <summary>Maps to @Hallazgos TAMIA.DTIaHallazgo READONLY.</summary>
 			public IEnumerable<DTIaHallazgo> Hallazgos { get; set; } = new List<DTIaHallazgo>();
 		}
 

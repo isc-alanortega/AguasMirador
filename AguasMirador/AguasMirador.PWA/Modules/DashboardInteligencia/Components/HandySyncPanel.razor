@@ -1,125 +1,47 @@
 @inherits EngramaComponent
+@inject IDialogService DialogService
 
-<MudPaper Class="pa-4 glass-card mb-4" Elevation="0">
-    <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
-        <div class="d-flex align-center gap-2">
+<MudPaper Class="pa-3 glass-card mb-4" Elevation="0">
+    <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+        <div class="d-flex align-center gap-2 flex-wrap">
             <span class="icon-orb orb-orange">
                 <MudIcon Icon="@Icons.Material.Rounded.CloudSync" Size="Size.Small" />
             </span>
-            <div>
-                <MudText Typo="Typo.subtitle1" Class="mb-0" Style="font-weight: 800;">Sincronización Handy</MudText>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">Conector operativo de pedidos, rutas, visitas y cobranza</MudText>
-            </div>
+            <MudText Typo="Typo.subtitle2" Class="mb-0" Style="font-weight: 800;">Sincronización Handy</MudText>
+            @if (_cargandoEstado && Handy.Estado is null)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+            }
+            else if (Handy.Estado is { } e)
+            {
+                @if (e.bSyncEnCurso || _pollActivo)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Filled"
+                             Icon="@Icons.Material.Rounded.Sync" Class="ma-0">Sync en curso…</MudChip>
+                }
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Rounded.Schedule" Class="ma-0">
+                    Última sync: @(e.dtUltimaSyncUtc.Year <= 1900 ? "nunca" : DateTime.SpecifyKind(e.dtUltimaSyncUtc, DateTimeKind.Utc).ToLocalTime().ToString("dd/MM HH:mm"))
+                </MudChip>
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">Pedidos @e.iPedidos.ToString("N0")</MudChip>
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">Clientes @e.iClientes.ToString("N0")</MudChip>
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">Visitas @e.iVisitas.ToString("N0")</MudChip>
+            }
         </div>
-        @if (Handy.Estado is { } estado)
-        {
-            <MudChip T="string" Size="Size.Small" Class="ma-0"
-                     Icon="@(estado.bTieneToken ? Icons.Material.Rounded.Verified : Icons.Material.Rounded.KeyOff)"
-                     Color="@(estado.bTieneToken ? Color.Success : Color.Warning)"
-                     Variant="Variant.Outlined">
-                @(estado.bTieneToken ? $"API key: {estado.vchApiKeyMasked}" : "Sin API key")
-            </MudChip>
-        }
-    </div>
-
-    <MudGrid Spacing="2" AlignItems="Center">
-        <MudItem xs="12" md="4">
-            <MudTextField T="string"
-                          @bind-Value="_apiKey"
-                          Label="API key de Handy"
-                          Placeholder="@(Handy.Estado?.bTieneToken == true ? "Dejar vacío para conservar la actual" : "Bearer token")"
-                          InputType="InputType.Password"
-                          Variant="Variant.Outlined"
-                          Margin="Margin.Dense"
-                          Disabled="Ocupado" />
-        </MudItem>
-        <MudItem xs="6" md="2">
-            <MudSwitch T="bool" @bind-Value="_autoSync" Label="Auto-sync" Color="Color.Primary" Disabled="Ocupado" />
-        </MudItem>
-        <MudItem xs="6" md="2">
-            <MudNumericField T="int"
-                             @bind-Value="_backfillDias"
-                             Label="Días backfill"
-                             Min="1"
-                             Max="730"
-                             Variant="Variant.Outlined"
-                             Margin="Margin.Dense"
-                             Disabled="Ocupado" />
-        </MudItem>
-        <MudItem xs="12" md="4" Class="d-flex flex-wrap gap-2 justify-end">
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                       StartIcon="@Icons.Material.Rounded.VpnKey"
-                       Disabled="Ocupado" OnClick="GuardarApiKeyAsync">
-                @if (_guardando)
+        <div class="d-flex flex-wrap gap-2">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                       StartIcon="@Icons.Material.Rounded.Sync"
+                       Disabled="Ocupado" OnClick="@(() => SincronizarAsync(false))">
+                @if (_sincronizando && !_fullBackfillEnCurso)
                 {
                     <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
                 }
-                Guardar API Key
+                Actualizar
             </MudButton>
-            <MudTooltip Text="Poll incremental: trae solo lo nuevo desde la última sync (o reconsulta ~15 min atrás). Úsalo en el día a día.">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                           StartIcon="@Icons.Material.Rounded.Sync"
-                           Disabled="Ocupado" OnClick="@(() => SincronizarAsync(false))">
-                    @if (_sincronizando && !_fullBackfillEnCurso)
-                    {
-                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
-                    }
-                    Sincronizar Handy
-                </MudButton>
-            </MudTooltip>
-            <MudTooltip Text="Carga histórica completa: catálogos + pedidos/rutas/visitas de los últimos N días (recomendado 400). Puede tardar varios minutos; no cierres la pestaña.">
-                <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Size="Size.Small"
-                           StartIcon="@Icons.Material.Rounded.History"
-                           Disabled="Ocupado" OnClick="@(() => SincronizarAsync(true))">
-                    @if (_sincronizando && _fullBackfillEnCurso)
-                    {
-                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
-                    }
-                    Sincronización inicial
-                </MudButton>
-            </MudTooltip>
-        </MudItem>
-    </MudGrid>
-
-    <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-        <strong>Sincronizar Handy</strong> = continuar desde el cursor (reanuda si se cortó).
-        <strong>Sincronización inicial</strong> = carga histórica (también reanuda si ya avanzó).
-        Corre en segundo plano en la API; no se cancela al hacer timeout el browser.
-    </MudText>
-
-    @if (_cargandoEstado && Handy.Estado is null)
-    {
-        <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="mt-3" />
-    }
-    else if (Handy.Estado is { } e)
-    {
-        <div class="d-flex flex-wrap gap-2 mt-3 align-center">
-            @if (e.bSyncEnCurso || _pollActivo)
-            {
-                <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Filled"
-                         Icon="@Icons.Material.Rounded.Sync" Class="ma-0">
-                    Sync en curso…
-                </MudChip>
-            }
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Rounded.Schedule" Class="ma-0">
-                Última sync: @(e.dtUltimaSyncUtc.Year <= 1900 ? "nunca" : DateTime.SpecifyKind(e.dtUltimaSyncUtc, DateTimeKind.Utc).ToLocalTime().ToString("dd/MM/yyyy HH:mm"))
-            </MudChip>
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">Pedidos: @e.iPedidos</MudChip>
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">Clientes: @e.iClientes</MudChip>
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">Productos: @e.iProductos</MudChip>
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">Usuarios: @e.iUsuarios</MudChip>
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">Cobranzas: @e.iCobranzas</MudChip>
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">Visitas: @e.iVisitas</MudChip>
-            <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Rounded.Refresh"
-                       Disabled="_cargandoEstado" OnClick="RefrescarEstadoAsync">
-                Actualizar estado
+            <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                       StartIcon="@Icons.Material.Rounded.Settings"
+                       Disabled="Ocupado" OnClick="AbrirConfigAsync">
+                Configuración de sync
             </MudButton>
         </div>
-        @if (!string.IsNullOrWhiteSpace(e.vchUltimoMensaje))
-        {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2 d-block">
-                Último mensaje@(string.IsNullOrWhiteSpace(e.vchUltimoRecurso) ? "" : $" ({e.vchUltimoRecurso})"): @e.vchUltimoMensaje
-            </MudText>
-        }
-    }
+    </div>
 </MudPaper>

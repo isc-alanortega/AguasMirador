@@ -1,7 +1,7 @@
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Espejo C# de <c>TAIMA.DTIaHallazgo</c>. El nombre de clase debe coincidir con el UDTT
+	/// Espejo C# de <c>TAMIA.DTIaHallazgo</c>. El nombre de clase debe coincidir con el UDTT
 	/// porque Engrama arma TypeName como <c>{schema}.{elementType.Name}</c>.
 	/// </summary>
 	public class DTIaHallazgo

@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for TAIMA.spSaveFamiliaProducto — upsert idempotente de familia de producto espejo Handy por (iIdEmpresa, biIdHandy).
+	/// Entity for TAMIA.spSaveFamiliaProducto — upsert idempotente de familia de producto espejo Handy por (iIdEmpresa, biIdHandy).
 	/// </summary>
 	public class spSaveFamiliaProducto
 	{

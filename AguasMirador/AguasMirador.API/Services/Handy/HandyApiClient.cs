@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
@@ -71,15 +72,10 @@ public sealed class HandyApiClient
 	}
 
 	/// <summary>
-	/// Descarga todas las páginas de un recurso Handy y devuelve los elementos del arreglo raíz.
+	/// Descarga páginas de un recurso Handy y devuelve los elementos del arreglo raíz.
 	/// Siempre agrega <c>format=json</c> (requerido en hub.handy.la; sin él responde 404).
 	/// </summary>
-	/// <param name="baseUrl">Ej. https://hub.handy.la/api/v2</param>
-	/// <param name="bearerToken">API token Handy (con o sin prefijo Bearer).</param>
-	/// <param name="relativePath">Ej. salesOrder, customer, product, route.</param>
-	/// <param name="arrayPropertyName">Nombre del arreglo en JSON (salesOrders, customers…).</param>
-	/// <param name="query">Query string (valores crudos). Se fuerza format=json.</param>
-	/// <param name="ct">Cancelación.</param>
+	/// <param name="maxPages">Tope de páginas (SAT/catalogos enormes: usar 1).</param>
 	/// <exception cref="HandyApiException">Si Handy responde distinto de 2xx (tras reintentos 429).</exception>
 	public async Task<IReadOnlyList<JsonElement>> FetchAllAsync(
 		string baseUrl,
@@ -87,7 +83,8 @@ public sealed class HandyApiClient
 		string relativePath,
 		string arrayPropertyName,
 		IDictionary<string, string?>? query,
-		CancellationToken ct)
+		CancellationToken ct,
+		int maxPages = int.MaxValue)
 	{
 		var token = NormalizeBearerToken(bearerToken);
 		if (string.IsNullOrWhiteSpace(token))
@@ -99,10 +96,12 @@ public sealed class HandyApiClient
 		var root = baseUrl.TrimEnd('/');
 		// Preferir path sin .json: format=json funciona en todos los recursos (route.json da 404).
 		var url = BuildUrl($"{root}/{relativePath.TrimStart('/')}", WithFormatJson(query));
+		var pages = 0;
 
-		while (!string.IsNullOrWhiteSpace(url))
+		while (!string.IsNullOrWhiteSpace(url) && pages < Math.Max(1, maxPages))
 		{
 			ct.ThrowIfCancellationRequested();
+			pages++;
 			using var doc = await GetJsonDocumentAsync(url, token, ct);
 
 			var rootEl = doc.RootElement;
@@ -132,6 +131,11 @@ public sealed class HandyApiClient
 			}
 
 			url = null;
+			if (pages >= maxPages)
+			{
+				break;
+			}
+
 			if (rootEl.TryGetProperty("pagination", out var pagination)
 				&& pagination.TryGetProperty("nextPage", out var next)
 				&& next.ValueKind == JsonValueKind.String)
@@ -151,14 +155,27 @@ public sealed class HandyApiClient
 	public static string FormatHandyDate(DateTime utcOrLocal) =>
 		utcOrLocal.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
 
-	private async Task<JsonDocument> GetJsonDocumentAsync(string url, string bearerToken, CancellationToken ct)
+	/// <summary>
+	/// GET de una sola página para probe: no lanza; devuelve status, filas y sample JSON.
+	/// </summary>
+	public async Task<HandyProbeHttpResult> ProbeGetAsync(
+		string baseUrl,
+		string bearerToken,
+		string relativePath,
+		string arrayPropertyName,
+		IDictionary<string, string?>? query,
+		CancellationToken ct)
 	{
+		var token = NormalizeBearerToken(bearerToken);
+		var root = baseUrl.TrimEnd('/');
+		var url = BuildUrl($"{root}/{relativePath.TrimStart('/')}", WithFormatJson(query));
 		const int maxRetries = 3;
+
 		for (var attempt = 0; attempt < maxRetries; attempt++)
 		{
 			var client = _httpClientFactory.CreateClient(HttpClientName);
 			using var request = new HttpRequestMessage(HttpMethod.Get, url);
-			request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", bearerToken);
+			request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 			request.Headers.Accept.ParseAdd("application/json");
 
 			HttpResponseMessage response;
@@ -168,13 +185,17 @@ public sealed class HandyApiClient
 			}
 			catch (Exception ex)
 			{
-				_logger.LogError(ex, "Handy HTTP error calling {Url}", url);
-				throw new HandyApiException(0, url, ex.Message);
+				return new HandyProbeHttpResult
+				{
+					Url = url,
+					StatusCode = 0,
+					Error = ex.Message
+				};
 			}
 
 			if (response.StatusCode == (HttpStatusCode)429)
 			{
-				_logger.LogWarning("Handy rate limit 429; waiting 60s (attempt {Attempt})", attempt + 1);
+				_logger.LogWarning("Handy probe 429; wait 60s ({Attempt})", attempt + 1);
 				await Task.Delay(TimeSpan.FromSeconds(60), ct);
 				continue;
 			}
@@ -182,14 +203,227 @@ public sealed class HandyApiClient
 			var body = await response.Content.ReadAsStringAsync(ct);
 			if (!response.IsSuccessStatusCode)
 			{
-				_logger.LogError("Handy {Status} on {Url}: {Body}", (int)response.StatusCode, url, body);
-				throw new HandyApiException((int)response.StatusCode, url, body);
+				return new HandyProbeHttpResult
+				{
+					Url = url,
+					StatusCode = (int)response.StatusCode,
+					Error = body.Length > 500 ? body[..500] : body
+				};
 			}
 
-			return JsonDocument.Parse(body);
+			try
+			{
+				using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
+				var (filas, sample, campos) = ExtractProbePayload(doc.RootElement, arrayPropertyName);
+				return new HandyProbeHttpResult
+				{
+					Url = url,
+					StatusCode = (int)response.StatusCode,
+					RowCount = filas,
+					SampleJson = sample,
+					PopulatedFields = campos
+				};
+			}
+			catch (Exception ex)
+			{
+				return new HandyProbeHttpResult
+				{
+					Url = url,
+					StatusCode = (int)response.StatusCode,
+					Error = "JSON inválido: " + ex.Message,
+					SampleJson = body.Length > 2000 ? body[..2000] : body
+				};
+			}
 		}
 
-		throw new HandyApiException(429, url, "Rate limit Handy agotó reintentos.");
+		return new HandyProbeHttpResult { Url = url, StatusCode = 429, Error = "Rate limit agotó reintentos." };
+	}
+
+	private static (int filas, string sample, string campos) ExtractProbePayload(JsonElement root, string arrayPropertyName)
+	{
+		JsonElement? array = null;
+		if (!string.IsNullOrWhiteSpace(arrayPropertyName)
+			&& root.TryGetProperty(arrayPropertyName, out var named)
+			&& named.ValueKind == JsonValueKind.Array)
+		{
+			array = named;
+		}
+		else if (root.ValueKind == JsonValueKind.Array)
+		{
+			array = root;
+		}
+		else
+		{
+			foreach (var prop in root.EnumerateObject())
+			{
+				if (prop.Value.ValueKind == JsonValueKind.Array
+					&& !string.Equals(prop.Name, "pagination", StringComparison.OrdinalIgnoreCase))
+				{
+					array = prop.Value;
+					break;
+				}
+			}
+		}
+
+		if (array.HasValue)
+		{
+			var items = array.Value.EnumerateArray().Take(3).Select(e => e.Clone()).ToList();
+			var filas = array.Value.GetArrayLength();
+			// Mantener JSON válido (sin “…”); reducir ítems si excede el tope.
+			var sample = SerializeSampleUnderLimit(items, 8000);
+			var campos = items.Count == 0 ? string.Empty : CollectPopulatedFields(items[0]);
+			return (filas, sample, Truncate(campos, 2000));
+		}
+
+		// Objeto único (summary, company, reconciliation…)
+		var objSample = root.GetRawText();
+		if (objSample.Length > 8000)
+		{
+			objSample = "{\"truncated\":true}";
+		}
+
+		var hasData = root.ValueKind == JsonValueKind.Object
+			&& root.EnumerateObject().Any(p => p.Value.ValueKind is not JsonValueKind.Null and not JsonValueKind.Undefined);
+		return (hasData ? 1 : 0, objSample, CollectPopulatedFields(root));
+	}
+
+	/// <summary>Serializa hasta N elementos sin cortar a mitad (JSON parseable para harvest de ids).</summary>
+	private static string SerializeSampleUnderLimit(List<JsonElement> items, int maxLen)
+	{
+		if (items.Count == 0)
+		{
+			return "[]";
+		}
+
+		for (var take = items.Count; take >= 1; take--)
+		{
+			var slice = items.Take(take).ToList();
+			var sample = JsonSerializer.Serialize(slice);
+			if (sample.Length <= maxLen)
+			{
+				return sample;
+			}
+		}
+
+		return "[]";
+	}
+
+	private static string CollectPopulatedFields(JsonElement el)
+	{
+		if (el.ValueKind != JsonValueKind.Object)
+		{
+			return string.Empty;
+		}
+
+		var names = new List<string>();
+		foreach (var p in el.EnumerateObject())
+		{
+			if (p.Value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+			{
+				continue;
+			}
+
+			if (p.Value.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(p.Value.GetString()))
+			{
+				continue;
+			}
+
+			if (p.Value.ValueKind == JsonValueKind.Array && p.Value.GetArrayLength() == 0)
+			{
+				continue;
+			}
+
+			names.Add(p.Name);
+		}
+
+		return string.Join(",", names.Take(80));
+	}
+
+	private static string Truncate(string s, int max) =>
+		string.IsNullOrEmpty(s) || s.Length <= max ? s : s[..max] + "…";
+
+	private async Task<JsonDocument> GetJsonDocumentAsync(string url, string bearerToken, CancellationToken ct)
+	{
+		// Reintentos: 429 (rate limit) y cortes TLS/IO transitorios (p. ej. page mid-stream).
+		const int maxRetries = 5;
+		Exception? lastEx = null;
+
+		for (var attempt = 0; attempt < maxRetries; attempt++)
+		{
+			var client = _httpClientFactory.CreateClient(HttpClientName);
+			using var request = new HttpRequestMessage(HttpMethod.Get, url);
+			request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", bearerToken);
+			request.Headers.Accept.ParseAdd("application/json");
+
+			HttpResponseMessage? response = null;
+			try
+			{
+				// Headers primero: si el body corta a mitad (SSL decrypt), se reintenta la página.
+				response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+
+				if (response.StatusCode == (HttpStatusCode)429)
+				{
+					response.Dispose();
+					_logger.LogWarning("Handy rate limit 429; waiting 60s (attempt {Attempt})", attempt + 1);
+					await Task.Delay(TimeSpan.FromSeconds(60), ct);
+					continue;
+				}
+
+				var body = await response.Content.ReadAsStringAsync(ct);
+				if (!response.IsSuccessStatusCode)
+				{
+					_logger.LogError("Handy {Status} on {Url}: {Body}", (int)response.StatusCode, url, body);
+					throw new HandyApiException((int)response.StatusCode, url, body);
+				}
+
+				return JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
+			}
+			catch (HandyApiException)
+			{
+				throw;
+			}
+			catch (Exception ex) when (IsTransientHandyTransportError(ex) && attempt < maxRetries - 1)
+			{
+				lastEx = ex;
+				_logger.LogWarning(ex,
+					"Handy transporte transitorio en {Url} (intento {Attempt}/{Max}); reintento…",
+					url, attempt + 1, maxRetries);
+				await Task.Delay(TimeSpan.FromSeconds(2 * (attempt + 1)), ct);
+			}
+			catch (Exception ex)
+			{
+				_logger.LogError(ex, "Handy HTTP error calling {Url}", url);
+				throw new HandyApiException(0, url, ex.Message);
+			}
+			finally
+			{
+				response?.Dispose();
+			}
+		}
+
+		throw new HandyApiException(0, url, lastEx?.Message ?? "Rate/transporte Handy agotó reintentos.");
+	}
+
+	/// <summary>SSL mid-stream / reset / timeout: reintentar la misma página.</summary>
+	private static bool IsTransientHandyTransportError(Exception ex)
+	{
+		for (var e = ex; e is not null; e = e.InnerException!)
+		{
+			if (e is IOException or HttpRequestException or TimeoutException)
+			{
+				return true;
+			}
+
+			if (e is Win32Exception win && (uint)win.NativeErrorCode is 0x80090330 or 0x80090327)
+			{
+				return true; // decrypt / message altered
+			}
+		}
+
+		var msg = ex.Message ?? string.Empty;
+		return msg.Contains("decrypt", StringComparison.OrdinalIgnoreCase)
+			|| msg.Contains("copying content", StringComparison.OrdinalIgnoreCase)
+			|| msg.Contains("transport", StringComparison.OrdinalIgnoreCase);
 	}
 
 	private static Dictionary<string, string?> WithFormatJson(IDictionary<string, string?>? query)

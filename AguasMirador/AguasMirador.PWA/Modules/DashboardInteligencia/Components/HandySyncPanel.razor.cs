@@ -6,6 +6,8 @@ using AguasMirador.PWA.Modules.DashboardInteligencia.Utiles;
 using AguasMirador.PWA.Shared.Common;
 using AguasMirador.Share.DtoModels.HandySync;
 
+using MudBlazor;
+
 namespace AguasMirador.PWA.Modules.DashboardInteligencia.Components;
 
 /// <summary>
@@ -28,12 +30,14 @@ public partial class HandySyncPanel : EngramaComponent, IDisposable
     private bool _cargandoEstado;
     private bool _guardando;
     private bool _sincronizando;
+    private bool _probeando;
     private bool _fullBackfillEnCurso;
     private bool _pollActivo;
     private CancellationTokenSource? _pollCts;
 
-    private bool Ocupado => _cargandoEstado || _guardando || _sincronizando
-        || (Handy.Estado?.bSyncEnCurso ?? false);
+    private bool Ocupado => _cargandoEstado || _guardando || _sincronizando || _probeando
+        || (Handy.Estado?.bSyncEnCurso ?? false)
+        || (Handy.ProbeEstado?.bProbeEnCurso ?? false);
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
@@ -42,8 +46,9 @@ public partial class HandySyncPanel : EngramaComponent, IDisposable
         try
         {
             ShowSnake(await Handy.PostGetEstado());
+            await Handy.PostGetProbeLast();
             AplicarEstado();
-            if (Handy.Estado?.bSyncEnCurso == true)
+            if (Handy.Estado?.bSyncEnCurso == true || Handy.ProbeEstado?.bProbeEnCurso == true)
             {
                 StartPollingEstado();
             }
@@ -139,19 +144,26 @@ public partial class HandySyncPanel : EngramaComponent, IDisposable
         }
     }
 
-    private async Task RefrescarEstadoAsync()
+    /// <summary>Abre el diálogo con API key, backfill, sync inicial y probe.</summary>
+    private async Task AbrirConfigAsync()
     {
-        _cargandoEstado = true;
-        try
+        var parameters = new DialogParameters<HandySyncConfigDialog>
         {
-            await Handy.PostGetEstado();
-            AplicarEstado();
-            StateHasChanged();
-        }
-        finally
-        {
-            _cargandoEstado = false;
-        }
+            { x => x.Handy, Handy },
+            { x => x.OnSyncEncolada, EventCallback.Factory.Create(this, OnConfigSyncEncoladaAsync) }
+        };
+        var options = new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        await DialogService.ShowAsync<HandySyncConfigDialog>("Configuración de sync", parameters, options);
+        await Handy.PostGetEstado();
+        await Handy.PostGetProbeLast();
+        AplicarEstado();
+        StateHasChanged();
+    }
+
+    private Task OnConfigSyncEncoladaAsync()
+    {
+        StartPollingEstado();
+        return Task.CompletedTask;
     }
 
     private void StartPollingEstado()
@@ -193,24 +205,36 @@ public partial class HandySyncPanel : EngramaComponent, IDisposable
             {
                 await Task.Delay(TimeSpan.FromSeconds(30), ct);
                 await Handy.PostGetEstado();
+                await Handy.PostGetProbeLast();
                 AplicarEstado();
                 await InvokeAsync(StateHasChanged);
 
-                var enCurso = Handy.Estado?.bSyncEnCurso == true;
+                var syncEnCurso = Handy.Estado?.bSyncEnCurso == true;
+                var probeEnCurso = Handy.ProbeEstado?.bProbeEnCurso == true
+                    || string.Equals(Handy.ProbeEstado?.vchEstado, "Running", StringComparison.OrdinalIgnoreCase);
                 var pedidos = Handy.Estado?.iPedidos ?? 0;
-                if (!enCurso)
+                if (!syncEnCurso && !probeEnCurso)
                 {
+                    if (Handy.ProbeEstado is { iIdHandyProbeRun: > 0 } pe
+                        && (string.Equals(pe.vchEstado, "Completed", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(pe.vchEstado, "Done", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        ShowSnake(new SeverityMessage(true,
+                            $"Probe terminado. Con datos: {pe.iEndpointsConDatos}, OK: {pe.iEndpointsOk}, error: {pe.iEndpointsError}.",
+                            SeverityTag.Success));
+                    }
+
                     if (pedidos > prevPedidos)
                     {
                         ShowSnake(new SeverityMessage(true,
-                            $"Sync terminada. Pedidos en TAIMA: {pedidos}.",
+                            $"Sync terminada. Pedidos: {pedidos}.",
                             SeverityTag.Success));
                         await OnSincronizado.InvokeAsync();
                     }
-                    else
+                    else if (!probeEnCurso)
                     {
                         ShowSnake(new SeverityMessage(true,
-                            $"Sync terminada. Pedidos: {pedidos}, clientes: {Handy.Estado?.iClientes ?? 0}.",
+                            $"Trabajo Handy terminado. Pedidos: {pedidos}, clientes: {Handy.Estado?.iClientes ?? 0}.",
                             SeverityTag.Info));
                         await OnSincronizado.InvokeAsync();
                     }

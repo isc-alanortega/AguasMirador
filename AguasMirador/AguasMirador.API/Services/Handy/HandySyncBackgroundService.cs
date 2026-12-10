@@ -3,7 +3,7 @@ using AguasMirador.Share.DtoModels.HandySync;
 namespace AguasMirador.API.Services.Handy;
 
 /// <summary>
-/// Job en background: procesa la cola de sync manual y, cada 10 minutos, auto-sync si está habilitado.
+/// Job en background: cola de sync/probe manual y auto-sync cada 10 minutos.
 /// </summary>
 public sealed class HandySyncBackgroundService : BackgroundService
 {
@@ -11,9 +11,7 @@ public sealed class HandySyncBackgroundService : BackgroundService
 	private readonly HandySyncWorkQueue _queue;
 	private readonly ILogger<HandySyncBackgroundService> _logger;
 
-	/// <summary>
-	/// Inicializa el job con factory de scopes, cola manual y logger.
-	/// </summary>
+	/// <summary>Inicializa el job.</summary>
 	public HandySyncBackgroundService(
 		IServiceScopeFactory scopeFactory,
 		HandySyncWorkQueue queue,
@@ -27,39 +25,50 @@ public sealed class HandySyncBackgroundService : BackgroundService
 	/// <inheritdoc />
 	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
 	{
-		// Espera inicial para no competir con el arranque de Kestrel
 		await Task.Delay(TimeSpan.FromSeconds(45), stoppingToken);
-
 		var queueTask = ProcessQueueAsync(stoppingToken);
 		var autoTask = ProcessAutoSyncAsync(stoppingToken);
 		await Task.WhenAll(queueTask, autoTask);
 	}
 
-	/// <summary>Consume la cola de sync manual (backfill / sync ahora) sin cancelar por el HTTP del cliente.</summary>
 	private async Task ProcessQueueAsync(CancellationToken stoppingToken)
 	{
 		while (!stoppingToken.IsCancellationRequested)
 		{
-			DtoSyncHandyNow? request = null;
+			HandyWorkItem? item = null;
 			try
 			{
-				request = await _queue.DequeueAsync(stoppingToken);
-				_logger.LogInformation(
-					"Handy sync encolada iniciando (fullBackfill={Full})…",
-					request.bFullBackfill);
-
+				item = await _queue.DequeueAsync(stoppingToken);
 				using var scope = _scopeFactory.CreateScope();
-				var orchestrator = scope.ServiceProvider.GetRequiredService<IHandySyncOrchestrator>();
-				// Solo se cancela al apagar la API — no al cerrar el browser.
-				var result = await orchestrator.SyncAsync(request, stoppingToken);
 
-				if (result.IsSuccess)
+				if (item.Kind == HandyWorkKind.Probe)
 				{
-					_logger.LogInformation("Handy sync encolada OK: {Msg}", result.Data?.vchMessage ?? result.Message);
+					_logger.LogInformation("Handy probe exhaustivo iniciando…");
+					var probe = scope.ServiceProvider.GetRequiredService<HandyProbeService>();
+					var result = await probe.RunAllAsync(item.Probe?.iIdEmpresa ?? 1, stoppingToken);
+					if (result.IsSuccess)
+					{
+						_logger.LogInformation("Handy probe OK: {Msg}", result.Message);
+					}
+					else
+					{
+						_logger.LogWarning("Handy probe: {Msg}", result.Message);
+					}
 				}
 				else
 				{
-					_logger.LogWarning("Handy sync encolada: {Msg}", result.Message);
+					var request = item.Sync ?? new DtoSyncHandyNow();
+					_logger.LogInformation("Handy sync encolada (fullBackfill={Full})…", request.bFullBackfill);
+					var orchestrator = scope.ServiceProvider.GetRequiredService<IHandySyncOrchestrator>();
+					var result = await orchestrator.SyncAsync(request, stoppingToken);
+					if (result.IsSuccess)
+					{
+						_logger.LogInformation("Handy sync OK: {Msg}", result.Data?.vchMessage ?? result.Message);
+					}
+					else
+					{
+						_logger.LogWarning("Handy sync: {Msg}", result.Message);
+					}
 				}
 			}
 			catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -68,11 +77,11 @@ public sealed class HandySyncBackgroundService : BackgroundService
 			}
 			catch (Exception ex)
 			{
-				_logger.LogError(ex, "Error ejecutando sync Handy encolada");
+				_logger.LogError(ex, "Error en cola Handy (sync/probe)");
 			}
 			finally
 			{
-				if (request is not null)
+				if (item is not null)
 				{
 					_queue.MarkCompleted();
 				}
@@ -80,7 +89,6 @@ public sealed class HandySyncBackgroundService : BackgroundService
 		}
 	}
 
-	/// <summary>Auto-sync incremental cada 10 min si hay token y HANDY_AUTO_SYNC=1.</summary>
 	private async Task ProcessAutoSyncAsync(CancellationToken stoppingToken)
 	{
 		while (!stoppingToken.IsCancellationRequested)
@@ -110,21 +118,8 @@ public sealed class HandySyncBackgroundService : BackgroundService
 
 					if (hasToken && autoOn)
 					{
-						_logger.LogInformation("Handy auto-sync iniciando (cada 10 min)…");
-						var result = await orchestrator.SyncAsync(new DtoSyncHandyNow
-						{
-							iIdEmpresa = 1,
-							bFullBackfill = false
-						}, stoppingToken);
-
-						if (result.IsSuccess)
-						{
-							_logger.LogInformation("Handy auto-sync OK: {Msg}", result.Data?.vchMessage);
-						}
-						else
-						{
-							_logger.LogWarning("Handy auto-sync: {Msg}", result.Message);
-						}
+						_logger.LogInformation("Handy auto-sync iniciando…");
+						await orchestrator.SyncAsync(new DtoSyncHandyNow { iIdEmpresa = 1, bFullBackfill = false }, stoppingToken);
 					}
 				}
 			}

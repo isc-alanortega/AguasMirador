@@ -1,5 +1,6 @@
 @using AguasMirador.PWA.Modules.DashboardInteligencia.Models
 @using AguasMirador.PWA.Modules.DashboardInteligencia.Services
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
 
 @if (_cargando && _data is null)
 {
@@ -13,7 +14,10 @@ else if (_data is not null)
         <MudPaper Class="pa-3 glass-card" Elevation="0">
             <div class="d-flex justify-space-between align-center flex-wrap gap-2">
                 <div>
-                    <MudText Typo="Typo.subtitle1" Class="mb-0">Bitácora IA y récords del negocio</MudText>
+                    <div class="d-flex align-center gap-1">
+                        <MudText Typo="Typo.subtitle1" Class="mb-0">Bitácora IA y récords del negocio</MudText>
+                        <MetricInfoButton Titulo="Bitácora IA" Texto="@DashboardMetricHelp.BitacoraIaMock" />
+                    </div>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">
                         Historial de análisis, impacto de recomendaciones y marcas históricas
                     </MudText>
@@ -24,86 +28,103 @@ else if (_data is not null)
             </div>
         </MudPaper>
 
+        @if (_data.Analisis.Count == 0 && _data.Recomendaciones.Count == 0 && _data.Records.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                Aún no hay análisis IA ni récords guardados en TAMIA (AnalisisIACache / IaRecomendacion).
+                Los tabs de venta, mercado, desempeño y clientes ya usan datos reales de Handy.
+            </MudAlert>
+        }
+
         <MudPaper Class="pa-4 glass-card" Elevation="0">
             <MudText Typo="Typo.h6" Class="mb-3">Análisis generados</MudText>
-            <MudStack Spacing="2">
-                @foreach (var a in _data.Analisis)
-                {
-                    <MudPaper Class="pa-3 alerta-row" Elevation="0">
-                        <div class="d-flex justify-space-between align-start flex-wrap gap-2">
-                            <div style="flex:1;">
-                                <div class="d-flex align-center gap-2 mb-1 flex-wrap">
-                                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Class="ma-0">@a.vchTipo</MudChip>
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                        @a.dtGenerado.ToString("dd/MM/yyyy HH:mm") · @a.vchAlcance · @a.vchModelo · $@a.mCostoEstimado.ToString("0.00")
-                                    </MudText>
+            @if (_data.Analisis.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">Sin análisis generados.</MudText>
+            }
+            else
+            {
+                <MudStack Spacing="2">
+                    @foreach (var a in _data.Analisis)
+                    {
+                        <MudPaper Class="pa-3 alerta-row" Elevation="0">
+                            <div class="d-flex justify-space-between align-start flex-wrap gap-2">
+                                <div style="flex:1;">
+                                    <div class="d-flex align-center gap-2 mb-1 flex-wrap">
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Primary" Class="ma-0">@a.vchTipo</MudChip>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                            @a.dtGenerado.ToString("dd/MM/yyyy HH:mm") · @a.vchAlcance · @a.vchModelo · $@a.mCostoEstimado.ToString("0.00")
+                                        </MudText>
+                                    </div>
+                                    <MudText Typo="Typo.body2">@a.vchResumen</MudText>
                                 </div>
-                                <MudText Typo="Typo.body2">@a.vchResumen</MudText>
                             </div>
-                            <div class="d-flex gap-1">
-                                <MudIconButton Icon="@Icons.Material.Rounded.ThumbUp"
-                                               Class="mirador-circle-btn"
-                                               Color="@(a.bUtil == true ? Color.Success : Color.Default)"
-                                               Size="Size.Small"
-                                               OnClick="@(() => MarcarUtilAsync(a.iIdAnalisis, true))" />
-                                <MudIconButton Icon="@Icons.Material.Rounded.ThumbDown"
-                                               Class="mirador-circle-btn"
-                                               Color="@(a.bUtil == false ? Color.Error : Color.Default)"
-                                               Size="Size.Small"
-                                               OnClick="@(() => MarcarUtilAsync(a.iIdAnalisis, false))" />
-                            </div>
-                        </div>
-                    </MudPaper>
-                }
-            </MudStack>
+                        </MudPaper>
+                    }
+                </MudStack>
+            }
         </MudPaper>
 
         <MudGrid>
             <MudItem xs="12" lg="6">
                 <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
                     <MudText Typo="Typo.h6" Class="mb-3">Recomendaciones e impacto</MudText>
-                    <MudTable Items="_data.Recomendaciones" Dense="true" Hover="true">
-                        <HeaderContent>
-                            <MudTh>Acción</MudTh>
-                            <MudTh>Estado</MudTh>
-                            <MudTh>Impacto</MudTh>
-                        </HeaderContent>
-                        <RowTemplate>
-                            <MudTd>
-                                <MudText Typo="Typo.subtitle2" Class="mb-0">@context.vchAccion</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@context.vchProducto · @context.vchMetrica</MudText>
-                            </MudTd>
-                            <MudTd>
-                                <MudChip T="string" Size="Size.Small" Color="@ColorEstado(context.Estado)" Class="ma-0">@context.Estado</MudChip>
-                            </MudTd>
-                            <MudTd>
-                                @(context.dcImpactoPct.HasValue ? $"+{context.dcImpactoPct:0.0}%" : "Pendiente medición")
-                            </MudTd>
-                        </RowTemplate>
-                    </MudTable>
+                    @if (_data.Recomendaciones.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Sin recomendaciones registradas.</MudText>
+                    }
+                    else
+                    {
+                        <MudTable Items="_data.Recomendaciones" Dense="true" Hover="true">
+                            <HeaderContent>
+                                <MudTh>Acción</MudTh>
+                                <MudTh>Estado</MudTh>
+                                <MudTh>Impacto</MudTh>
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd>
+                                    <MudText Typo="Typo.subtitle2" Class="mb-0">@context.vchAccion</MudText>
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@context.vchProducto · @context.vchMetrica</MudText>
+                                </MudTd>
+                                <MudTd>
+                                    <MudChip T="string" Size="Size.Small" Color="@ColorEstado(context.Estado)" Class="ma-0">@context.Estado</MudChip>
+                                </MudTd>
+                                <MudTd>
+                                    @(context.dcImpactoPct.HasValue ? $"+{context.dcImpactoPct:0.0}%" : "Pendiente medición")
+                                </MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    }
                 </MudPaper>
             </MudItem>
             <MudItem xs="12" lg="6">
                 <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
                     <MudText Typo="Typo.h6" Class="mb-3">Récords del negocio</MudText>
-                    <MudGrid>
-                        @foreach (var r in _data.Records)
-                        {
-                            <MudItem xs="12" sm="6">
-                                <MudPaper Class="pa-3 record-card" Elevation="0">
-                                    <div class="d-flex align-center gap-2 mb-2">
-                                        <span class="icon-orb-sm orb-orange">
-                                            <MudIcon Icon="@r.vchIcono" Size="Size.Small" />
-                                        </span>
-                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@r.dtFecha.ToString("dd/MM/yyyy")</MudText>
-                                    </div>
-                                    <MudText Typo="Typo.subtitle2" Class="mb-0" Style="font-weight: 700;">@r.vchTitulo</MudText>
-                                    <MudText Typo="Typo.h5" Class="mb-1" Style="font-weight: 800;">@r.vchValor</MudText>
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@r.vchDetalle</MudText>
-                                </MudPaper>
-                            </MudItem>
-                        }
-                    </MudGrid>
+                    @if (_data.Records.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Sin récords históricos calculados aún.</MudText>
+                    }
+                    else
+                    {
+                        <MudGrid>
+                            @foreach (var r in _data.Records)
+                            {
+                                <MudItem xs="12" sm="6">
+                                    <MudPaper Class="pa-3 record-card" Elevation="0">
+                                        <div class="d-flex align-center gap-2 mb-2">
+                                            <span class="icon-orb-sm orb-orange">
+                                                <MudIcon Icon="@r.vchIcono" Size="Size.Small" />
+                                            </span>
+                                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@r.dtFecha.ToString("dd/MM/yyyy")</MudText>
+                                        </div>
+                                        <MudText Typo="Typo.subtitle2" Class="mb-0" Style="font-weight: 700;">@r.vchTitulo</MudText>
+                                        <MudText Typo="Typo.h5" Class="mb-1" Style="font-weight: 800;">@r.vchValor</MudText>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@r.vchDetalle</MudText>
+                                    </MudPaper>
+                                </MudItem>
+                            }
+                        </MudGrid>
+                    }
                 </MudPaper>
             </MudItem>
         </MudGrid>

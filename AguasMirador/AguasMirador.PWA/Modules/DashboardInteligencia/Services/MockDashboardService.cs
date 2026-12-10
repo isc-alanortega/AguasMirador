@@ -65,6 +65,11 @@ public sealed class MockDashboardService
                 filtro.dtFechaFin = hoy;
                 filtro.vchEtiquetaPeriodo = $"Este mes ({filtro.dtFechaInicio:MMMM yyyy})";
                 break;
+            case TipoPeriodoDashboard.Ultimos30Dias:
+                filtro.dtFechaInicio = hoy.AddDays(-29);
+                filtro.dtFechaFin = hoy;
+                filtro.vchEtiquetaPeriodo = $"Últimos 30 días ({filtro.dtFechaInicio:dd/MM} – {hoy:dd/MM})";
+                break;
             default:
                 filtro.dtFechaInicio = personalizadoInicio?.Date ?? hoy.AddDays(-7);
                 filtro.dtFechaFin = personalizadoFin?.Date ?? hoy;
@@ -101,43 +106,43 @@ public sealed class MockDashboardService
                 },
                 new KpiPulsoMock
                 {
-                    vchTitulo = "Litros vendidos",
-                    vchValorPrincipal = esHoy ? "9,640 L" : "56,820 L",
-                    vchSubtitulo = "garrafón / bidón / presentación",
+                    vchTitulo = "Unidades vendidas",
+                    vchValorPrincipal = esHoy ? "9,640" : "56,820",
+                    vchSubtitulo = "piezas en detalle de pedido",
                     dcVariacionPct = esHoy ? 6.2m : 3.8m,
-                    vchEtiquetaContextual = "volumen operativo",
-                    vchIcono = Icons.Material.Rounded.WaterDrop,
+                    vchEtiquetaContextual = "SUM(dcCantidad)",
+                    vchIcono = Icons.Material.Rounded.Inventory2,
                     vchColorAccent = "#0284C7"
                 },
                 new KpiPulsoMock
                 {
-                    vchTitulo = "Cobranza",
-                    vchValorPrincipal = esHoy ? "$41,180" : "$241,900",
-                    vchSubtitulo = esHoy ? "Recup. 89% · Cartera vencida $6,420" : "Recup. 89% · Cartera $38,200",
+                    vchTitulo = "Pedidos",
+                    vchValorPrincipal = esHoy ? "62" : "341",
+                    vchSubtitulo = esHoy ? "58 con monto > 0" : "320 con monto > 0",
                     dcVariacionPct = esHoy ? 3.1m : 1.8m,
-                    vchEtiquetaContextual = "efectivo 62% · transf. 38%",
-                    vchIcono = Icons.Material.Rounded.AccountBalanceWallet,
+                    vchEtiquetaContextual = "preventa + ruta",
+                    vchIcono = Icons.Material.Rounded.ShoppingCart,
                     vchColorAccent = "#5E9E28"
                 },
                 new KpiPulsoMock
                 {
-                    vchTitulo = "Devolución",
-                    vchValorPrincipal = esHoy ? "$1,420 (2.9%)" : "$7,460 (2.6%)",
-                    vchSubtitulo = "motivo tipo return",
-                    dcVariacionPct = esHoy ? -0.4m : 0.2m,
-                    vchEtiquetaContextual = "separado de merma",
-                    vchIcono = Icons.Material.Rounded.Undo,
-                    vchColorAccent = "#D97706"
+                    vchTitulo = "Clientes con venta",
+                    vchValorPrincipal = esHoy ? "48" : "305",
+                    vchSubtitulo = "distintos con pedido > 0",
+                    bMostrarVariacion = false,
+                    vchEtiquetaContextual = "cartera del periodo",
+                    vchIcono = Icons.Material.Rounded.Groups,
+                    vchColorAccent = "#0F766E"
                 },
                 new KpiPulsoMock
                 {
-                    vchTitulo = "Merma",
-                    vchValorPrincipal = esHoy ? "$1,120 (2.3%)" : "$7,700 (2.7%)",
-                    vchSubtitulo = "motivo tipo ullage · meta ≤ 3.5%",
-                    dcVariacionPct = esHoy ? 0.8m : 1.1m,
-                    vchEtiquetaContextual = "salud operativa",
-                    vchIcono = Icons.Material.Rounded.Recycling,
-                    vchColorAccent = "#C23B4A"
+                    vchTitulo = "Visitas",
+                    vchValorPrincipal = esHoy ? "85" : "580",
+                    vchSubtitulo = esHoy ? "63 efectivas" : "412 efectivas",
+                    bMostrarVariacion = false,
+                    vchEtiquetaContextual = "Handy visit",
+                    vchIcono = Icons.Material.Rounded.PinDrop,
+                    vchColorAccent = "#D97706"
                 },
                 new KpiPulsoMock
                 {
@@ -158,16 +163,6 @@ public sealed class MockDashboardService
                     vchEtiquetaContextual = "HORECA + abarrotes",
                     vchIcono = Icons.Material.Rounded.ReceiptLong,
                     vchColorAccent = "#B47B00"
-                },
-                new KpiPulsoMock
-                {
-                    vchTitulo = "Nivel de servicio",
-                    vchValorPrincipal = esHoy ? "94%" : "96%",
-                    vchSubtitulo = "entregado / levantado (fill rate)",
-                    dcVariacionPct = esHoy ? -1.0m : 0.4m,
-                    vchEtiquetaContextual = "preventa",
-                    vchIcono = Icons.Material.Rounded.LocalShipping,
-                    vchColorAccent = "#0284C7"
                 },
                 new KpiPulsoMock
                 {

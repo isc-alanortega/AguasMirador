@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for TAIMA.spSaveZona — upsert idempotente de Zona espejo Handy por (iIdEmpresa, biIdHandy).
+	/// Entity for TAMIA.spSaveZona — upsert idempotente de Zona espejo Handy por (iIdEmpresa, biIdHandy).
 	/// </summary>
 	public class spSaveZona
 	{

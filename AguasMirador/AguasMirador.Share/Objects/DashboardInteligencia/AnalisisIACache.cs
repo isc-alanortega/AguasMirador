@@ -1,7 +1,7 @@
 namespace AguasMirador.Share.Objects.DashboardInteligencia
 {
 	/// <summary>
-	/// Resultado de lectura/escritura de <c>TAIMA.AnalisisIACache</c>.
+	/// Resultado de lectura/escritura de <c>TAMIA.AnalisisIACache</c>.
 	/// </summary>
 	public class AnalisisIACache
 	{

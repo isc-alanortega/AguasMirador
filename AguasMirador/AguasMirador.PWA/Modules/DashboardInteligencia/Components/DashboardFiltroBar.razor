@@ -1,0 +1,109 @@
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Models
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Services
+
+<MudPaper Class="pa-3 glass-card mb-4" Elevation="0">
+    <MudGrid Spacing="2" AlignItems="Center">
+        <MudItem xs="12" md="5">
+            <MudButtonGroup Class="flex-wrap">
+                <MudButton Size="Size.Small" Variant="@Chip(TipoPeriodoDashboard.Hoy)" Color="Color.Primary" OnClick="@(() => Cambiar(TipoPeriodoDashboard.Hoy))">Hoy</MudButton>
+                <MudButton Size="Size.Small" Variant="@Chip(TipoPeriodoDashboard.EstaSemana)" Color="Color.Primary" OnClick="@(() => Cambiar(TipoPeriodoDashboard.EstaSemana))">Semana</MudButton>
+                <MudButton Size="Size.Small" Variant="@Chip(TipoPeriodoDashboard.Ultimos30Dias)" Color="Color.Primary" OnClick="@(() => Cambiar(TipoPeriodoDashboard.Ultimos30Dias))">30 días</MudButton>
+                <MudButton Size="Size.Small" Variant="@Chip(TipoPeriodoDashboard.EsteMes)" Color="Color.Primary" OnClick="@(() => Cambiar(TipoPeriodoDashboard.EsteMes))">Mes</MudButton>
+                <MudButton Size="Size.Small" Variant="@Chip(TipoPeriodoDashboard.Personalizado)" Color="Color.Primary" OnClick="@(() => Cambiar(TipoPeriodoDashboard.Personalizado))">Rango</MudButton>
+            </MudButtonGroup>
+        </MudItem>
+        @if (Filtro.TipoPeriodo == TipoPeriodoDashboard.Personalizado)
+        {
+            <MudItem xs="6" md="2">
+                <MudDatePicker Label="Desde" Date="_desde" DateChanged="OnDesde" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="6" md="2">
+                <MudDatePicker Label="Hasta" Date="_hasta" DateChanged="OnHasta" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            </MudItem>
+        }
+        <MudItem xs="12" sm="6" md="2">
+            <MudSelect T="int" Label="Ruta" Value="Filtro.iIdRuta" ValueChanged="OnRuta" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
+                @foreach (var r in ApiService.Rutas)
+                {
+                    <MudSelectItem T="int" Value="r.iId">@r.vchNombre</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="2">
+            <MudSelect T="int" Label="Vendedor" Value="Filtro.iIdVendedor" ValueChanged="OnVendedor" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
+                @foreach (var v in ApiService.Vendedores)
+                {
+                    <MudSelectItem T="int" Value="v.iId">@v.vchNombre</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="1" Class="d-flex justify-end">
+            <MudTooltip Text="Actualizar datos del periodo">
+                <MudIconButton Icon="@Icons.Material.Rounded.Autorenew" Class="mirador-circle-btn" OnClick="() => FiltroChanged.InvokeAsync(Filtro)" />
+            </MudTooltip>
+        </MudItem>
+    </MudGrid>
+    <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
+        Periodo: @Filtro.vchEtiquetaPeriodo
+    </MudText>
+</MudPaper>
+
+@code {
+    /// <summary>Servicio API (catálogos ruta/vendedor).</summary>
+    [Parameter, EditorRequired] public DashboardApiService ApiService { get; set; } = default!;
+
+    /// <summary>Filtro global compartido entre tabs.</summary>
+    [Parameter, EditorRequired] public FiltroDashboardMock Filtro { get; set; } = new();
+
+    /// <summary>Notifica cambios de periodo/ruta/vendedor.</summary>
+    [Parameter] public EventCallback<FiltroDashboardMock> FiltroChanged { get; set; }
+
+    private DateTime? _desde;
+    private DateTime? _hasta;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        _desde = Filtro.dtFechaInicio;
+        _hasta = Filtro.dtFechaFin;
+    }
+
+    private Variant Chip(TipoPeriodoDashboard t) =>
+        Filtro.TipoPeriodo == t ? Variant.Filled : Variant.Outlined;
+
+    private async Task Cambiar(TipoPeriodoDashboard tipo)
+    {
+        var ruta = Filtro.iIdRuta;
+        var vend = Filtro.iIdVendedor;
+        var next = ApiService.ResolverPeriodo(tipo, _desde, _hasta);
+        next.iIdRuta = ruta;
+        next.iIdVendedor = vend;
+        await FiltroChanged.InvokeAsync(next);
+    }
+
+    private async Task OnDesde(DateTime? v)
+    {
+        _desde = v;
+        if (Filtro.TipoPeriodo == TipoPeriodoDashboard.Personalizado)
+            await Cambiar(TipoPeriodoDashboard.Personalizado);
+    }
+
+    private async Task OnHasta(DateTime? v)
+    {
+        _hasta = v;
+        if (Filtro.TipoPeriodo == TipoPeriodoDashboard.Personalizado)
+            await Cambiar(TipoPeriodoDashboard.Personalizado);
+    }
+
+    private async Task OnRuta(int v)
+    {
+        Filtro.iIdRuta = v;
+        await FiltroChanged.InvokeAsync(Filtro);
+    }
+
+    private async Task OnVendedor(int v)
+    {
+        Filtro.iIdVendedor = v;
+        await FiltroChanged.InvokeAsync(Filtro);
+    }
+}

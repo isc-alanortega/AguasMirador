@@ -3,7 +3,7 @@ using AguasMirador.API.EngramaLevels.Infrastructure.Entity;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Interfaces
 {
 	/// <summary>
-	/// Contrato de acceso a los SPs TAIMA de la sincronización Handy (config, upserts espejo y control de ejecución).
+	/// Contrato de acceso a los SPs TAMIA de la sincronización Handy (config, upserts espejo y control de ejecución).
 	/// </summary>
 	public interface IHandySyncRepository
 	{
@@ -64,5 +64,31 @@ namespace AguasMirador.API.EngramaLevels.Infrastructure.Interfaces
 		/// <summary>Cierra una ejecución de sync (totales y resultado).</summary>
 		Task<spSaveSyncEjecucionEnd.Result> spSaveSyncEjecucionEnd(spSaveSyncEjecucionEnd.Request model);
 
+		/// <summary>Inicia un run de probe Handy.</summary>
+		Task<spSaveHandyProbeRunStart.Result> spSaveHandyProbeRunStart(spSaveHandyProbeRunStart.Request model);
+
+		/// <summary>Cierra un run de probe Handy.</summary>
+		Task<spSaveHandyProbeRunEnd.Result> spSaveHandyProbeRunEnd(spSaveHandyProbeRunEnd.Request model);
+
+		/// <summary>Guarda el resultado de un endpoint probeado.</summary>
+		Task<spSaveHandyProbeResult.Result> spSaveHandyProbeResult(spSaveHandyProbeResult.Request model);
+
+		/// <summary>Lee el último run de probe + filas RESULT.</summary>
+		Task<IEnumerable<spGetHandyProbeLastRun.Result>> spGetHandyProbeLastRun(spGetHandyProbeLastRun.Request model);
+
+		Task<spSaveListaPrecio.Result> spSaveListaPrecio(spSaveListaPrecio.Request model);
+		Task<spSavePrecioClienteProducto.Result> spSavePrecioClienteProducto(spSavePrecioClienteProducto.Request model);
+		Task<spSaveMetaVenta.Result> spSaveMetaVenta(spSaveMetaVenta.Request model);
+		Task<spSaveUsuarioDistanciaDiaria.Result> spSaveUsuarioDistanciaDiaria(spSaveUsuarioDistanciaDiaria.Request model);
+		Task<spSaveInventarioHandy.Result> spSaveInventarioHandy(spSaveInventarioHandy.Request model);
+		Task<spClearInventarioHandy.Result> spClearInventarioHandy(spClearInventarioHandy.Request model);
+		Task<spSaveImpuestoHandy.Result> spSaveImpuestoHandy(spSaveImpuestoHandy.Request model);
+		Task<spSaveSatCatalogoHandy.Result> spSaveSatCatalogoHandy(spSaveSatCatalogoHandy.Request model);
+		Task<spSavePedidoConciliacion.Result> spSavePedidoConciliacion(spSavePedidoConciliacion.Request model);
+		Task<spSaveNotaCreditoHandy.Result> spSaveNotaCreditoHandy(spSaveNotaCreditoHandy.Request model);
+		Task<spSavePromocionHandy.Result> spSavePromocionHandy(spSavePromocionHandy.Request model);
+		Task<spSaveEntregaHandy.Result> spSaveEntregaHandy(spSaveEntregaHandy.Request model);
+		Task<spSaveVisitaProgramadaHandy.Result> spSaveVisitaProgramadaHandy(spSaveVisitaProgramadaHandy.Request model);
+		Task<spSaveMovimientoInventarioHandy.Result> spSaveMovimientoInventarioHandy(spSaveMovimientoInventarioHandy.Request model);
 	}
 }

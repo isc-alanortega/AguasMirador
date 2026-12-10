@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for TAIMA.spSaveProductoAtributo — upsert de sabor/presentación/litros por producto local.
+	/// Entity for TAMIA.spSaveProductoAtributo — upsert de sabor/presentación/litros por producto local.
 	/// </summary>
 	public class spSaveProductoAtributo
 	{

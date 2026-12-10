@@ -7,93 +7,51 @@ using MudBlazor;
 
 namespace AguasMirador.PWA.Modules.DashboardInteligencia.Components;
 
-/// <summary>
-/// Tab 1 mock: termómetro ejecutivo con KPIs profesionales, frescura Handy y alertas atendibles.
-/// </summary>
+/// <summary>Tab Estado General: KPIs, serie y alertas del filtro global.</summary>
 public partial class TabEstadoGeneral : ComponentBase
 {
-    /// <summary>Servicio API del dashboard inyectado desde la página contenedora.</summary>
+    /// <summary>Servicio API del dashboard.</summary>
     [Parameter, EditorRequired]
     public DashboardApiService ApiService { get; set; } = default!;
 
-    private FiltroDashboardMock _filtro = new();
+    /// <summary>Filtro global de la página.</summary>
+    [Parameter, EditorRequired]
+    public FiltroDashboardMock Filtro { get; set; } = new();
+
+    /// <summary>Versión del filtro; al cambiar se recarga.</summary>
+    [Parameter]
+    public int FiltroVersion { get; set; }
+
     private EstadoGeneralMock? _data;
     private bool _cargando;
-    private DateTime? _fechaInicioUi;
-    private DateTime? _fechaFinUi;
+    private int _ultimaVersion = -1;
 
     private List<ChartSeries<double>> _seriesChart = new();
+    /// <summary>Todas las fechas (dd/MM) — el tooltip necesita el valor en cada punto.</summary>
     private string[] _xLabels = Array.Empty<string>();
-    // Paleta de serie alineada con El Mirador (Naranja venta, Jamaica devolución, Rompope merma, Gris anterior)
-    private readonly ChartOptions _chartOptions = new()
+    /// <summary>Índice del punto bajo el cursor (−1 = ninguno).</summary>
+    private int _puntoActivo = -1;
+
+    private readonly LineChartOptions _chartOptions = new()
     {
-        ChartPalette = ["#F27A1A", "#C23B4A", "#D99B00", "#94A3B8"]
+        ChartPalette = ["#F27A1A", "#C23B4A", "#D99B00", "#94A3B8"],
+        ShowDataMarkers = true,
+        XAxisLabelRotation = 35,
+        YAxisFormat = "N0",
+        TooltipTitleFormat = "{{X_VALUE}}",
+        TooltipSubtitleFormat = "Venta $ {{Y_VALUE}}"
     };
 
     /// <inheritdoc />
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
-        _filtro = ApiService.ResolverPeriodo(TipoPeriodoDashboard.Hoy);
-        _fechaInicioUi = _filtro.dtFechaInicio;
-        _fechaFinUi = _filtro.dtFechaFin;
+        if (_ultimaVersion == FiltroVersion) return;
+        _ultimaVersion = FiltroVersion;
         await RecargarAsync();
     }
-
-    private Variant ChipVariant(TipoPeriodoDashboard tipo) =>
-        _filtro.TipoPeriodo == tipo ? Variant.Filled : Variant.Outlined;
 
     private int MinutosDesdeSync() =>
         _data is null ? 0 : Math.Max(0, (int)(DateTime.Now - _data.dtUltimaSyncHandy).TotalMinutes);
-
-    private async Task CambiarPeriodo(TipoPeriodoDashboard tipo)
-    {
-        var ruta = _filtro.iIdRuta;
-        var vendedor = _filtro.iIdVendedor;
-        _filtro = ApiService.ResolverPeriodo(tipo, _fechaInicioUi, _fechaFinUi);
-        _filtro.iIdRuta = ruta;
-        _filtro.iIdVendedor = vendedor;
-        await RecargarAsync();
-    }
-
-    private async Task OnInicioChanged(DateTime? value)
-    {
-        _fechaInicioUi = value;
-        if (_filtro.TipoPeriodo == TipoPeriodoDashboard.Personalizado)
-        {
-            await SyncPersonalizadoAsync();
-        }
-    }
-
-    private async Task OnFinChanged(DateTime? value)
-    {
-        _fechaFinUi = value;
-        if (_filtro.TipoPeriodo == TipoPeriodoDashboard.Personalizado)
-        {
-            await SyncPersonalizadoAsync();
-        }
-    }
-
-    private async Task SyncPersonalizadoAsync()
-    {
-        var ruta = _filtro.iIdRuta;
-        var vendedor = _filtro.iIdVendedor;
-        _filtro = ApiService.ResolverPeriodo(TipoPeriodoDashboard.Personalizado, _fechaInicioUi, _fechaFinUi);
-        _filtro.iIdRuta = ruta;
-        _filtro.iIdVendedor = vendedor;
-        await RecargarAsync();
-    }
-
-    private async Task OnRutaChanged(int value)
-    {
-        _filtro.iIdRuta = value;
-        await RecargarAsync();
-    }
-
-    private async Task OnVendedorChanged(int value)
-    {
-        _filtro.iIdVendedor = value;
-        await RecargarAsync();
-    }
 
     private async Task AtenderAlertaAsync(int iIdAlerta)
     {
@@ -104,15 +62,10 @@ public partial class TabEstadoGeneral : ComponentBase
     private async Task RecargarAsync()
     {
         _cargando = true;
+        _puntoActivo = -1;
         try
         {
-            var ruta = _filtro.iIdRuta;
-            var vendedor = _filtro.iIdVendedor;
-            _filtro = ApiService.ResolverPeriodo(_filtro.TipoPeriodo, _fechaInicioUi, _fechaFinUi);
-            _filtro.iIdRuta = ruta;
-            _filtro.iIdVendedor = vendedor;
-
-            _data = await ApiService.GetEstadoGeneralAsync(_filtro);
+            _data = await ApiService.GetEstadoGeneralAsync(Filtro);
             ArmarSerie();
         }
         finally
@@ -123,36 +76,97 @@ public partial class TabEstadoGeneral : ComponentBase
 
     private void ArmarSerie()
     {
-        if (_data is null)
-        {
-            return;
-        }
+        if (_data is null) return;
 
-        _xLabels = _data.SerieVentasDevoluciones.Select(x => x.vchEtiqueta).ToArray();
+        var puntos = _data.SerieVentasDevoluciones;
+        // Todas las fechas en ChartLabels: el tooltip usa {{X_VALUE}} por índice
+        _xLabels = puntos
+            .Select((x, i) => string.IsNullOrWhiteSpace(x.vchEtiqueta) ? $"#{i + 1}" : x.vchEtiqueta.Trim())
+            .ToArray();
+
+        _chartOptions.XAxisLabelRotation = _xLabels.Length > 10 ? 35 : 0;
+
         _seriesChart =
         [
             new ChartSeries<double>
             {
-                Name = "Venta",
-                Data = _data.SerieVentasDevoluciones.Select(x => (double)x.mVenta).ToArray()
-            },
-            new ChartSeries<double>
-            {
-                Name = "Devolución",
-                Data = _data.SerieVentasDevoluciones.Select(x => (double)x.mDevolucion).ToArray()
-            },
-            new ChartSeries<double>
-            {
-                Name = "Merma",
-                Data = _data.SerieVentasDevoluciones.Select(x => (double)x.mMerma).ToArray()
-            },
-            new ChartSeries<double>
-            {
-                Name = "Periodo anterior",
-                Data = _data.SerieVentasDevoluciones.Select(x => (double)x.mPeriodoAnterior).ToArray()
+                Name = "Venta $",
+                Data = puntos.Select(x => (double)x.mVenta).ToArray(),
+                TooltipTitleFormat = "{{X_VALUE}}",
+                TooltipSubtitleFormat = "Venta $ {{Y_VALUE}}",
+                TooltipYValueFormat = "N0"
             }
         ];
+
+        if (puntos.Any(x => x.mDevolucion != 0))
+        {
+            _seriesChart.Add(new ChartSeries<double>
+            {
+                Name = "Devolución $",
+                Data = puntos.Select(x => (double)x.mDevolucion).ToArray(),
+                TooltipTitleFormat = "{{X_VALUE}}",
+                TooltipSubtitleFormat = "Devolución $ {{Y_VALUE}}",
+                TooltipYValueFormat = "N0"
+            });
+        }
+
+        if (puntos.Any(x => x.mMerma != 0))
+        {
+            _seriesChart.Add(new ChartSeries<double>
+            {
+                Name = "Merma $",
+                Data = puntos.Select(x => (double)x.mMerma).ToArray(),
+                TooltipTitleFormat = "{{X_VALUE}}",
+                TooltipSubtitleFormat = "Merma $ {{Y_VALUE}}",
+                TooltipYValueFormat = "N0"
+            });
+        }
     }
+
+    /// <summary>Tooltip custom: fecha + monto, y marca el chip de abajo.</summary>
+    private RenderFragment<ValueTuple<SvgPath, string>> TooltipSerie => context => builder =>
+    {
+        var path = context.Item1;
+        var idx = path.Index;
+        MarcarPunto(idx);
+
+        var fecha = !string.IsNullOrWhiteSpace(path.LabelXValue)
+            ? path.LabelXValue
+            : (idx >= 0 && idx < _xLabels.Length ? _xLabels[idx] : "—");
+
+        var monto = !string.IsNullOrWhiteSpace(path.LabelYValue)
+            ? path.LabelYValue
+            : (idx >= 0 && _data is not null && idx < _data.SerieVentasDevoluciones.Count
+                ? _data.SerieVentasDevoluciones[idx].mVenta.ToString("N0")
+                : "—");
+
+        builder.OpenElement(0, "div");
+        builder.AddAttribute(1, "class", "serie-tooltip");
+        builder.OpenElement(2, "div");
+        builder.AddAttribute(3, "class", "serie-tooltip-fecha");
+        builder.AddContent(4, fecha);
+        builder.CloseElement();
+        builder.OpenElement(5, "div");
+        builder.AddAttribute(6, "class", "serie-tooltip-monto");
+        builder.AddContent(7, "$" + monto.TrimStart('$'));
+        builder.CloseElement();
+        builder.CloseElement();
+    };
+
+    private void MarcarPunto(int idx)
+    {
+        if (_puntoActivo == idx) return;
+        _puntoActivo = idx;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void LimpiarPuntoActivo()
+    {
+        if (_puntoActivo < 0) return;
+        _puntoActivo = -1;
+    }
+
+    private void ActivarChip(int idx) => MarcarPunto(idx);
 
     private static Color ColorSeveridad(string severidad) => severidad switch
     {

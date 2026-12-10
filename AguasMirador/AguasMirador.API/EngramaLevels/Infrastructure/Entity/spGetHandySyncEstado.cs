@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for TAIMA.spGetHandySyncEstado — estado de config + última ejecución + conteos del espejo Handy (1 fila).
+	/// Entity for TAMIA.spGetHandySyncEstado — estado de config + última ejecución + conteos del espejo Handy (1 fila).
 	/// </summary>
 	public class spGetHandySyncEstado
 	{

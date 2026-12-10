@@ -13,7 +13,7 @@ using AguasMirador.Share.Objects.HandySync;
 namespace AguasMirador.API.Services.Handy;
 
 /// <summary>
-/// Orquesta polling Handy v2 → upserts TAIMA (maestros + pedidos/merma + cobranza + visitas + rutas).
+/// Orquesta polling Handy v2 → upserts TAMIA (maestros + pedidos/merma + cobranza + visitas + rutas).
 /// </summary>
 public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 {
@@ -234,7 +234,16 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 						biIdHandyCat = catId,
 						biIdHandyFam = famId,
 						bEnabled = GetBool(p, "enabled", true),
-						bDeleted = GetBool(p, "deleted", false)
+						bDeleted = GetBool(p, "deleted", false),
+						mPrecio = FirstNonZero(GetDecimal(p, "price"), GetDecimal(p, "unitPrice")),
+						dcCantidad = GetDecimal(p, "quantity"),
+						vchBarcode = FirstNonEmpty(GetString(p, "barcode"), GetString(p, "barCode")),
+						biIdHandyTax = GetNestedLong(p, "tax", "id"),
+						vchTaxCode = FirstNonEmpty(GetNestedString(p, "tax", "code"), GetString(p, "taxCode")),
+						vchSatProductCode = FirstNonEmpty(GetNestedString(p, "satProduct", "code"), GetString(p, "satProductCode")),
+						vchSatUnitCode = FirstNonEmpty(GetNestedString(p, "satUnit", "code"), GetString(p, "satUnitCode")),
+						dcUnitsPerPackage = FirstNonZero(GetDecimal(p, "unitsPerPackage"), GetDecimal(p, "unitPerPackage")),
+						nvchJsonRaw = TruncateRaw(p)
 					});
 					if (r.bResult)
 					{
@@ -299,7 +308,14 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 						bProspecto = GetBool(c, "isProspect", false) || GetBool(c, "prospect", false),
 						bEnabled = GetBool(c, "enabled", true),
 						bDeleted = GetBool(c, "deleted", false),
-						dtAltaUtc = GetDate(c, "dateCreated") ?? GetDate(c, "mobileDateCreated")
+						dtAltaUtc = GetDate(c, "dateCreated") ?? GetDate(c, "mobileDateCreated"),
+						vchTelefono = FirstNonEmpty(GetString(c, "phoneNumber"), GetString(c, "phone"), GetString(c, "mobile"), GetString(c, "cellphone")),
+						vchEmail = GetString(c, "email"),
+						mSaldo = FirstNonZero(GetDecimal(c, "balance"), GetDecimal(c, "currentBalance")),
+						vchPriceListCode = FirstNonEmpty(GetNestedString(c, "priceList", "code"), GetString(c, "priceListCode")),
+						biIdHandyPriceList = GetNestedLong(c, "priceList", "id"),
+						vchRfc = FirstNonEmpty(GetString(c, "rfc"), GetString(c, "taxId"), GetString(c, "businessName")),
+						nvchJsonRaw = TruncateRaw(c)
 					});
 					if (r.bResult) upserts++;
 				}
@@ -309,17 +325,9 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 
 			if (!mastersOk)
 			{
-				detalle.AppendLine("Abortado: falló un catálogo maestro (revisar format=json / token).");
-				return Response<HandySyncResultado>.BadResult(
-					"Sincronización abortada: error en catálogos Handy.",
-					new HandySyncResultado
-					{
-						iRecursosOk = counters.Ok,
-						iRecursosError = counters.Err,
-						dtFinUtc = DateTime.UtcNow,
-						vchMessage = "Error en maestros",
-						vchDetalle = detalle.ToString()
-					});
+				// No abortar todo el sync: un corte TLS en customer page N no debe impedir pedidos/visitas.
+				detalle.AppendLine("Advertencia: falló al menos un catálogo maestro; se continúa con operativos.");
+				_logger.LogWarning("Handy sync: catálogo maestro con error; se continúa. Detalle: {Detalle}", detalle.ToString());
 			}
 
 			// 2) Operativos (ventanas; full backfill en trozos de 7 días para no perder cursor)
@@ -464,6 +472,9 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 			}, detalle, counters, ct);
 			if (routeOk) await AdvanceCursorAsync(empresa, "route", routeEnd);
 
+			// 3) Recursos ampliados (espejo según catálogo Handy; errores no abortan maestros)
+			await SyncExtendedResourcesAsync(empresa, baseUrl, token, backfillDays, request.bFullBackfill, detalle, counters, ct);
+
 			var resultado = new HandySyncResultado
 			{
 				iRecursosOk = counters.Ok,
@@ -498,6 +509,248 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 		{
 			_syncLock.Exit();
 		}
+	}
+
+	/// <summary>
+	/// Sync de priceList, salesGoal, inventory, tax/SAT, creditNote, promotion, scheduledVisit, etc.
+	/// </summary>
+	private async Task SyncExtendedResourcesAsync(
+		int empresa,
+		string baseUrl,
+		string token,
+		int backfillDays,
+		bool fullBackfill,
+		StringBuilder detalle,
+		SyncCounters counters,
+		CancellationToken ct)
+	{
+		await RunResourceAsync(empresa, "priceList", async () =>
+		{
+			var list = await _handy.FetchAllAsync(baseUrl, token, "priceList", "priceLists", CatalogQuery(), ct);
+			var upserts = 0;
+			foreach (var pl in list)
+			{
+				var id = GetLong(pl, "id");
+				if (id <= 0) continue;
+				var r = await _repo.spSaveListaPrecio(new spSaveListaPrecio.Request
+				{
+					iIdEmpresa = empresa,
+					biIdHandy = id,
+					vchCodigo = GetString(pl, "code"),
+					vchDescripcion = GetString(pl, "description"),
+					bEnabled = GetBool(pl, "enabled", true),
+					bDeleted = GetBool(pl, "deleted", false),
+					nvchJsonRaw = TruncateRaw(pl)
+				});
+				if (r.bResult) upserts++;
+			}
+			return (list.Count, upserts, 0, $"{list.Count} leídos / {upserts} upsert");
+		}, detalle, counters, ct);
+
+		// customerProductPrice / quantityDiscount: probe vacío o payload no usable en este tenant → limpia fase 3
+
+		await RunResourceAsync(empresa, "salesGoal", async () =>
+		{
+			var list = await _handy.FetchAllAsync(baseUrl, token, "salesGoal", "salesGoals", CatalogQuery(), ct);
+			var upserts = 0;
+			foreach (var g in list)
+			{
+				var id = GetLong(g, "id");
+				if (id <= 0) continue;
+				var r = await _repo.spSaveMetaVenta(new spSaveMetaVenta.Request
+				{
+					iIdEmpresa = empresa,
+					biIdHandy = id,
+					biIdHandyUsuario = FirstNonZeroLong(GetNestedLong(g, "user", "id"), GetNestedLong(g, "createdBy", "id")),
+					mMeta = FirstNonZero(GetDecimal(g, "goalAmount"), GetDecimal(g, "amount"), GetDecimal(g, "goal"), GetDecimal(g, "value")),
+					vchPeriodicidad = FirstNonEmpty(GetString(g, "periodicity"), GetString(g, "period"), GetString(g, "frequency"), GetString(g, "type")),
+					dtInicio = GetDate(g, "startDate") ?? GetDate(g, "dateCreated") ?? GetDate(g, "from"),
+					bDeleted = GetBool(g, "deleted", false)
+				});
+				if (r.bResult) upserts++;
+			}
+			return (list.Count, upserts, 0, $"{list.Count} leídos / {upserts} upsert");
+		}, detalle, counters, ct);
+
+		await RunResourceAsync(empresa, "inventory", async () =>
+		{
+			await _repo.spClearInventarioHandy(new spClearInventarioHandy.Request { iIdEmpresa = empresa });
+			var list = await _handy.FetchAllAsync(baseUrl, token, "inventory", "inventories", CatalogQuery(), ct);
+			var upserts = 0;
+			foreach (var inv in list)
+			{
+				var r = await _repo.spSaveInventarioHandy(new spSaveInventarioHandy.Request
+				{
+					iIdEmpresa = empresa,
+					biIdHandy = GetLong(inv, "id"),
+					biIdHandyUsuario = FirstNonZeroLong(GetNestedLong(inv, "user", "id"), GetNestedLong(inv, "createdBy", "id")),
+					// Handy /inventory suele traer code del producto a nivel raíz
+					vchProductoCodigo = FirstNonEmpty(GetString(inv, "code"), GetNestedString(inv, "product", "code"), GetString(inv, "productCode")),
+					dcCantidad = FirstNonZero(GetDecimal(inv, "quantity"), GetDecimal(inv, "existenciesOnRoute"), GetDecimal(inv, "amount")),
+					nvchJsonRaw = TruncateRaw(inv)
+				});
+				if (r.bResult) upserts++;
+			}
+			return (list.Count, upserts, 0, $"{list.Count} leídos / {upserts} upsert");
+		}, detalle, counters, ct);
+
+		// inventory/movement: 404 en tenant → limpia fase 3
+
+		await RunResourceAsync(empresa, "tax", async () =>
+		{
+			var list = await _handy.FetchAllAsync(baseUrl, token, "tax", "taxes", CatalogQuery(), ct);
+			var upserts = 0;
+			foreach (var t in list)
+			{
+				var id = GetLong(t, "id");
+				if (id <= 0) continue;
+				var r = await _repo.spSaveImpuestoHandy(new spSaveImpuestoHandy.Request
+				{
+					iIdEmpresa = empresa,
+					biIdHandy = id,
+					vchCodigo = GetString(t, "code"),
+					vchDescripcion = GetString(t, "description"),
+					dcTasa = FirstNonZero(GetDecimal(t, "amount"), GetDecimal(t, "rate"), GetDecimal(t, "percentage"), GetDecimal(t, "value")),
+					bEnabled = GetBool(t, "enabled", true),
+					nvchJsonRaw = TruncateRaw(t)
+				});
+				if (r.bResult) upserts++;
+			}
+			return (list.Count, upserts, 0, $"{list.Count} leídos / {upserts} upsert");
+		}, detalle, counters, ct);
+
+		// SAT es catálogo nacional enorme: solo 1 página como muestra (códigos viven en Producto).
+		await RunResourceAsync(empresa, "satProduct", async () =>
+		{
+			var list = await _handy.FetchAllAsync(baseUrl, token, "satProduct", "satProducts", CatalogQuery(), ct, maxPages: 1);
+			var upserts = 0;
+			foreach (var s in list)
+			{
+				var code = GetString(s, "code");
+				if (string.IsNullOrWhiteSpace(code)) continue;
+				var r = await _repo.spSaveSatCatalogoHandy(new spSaveSatCatalogoHandy.Request
+				{
+					iIdEmpresa = empresa,
+					vchTipo = "PRODUCT",
+					vchCodigo = code,
+					vchDescripcion = GetString(s, "description"),
+					nvchJsonRaw = TruncateRaw(s)
+				});
+				if (r.bResult) upserts++;
+			}
+			return (list.Count, upserts, 0, $"{list.Count} leídos / {upserts} upsert (1 pág)");
+		}, detalle, counters, ct);
+
+		await RunResourceAsync(empresa, "satUnit", async () =>
+		{
+			var list = await _handy.FetchAllAsync(baseUrl, token, "satUnit", "satUnits", CatalogQuery(), ct, maxPages: 1);
+			var upserts = 0;
+			foreach (var s in list)
+			{
+				var code = GetString(s, "code");
+				if (string.IsNullOrWhiteSpace(code)) continue;
+				var r = await _repo.spSaveSatCatalogoHandy(new spSaveSatCatalogoHandy.Request
+				{
+					iIdEmpresa = empresa,
+					vchTipo = "UNIT",
+					vchCodigo = code,
+					vchDescripcion = GetString(s, "description"),
+					nvchJsonRaw = TruncateRaw(s)
+				});
+				if (r.bResult) upserts++;
+			}
+			return (list.Count, upserts, 0, $"{list.Count} leídos / {upserts} upsert (1 pág)");
+		}, detalle, counters, ct);
+
+		// promotion / creditNote / scheduledVisit: 0 filas o 404 → limpia fase 3
+
+		// Distancia: Handy exige rango ≤ 7 días (422 si se pasa). Trocear en ventanas de 6 días.
+		var distOk = await RunResourceAsync(empresa, "distanceTravelled", async () =>
+		{
+			var users = await _handy.FetchAllAsync(baseUrl, token, "user", "users", CatalogQuery(), ct);
+			var upserts = 0;
+			var leidos = 0;
+			var avisos422 = 0;
+			// Backfill de distancia acotado (28 días ≈ 5 trozos); incremental usa cursor.
+			var (dStart, dEnd) = await ResolveWindowAsync(empresa, "distanceTravelled", Math.Min(backfillDays, 28), fullBackfill);
+			const int maxSliceDays = 6; // margen bajo el tope Handy de 7
+
+			foreach (var u in users.Take(50))
+			{
+				var uid = GetLong(u, "id");
+				if (uid <= 0) continue;
+				var path = $"user/{uid}/distanceTravelled";
+				var cursor = dStart;
+				while (cursor < dEnd)
+				{
+					var sliceEnd = cursor.AddDays(maxSliceDays);
+					if (sliceEnd > dEnd) sliceEnd = dEnd;
+					try
+					{
+						var rows = await _handy.FetchAllAsync(baseUrl, token, path, "",
+							DateQuery(cursor, sliceEnd, "date"), ct);
+						leidos += rows.Count;
+						foreach (var row in rows)
+						{
+							var km = FirstNonZero(GetDecimal(row, "distance"), GetDecimal(row, "kilometers"), GetDecimal(row, "km"));
+							var fecha = GetDate(row, "date") ?? GetDate(row, "day") ?? cursor.Date;
+							var r = await _repo.spSaveUsuarioDistanciaDiaria(new spSaveUsuarioDistanciaDiaria.Request
+							{
+								iIdEmpresa = empresa,
+								biIdHandyUsuario = uid,
+								dtFecha = fecha.Date,
+								dcKmRecorridos = km
+							});
+							if (r.bResult) upserts++;
+						}
+					}
+					catch (HandyApiException ex) when (ex.StatusCode == 422)
+					{
+						// 422 de negocio (rango): avisar y seguir; no marca el recurso como fallido
+						avisos422++;
+						_logger.LogWarning("distanceTravelled user {UserId} {From}..{To}: {Msg}",
+							uid, cursor, sliceEnd, ex.Message);
+					}
+
+					cursor = sliceEnd;
+				}
+			}
+
+			return (leidos, upserts, 0,
+				$"{leidos} leídos / {upserts} upsert" + (avisos422 > 0 ? $" / avisos422={avisos422}" : string.Empty));
+		}, detalle, counters, ct);
+		if (distOk) await AdvanceCursorAsync(empresa, "distanceTravelled", DateTime.UtcNow);
+
+		// Entregas por usuario (muestra)
+		await RunResourceAsync(empresa, "deliveries", async () =>
+		{
+			var users = await _handy.FetchAllAsync(baseUrl, token, "user", "users", CatalogQuery(), ct);
+			var upserts = 0;
+			var leidos = 0;
+			var (eStart, eEnd) = await ResolveWindowAsync(empresa, "deliveries", Math.Min(backfillDays, 30), fullBackfill);
+			foreach (var u in users.Take(30))
+			{
+				var uid = GetLong(u, "id");
+				if (uid <= 0) continue;
+				var rows = await _handy.FetchAllAsync(baseUrl, token, $"user/{uid}/deliveries", "deliveries",
+					DateQuery(eStart, eEnd, "dateCreated"), ct);
+				leidos += rows.Count;
+				foreach (var d in rows)
+				{
+					var r = await _repo.spSaveEntregaHandy(new spSaveEntregaHandy.Request
+					{
+						iIdEmpresa = empresa,
+						biIdHandy = GetLong(d, "id"),
+						biIdHandyUsuario = uid,
+						biIdHandyPedido = FirstNonZeroLong(GetNestedLong(d, "salesOrder", "id"), GetLong(d, "salesOrderId")),
+						dtRegistroUtc = GetDate(d, "dateCreated") ?? GetDate(d, "mobileDateCreated"),
+						nvchJsonRaw = TruncateRaw(d)
+					});
+					if (r.bResult) upserts++;
+				}
+			}
+			return (leidos, upserts, 0, $"{leidos} leídos / {upserts} upsert");
+		}, detalle, counters, ct);
 	}
 
 	/// <summary>
@@ -631,10 +884,11 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 			}
 		}
 
-		var salesType = FirstNonEmpty(
+		var salesType = NormalizeSalesType(FirstNonEmpty(
 			GetString(so, "salesType"),
 			GetNestedString(so, "salesType", "name"),
-			InferSalesType(so, items));
+			GetNestedString(so, "salesType", "description"),
+			InferSalesType(so, items)));
 
 		var r = await _repo.spSavePedido(new spSavePedido.Request
 		{
@@ -851,6 +1105,33 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 		return "PRESALE";
 	}
 
+	/// <summary>
+	/// Mapea etiquetas Handy (español/inglés) a códigos que usan los SP del dashboard.
+	/// </summary>
+	private static string NormalizeSalesType(string raw)
+	{
+		var v = (raw ?? string.Empty).Trim();
+		if (v.Length == 0) return "PRESALE";
+
+		var key = v.Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal).ToUpperInvariant();
+		if (key is "ROUTESALE" or "VENTAENRUTA" or "VENTARUTA") return "ROUTESALE";
+		if (key is "PRESALE" or "PREVENTA" or "PRESALEORDER") return "PRESALE";
+		if (key is "RETURNSALE" or "DEVOLUCION" or "DEVOLUCIÓN" or "RETURN") return "RETURNSALE";
+
+		if (v.Contains("ruta", StringComparison.OrdinalIgnoreCase)) return "ROUTESALE";
+		if (v.Contains("prevent", StringComparison.OrdinalIgnoreCase)) return "PRESALE";
+		if (v.Contains("devolv", StringComparison.OrdinalIgnoreCase) || v.Contains("return", StringComparison.OrdinalIgnoreCase))
+		{
+			return "RETURNSALE";
+		}
+
+		return v.ToUpperInvariant() switch
+		{
+			"PRESALE" or "ROUTESALE" or "RETURNSALE" => v.ToUpperInvariant(),
+			_ => v // conserva valor; el SP de dashboard espera los tres códigos canónicos
+		};
+	}
+
 	private static string InferReturnType(string description)
 	{
 		var d = (description ?? string.Empty).ToLowerInvariant();
@@ -1009,4 +1290,24 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 
 	private static string FirstNonEmpty(params string[] values) =>
 		values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? string.Empty;
+
+	private static decimal FirstNonZero(params decimal[] values) =>
+		values.FirstOrDefault(v => v != 0);
+
+	private static long FirstNonZeroLong(params long[] values) =>
+		values.FirstOrDefault(v => v != 0);
+
+	/// <summary>Guarda JSON crudo acotado para no hinchar el espejo.</summary>
+	private static string TruncateRaw(JsonElement el)
+	{
+		try
+		{
+			var raw = el.GetRawText();
+			return raw.Length <= 8000 ? raw : raw[..8000];
+		}
+		catch
+		{
+			return string.Empty;
+		}
+	}
 }

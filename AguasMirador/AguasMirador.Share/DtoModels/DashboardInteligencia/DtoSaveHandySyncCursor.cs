@@ -1,7 +1,7 @@
 namespace AguasMirador.Share.DtoModels.DashboardInteligencia
 {
 	/// <summary>
-	/// Checkpoint de sincronización Handy (<c>TAIMA.spSaveHandySyncCursor</c>).
+	/// Checkpoint de sincronización Handy (<c>TAMIA.spSaveHandySyncCursor</c>).
 	/// </summary>
 	public class DtoSaveHandySyncCursor
 	{

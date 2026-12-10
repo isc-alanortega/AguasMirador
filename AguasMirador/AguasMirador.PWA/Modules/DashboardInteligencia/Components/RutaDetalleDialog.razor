@@ -1,0 +1,271 @@
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Models
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Services
+@using AguasMirador.Share.Objects.DashboardInteligencia
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(string.IsNullOrWhiteSpace(vchTitulo) ? "Detalle de ruta" : vchTitulo)</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudPaper Class="pa-3 mb-3" Elevation="0" Style="background: rgba(242,122,26,.06); border-radius: 12px;">
+            <MudGrid Spacing="2" AlignItems="Center">
+                <MudItem xs="12" sm="6" md="5">
+                    <MudDatePicker Label="Día a consultar"
+                                   Date="_diaSeleccionado"
+                                   DateChanged="OnDiaChanged"
+                                   DateFormat="dd/MM/yyyy"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   MinDate="Filtro.dtFechaInicio.Date"
+                                   MaxDate="Filtro.dtFechaFin.Date"
+                                   Editable="true"
+                                   Placeholder="Todo el periodo" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @(_diaSeleccionado.HasValue
+                            ? $"Vista del {_diaSeleccionado:dd/MM/yyyy}"
+                            : $"Periodo completo · {Filtro.vchEtiquetaPeriodo}")
+                    </MudText>
+                </MudItem>
+                <MudItem xs="12" md="3" Class="d-flex justify-md-end">
+                    <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="@(!_diaSeleccionado.HasValue || _cargando)"
+                               OnClick="LimpiarDiaAsync">
+                        Ver todo el periodo
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        @if (_cargando)
+        {
+            <div class="d-flex justify-center pa-6">
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+            </div>
+        }
+        else if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Warning">@_error</MudAlert>
+        }
+        else
+        {
+            <MudGrid Class="mb-3">
+                <MudItem xs="6" md="3">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Venta</MudText>
+                    <MudText Typo="Typo.h6">$@_venta.ToString("N0")</MudText>
+                </MudItem>
+                <MudItem xs="6" md="3">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Unidades</MudText>
+                    <MudText Typo="Typo.h6">@_unidades.ToString("N0")</MudText>
+                </MudItem>
+                <MudItem xs="6" md="3">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Pedidos</MudText>
+                    <MudText Typo="Typo.h6">@_pedidos</MudText>
+                </MudItem>
+                <MudItem xs="6" md="3">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Productos (líneas)</MudText>
+                    <MudText Typo="Typo.h6">@_productosDistintos</MudText>
+                </MudItem>
+            </MudGrid>
+
+            @if (!_diaSeleccionado.HasValue)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary mb-2">
+                    Efectividad del periodo: @_efectividad.ToString("0")%
+                </MudText>
+            }
+
+            <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-2">
+                <MudText Typo="Typo.subtitle2" Class="mb-0">Carga por producto</MudText>
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="ma-0">
+                    @_productos.Count presentaciones · @_unidades.ToString("N0") u
+                </MudChip>
+            </div>
+            @if (_productos.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">Sin productos en este día/periodo.</MudText>
+            }
+            else
+            {
+                <MudTable Items="_productos" Dense="true" Hover="true" Class="mb-4">
+                    <HeaderContent>
+                        <MudTh>Sabor</MudTh>
+                        <MudTh>Presentación</MudTh>
+                        <MudTh>Unidades</MudTh>
+                        <MudTh>Importe</MudTh>
+                        <MudTh>%</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.vchEtiqueta</MudTd>
+                        <MudTd>@context.vchSecundario</MudTd>
+                        <MudTd>@context.dcUnidades.ToString("N0")</MudTd>
+                        <MudTd>$@context.mImporte.ToString("N0")</MudTd>
+                        <MudTd>@context.dcParticipacionPct.ToString("0.0")%</MudTd>
+                    </RowTemplate>
+                    <FooterContent>
+                        <MudTd><b>Total</b></MudTd>
+                        <MudTd></MudTd>
+                        <MudTd><b>@_productos.Sum(x => x.dcUnidades).ToString("N0")</b></MudTd>
+                        <MudTd><b>$@_productos.Sum(x => x.mImporte).ToString("N0")</b></MudTd>
+                        <MudTd><b>100%</b></MudTd>
+                    </FooterContent>
+                </MudTable>
+            }
+
+            <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-2">
+                <MudText Typo="Typo.subtitle2" Class="mb-0">Pedidos realizados</MudText>
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary" Class="ma-0">
+                    @_pedidosLista.Count pedidos
+                </MudChip>
+            </div>
+            @if (_pedidosLista.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">Sin pedidos en este día/periodo.</MudText>
+            }
+            else
+            {
+                <MudTable Items="_pedidosLista" Dense="true" Hover="true" T="DashboardDetalleRow"
+                          OnRowClick="@(args => AbrirTicketAsync(args.Item))" RowStyle="cursor:pointer;">
+                    <HeaderContent>
+                        <MudTh>Fecha</MudTh>
+                        <MudTh>Cliente</MudTh>
+                        <MudTh>Unidades</MudTh>
+                        <MudTh>Importe</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.dtFecha.ToString("dd/MM/yyyy")</MudTd>
+                        <MudTd>@context.vchEtiqueta</MudTd>
+                        <MudTd>@context.dcUnidades.ToString("N0")</MudTd>
+                        <MudTd>$@context.mImporte.ToString("N0")</MudTd>
+                    </RowTemplate>
+                    <FooterContent>
+                        <MudTd><b>Total</b></MudTd>
+                        <MudTd><b>@_pedidosLista.Count pedidos</b></MudTd>
+                        <MudTd><b>@_pedidosLista.Sum(x => x.dcUnidades).ToString("N0")</b></MudTd>
+                        <MudTd><b>$@_pedidosLista.Sum(x => x.mImporte).ToString("N0")</b></MudTd>
+                    </FooterContent>
+                </MudTable>
+            }
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cerrar">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [Inject] private IDialogService DialogService { get; set; } = default!;
+
+    /// <summary>Servicio API del dashboard.</summary>
+    [Parameter, EditorRequired] public DashboardApiService ApiService { get; set; } = default!;
+
+    /// <summary>Filtro global (periodo completo de referencia).</summary>
+    [Parameter, EditorRequired] public FiltroDashboardMock Filtro { get; set; } = new();
+
+    /// <summary>Ruta a detallar (0 = solo vendedor).</summary>
+    [Parameter] public int iIdRuta { get; set; }
+
+    /// <summary>Vendedor a detallar.</summary>
+    [Parameter] public int iIdVendedor { get; set; }
+
+    /// <summary>Título del diálogo.</summary>
+    [Parameter] public string vchTitulo { get; set; } = string.Empty;
+
+    private DateTime? _diaSeleccionado;
+    private bool _cargando = true;
+    private string? _error;
+    private decimal _venta;
+    private decimal _unidades;
+    private int _pedidos;
+    private decimal _efectividad;
+    private int _productosDistintos;
+    private List<DashboardDetalleRow> _productos = new();
+    private List<DashboardDetalleRow> _pedidosLista = new();
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync() => await CargarAsync();
+
+    private async Task OnDiaChanged(DateTime? value)
+    {
+        _diaSeleccionado = value?.Date;
+        await CargarAsync();
+    }
+
+    private async Task LimpiarDiaAsync()
+    {
+        _diaSeleccionado = null;
+        await CargarAsync();
+    }
+
+    /// <summary>Recarga detalle: periodo completo o un solo día del calendario.</summary>
+    private async Task CargarAsync()
+    {
+        _cargando = true;
+        _error = null;
+        StateHasChanged();
+
+        var filtroConsulta = new FiltroDashboardMock
+        {
+            TipoPeriodo = _diaSeleccionado.HasValue ? TipoPeriodoDashboard.Personalizado : Filtro.TipoPeriodo,
+            dtFechaInicio = _diaSeleccionado?.Date ?? Filtro.dtFechaInicio.Date,
+            dtFechaFin = _diaSeleccionado?.Date ?? Filtro.dtFechaFin.Date,
+            iIdRuta = Filtro.iIdRuta,
+            iIdVendedor = Filtro.iIdVendedor,
+            vchEtiquetaPeriodo = _diaSeleccionado.HasValue
+                ? $"Día {_diaSeleccionado:dd/MM/yyyy}"
+                : Filtro.vchEtiquetaPeriodo
+        };
+
+        var filas = await ApiService.GetRutaDetalleAsync(filtroConsulta, iIdRuta, iIdVendedor);
+        if (filas.Any(f => f.bResult == false) && filas.Count == 1)
+        {
+            _error = filas[0].vchMessage;
+            _productos = new();
+            _pedidosLista = new();
+            _venta = 0;
+            _unidades = 0;
+            _pedidos = 0;
+            _productosDistintos = 0;
+            _cargando = false;
+            return;
+        }
+
+        var venta = filas.FirstOrDefault(f => f.vchTipoRegistro == "RESUMEN" && f.vchEtiqueta == "VENTA");
+        _venta = venta?.mImporte ?? 0;
+        _unidades = venta?.dcUnidades ?? 0;
+        _pedidos = venta?.iEntero ?? 0;
+        _efectividad = venta?.dcParticipacionPct ?? 0;
+        _productos = filas.Where(f => f.vchTipoRegistro == "PRODUCTO").OrderByDescending(f => f.mImporte).ToList();
+        _pedidosLista = filas
+            .Where(f => f.vchTipoRegistro == "PEDIDO")
+            .OrderByDescending(f => f.dtFecha)
+            .ThenByDescending(f => f.iIdPedido)
+            .ToList();
+        // Presentaciones distintas con unidades > 0
+        _productosDistintos = _productos.Count(p => p.dcUnidades > 0);
+
+        if (_productos.Count == 0 && _pedidosLista.Count == 0 && _venta == 0)
+        {
+            _error = _diaSeleccionado.HasValue
+                ? $"Sin actividad el {_diaSeleccionado:dd/MM/yyyy}."
+                : "Sin actividad para esta ruta/vendedor en el periodo.";
+        }
+
+        _cargando = false;
+    }
+
+    private async Task AbrirTicketAsync(DashboardDetalleRow row)
+    {
+        if (row.iIdPedido <= 0) return;
+        var parameters = new DialogParameters<PedidoTicketDialog>
+        {
+            { x => x.ApiService, ApiService },
+            { x => x.iIdPedido, row.iIdPedido }
+        };
+        await DialogService.ShowAsync<PedidoTicketDialog>($"Ticket #{row.iIdPedido}", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true });
+    }
+
+    private void Cerrar() => MudDialog.Close();
+}

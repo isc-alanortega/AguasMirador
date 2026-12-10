@@ -6,7 +6,9 @@ public enum TipoPeriodoDashboard
     Hoy = 0,
     EstaSemana = 1,
     EsteMes = 2,
-    Personalizado = 3
+    Personalizado = 3,
+    /// <summary>Últimos 30 días hasta hoy (útil cuando la sync de pedidos no llega al día actual).</summary>
+    Ultimos30Dias = 4
 }
 
 /// <summary>Criterio de ordenamiento del ranking de vendedores/rutas (Tab 3).</summary>
@@ -68,9 +70,17 @@ public sealed class KpiPulsoMock
     public string vchValorPrincipal { get; set; } = string.Empty;
     public string vchSubtitulo { get; set; } = string.Empty;
     public decimal dcVariacionPct { get; set; }
+    /// <summary>
+    /// Si es false, no se muestra el chip ±%. Evita +0.0% engañoso cuando no hay comparación.
+    /// </summary>
+    public bool bMostrarVariacion { get; set; }
     public string vchEtiquetaContextual { get; set; } = string.Empty;
     public string vchIcono { get; set; } = string.Empty;
     public string vchColorAccent { get; set; } = "#F27A1A";
+    /// <summary>Clave SP (VENTA_NETA, UNIDADES, PEDIDOS…) para el texto del botón (i).</summary>
+    public string vchClave { get; set; } = string.Empty;
+    /// <summary>Explicación al cliente vía botón (i).</summary>
+    public string vchAyuda { get; set; } = string.Empty;
 }
 
 /// <summary>Punto de serie temporal (hora o día) para gráficas.</summary>
@@ -135,11 +145,14 @@ public sealed class OportunidadMercadoMock
     public string vchEtiqueta { get; set; } = string.Empty;
 }
 
-/// <summary>Comparativa de sabor: litros, merma y tendencia.</summary>
+/// <summary>Comparativa de sabor+presentación: unidades vendidas (dcLitrosVendidos = piezas), merma y tendencia.</summary>
 public sealed class SaborRentabilidadMock
 {
     public string vchSabor { get; set; } = string.Empty;
+    public string vchPresentacion { get; set; } = string.Empty;
     public decimal dcLitrosVendidos { get; set; }
+    public decimal mVenta { get; set; }
+    public decimal dcPctParticipacion { get; set; }
     public decimal dcPctMerma { get; set; }
     public decimal dcPctDevolucion { get; set; }
     public string vchTendencia { get; set; } = "Estable";
@@ -221,6 +234,7 @@ public sealed class ClienteVendedorMock
 public sealed class DesempenoVendedorMock
 {
     public int iIdVendedor { get; set; }
+    public int iIdRuta { get; set; }
     public string vchVendedor { get; set; } = string.Empty;
     public string vchRuta { get; set; } = string.Empty;
     public int iClientesVisitados { get; set; }
@@ -256,6 +270,7 @@ public sealed class DesempenoEquipoMock
 /// <summary>Fila de cliente en riesgo / pareto (Tab 4).</summary>
 public sealed class ClienteCrecimientoMock
 {
+    public int iIdCliente { get; set; }
     public string vchCliente { get; set; } = string.Empty;
     public string vchSegmento { get; set; } = string.Empty;
     public string vchZona { get; set; } = string.Empty;

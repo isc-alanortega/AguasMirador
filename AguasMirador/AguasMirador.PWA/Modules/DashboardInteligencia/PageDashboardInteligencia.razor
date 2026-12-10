@@ -1,6 +1,7 @@
 @inherits EngramaComponent
 @implements IDisposable
 @using AguasMirador.PWA.Modules.DashboardInteligencia.Components
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Models
 @using AguasMirador.PWA.Modules.DashboardInteligencia.Services
 @using AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
 @using EngramaCoreStandar.Dapper.Results
@@ -14,19 +15,16 @@
             <div>
                 <MudText Typo="Typo.h5" Class="mb-0" Style="font-weight: 800;">Inteligencia Comercial</MudText>
                 <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    Dashboard administrativo con IA — Aguas Frescas El Mirador®
+                    Conoce a fondo tu operación — Aguas Frescas El Mirador®
                 </MudText>
             </div>
         </div>
-        <span class="mirador-eyebrow">
-            <span class="mirador-eyebrow-dot"></span>
-            HANDY · TAIMA
-        </span>
     </div>
 
     <HandySyncPanel Handy="HandySync" OnSincronizado="OnSincronizadoAsync" />
 
-    @* La llave fuerza a re-crear los tabs 1-3 tras una sincronización exitosa para releer datos *@
+    <DashboardFiltroBar ApiService="ApiService" Filtro="_filtro" FiltroChanged="OnFiltroChanged" />
+
     <MudTabs @key="_refreshKey"
              Elevation="0"
              Rounded="true"
@@ -34,62 +32,66 @@
              PanelClass="pt-4"
              Class="dashboard-inner-tabs">
         <MudTabPanel Text="Estado General" Icon="@Icons.Material.Rounded.Speed">
-            <TabEstadoGeneral ApiService="ApiService" />
+            <TabEstadoGeneral ApiService="ApiService" Filtro="_filtro" FiltroVersion="_filtroVersion" />
         </MudTabPanel>
         <MudTabPanel Text="Análisis de Mercado" Icon="@Icons.Material.Rounded.TravelExplore">
-            <TabAnalisisMercado ApiService="ApiService" />
+            <TabAnalisisMercado ApiService="ApiService" Filtro="_filtro" FiltroVersion="_filtroVersion" />
         </MudTabPanel>
         <MudTabPanel Text="Desempeño Rutas" Icon="@Icons.Material.Rounded.Groups">
-            <TabDesempenoRutas ApiService="ApiService" />
+            <TabDesempenoRutas ApiService="ApiService" Filtro="_filtro" FiltroVersion="_filtroVersion" />
         </MudTabPanel>
         <MudTabPanel Text="Clientes y Crecimiento" Icon="@Icons.Material.Rounded.Storefront">
-            <TabClientesCrecimiento MockService="MockService" />
+            <TabClientesCrecimiento ApiService="ApiService" Filtro="_filtro" FiltroVersion="_filtroVersion" />
         </MudTabPanel>
         <MudTabPanel Text="Bitácora IA" Icon="@Icons.Material.Rounded.AutoAwesome">
-            <TabBitacoraIa MockService="MockService" />
+            <TabBitacoraIa ApiService="ApiService" />
         </MudTabPanel>
     </MudTabs>
 </div>
 
 @code {
     private int _refreshKey;
+    private int _filtroVersion;
+    private FiltroDashboardMock _filtro = new();
 
-    /// <summary>
-    /// Servicio API (tabs 1-3) inyectado por el workspace (DynamicComponent Parameter).
-    /// </summary>
+    /// <summary>Servicio API (tabs) inyectado por el workspace.</summary>
     [Parameter, EditorRequired]
     public DashboardApiService ApiService { get; set; } = default!;
 
-    /// <summary>Main* de sincronización Handy (panel superior).</summary>
+    /// <summary>Main* de sincronización Handy.</summary>
     [Parameter, EditorRequired]
     public MainHandySync HandySync { get; set; } = default!;
 
-    /// <summary>Servicio mock que solo alimenta los tabs 4-5 (aún sin API).</summary>
+    /// <summary>Mock residual (bitácora).</summary>
     [Parameter, EditorRequired]
     public MockDashboardService MockService { get; set; } = default!;
 
     /// <inheritdoc />
     protected override void OnInitialized()
     {
-        // Los tabs no heredan EngramaComponent: los errores de API se muestran aquí
         ApiService.MensajeError += OnMensajeError;
+        _filtro = ApiService.ResolverPeriodo(TipoPeriodoDashboard.Ultimos30Dias);
+        _filtroVersion = 1;
     }
 
-    private void OnMensajeError(SeverityMessage mensaje)
+    private void OnMensajeError(SeverityMessage mensaje) => ShowSnake(mensaje);
+
+    private Task OnFiltroChanged(FiltroDashboardMock filtro)
     {
-        ShowSnake(mensaje);
+        _filtro = filtro;
+        _filtroVersion++;
+        StateHasChanged();
+        return Task.CompletedTask;
     }
 
     private Task OnSincronizadoAsync()
     {
         _refreshKey++;
+        _filtroVersion++;
         StateHasChanged();
         return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    public void Dispose()
-    {
-        ApiService.MensajeError -= OnMensajeError;
-    }
+    public void Dispose() => ApiService.MensajeError -= OnMensajeError;
 }

@@ -13,17 +13,17 @@ namespace AguasMirador.PWA.Modules.DashboardInteligencia.Services;
 
 /// <summary>
 /// Servicio del dashboard ejecutivo conectado a la API real (<c>api/DashboardInteligencia</c>).
-/// Mapea las filas tipadas de los SP (<c>vchTipoRegistro</c>) a los modelos de UI de los tabs 1-3.
-/// Los tabs 4-5 siguen siendo mock: se delegan opcionalmente a <see cref="MockDashboardService"/>.
+/// Mapea las filas tipadas de los SP (<c>vchTipoRegistro</c>) a los modelos de UI de los tabs 1-4.
+/// Tab 5 (Bitácora IA) sigue en mock hasta poblar AnalisisIACache.
 /// </summary>
 public sealed class DashboardApiService
 {
     private static readonly CultureInfo Cultura = CultureInfo.InvariantCulture;
 
-    /// <summary>Orden y presentación de los KPI conocidos (clave SP → icono/color).</summary>
+    /// <summary>Orden de KPIs con dato real Handy (sin Cobranza/Merma tipada/Fill rate en 0).</summary>
     private static readonly string[] OrdenKpi =
     [
-        "VENTA_NETA", "LITROS", "COBRANZA", "DEVOLUCION", "MERMA", "EFECTIVIDAD", "TICKET", "FILL_RATE", "META"
+        "VENTA_NETA", "UNIDADES", "PEDIDOS", "CLIENTES", "VISITAS", "EFECTIVIDAD", "TICKET", "PROM_UNIDADES", "META"
     ];
 
     private readonly MainDashboardInteligencia _main;
@@ -51,7 +51,7 @@ public sealed class DashboardApiService
     /// <summary>Vendedores disponibles para filtros (dinámicos desde desempeño; mínimo «Todos»).</summary>
     public IReadOnlyList<OpcionFiltroMock> Vendedores => _vendedores;
 
-    /// <summary>Crea el servicio con el Main de dashboard y, opcionalmente, el mock para tabs 4-5.</summary>
+    /// <summary>Crea el servicio con el Main de dashboard y, opcionalmente, el mock para Tab 5.</summary>
     public DashboardApiService(MainDashboardInteligencia main, MockDashboardService? mock = null)
     {
         _main = main;
@@ -90,6 +90,11 @@ public sealed class DashboardApiService
                 filtro.dtFechaFin = hoy;
                 filtro.vchEtiquetaPeriodo = $"Este mes ({filtro.dtFechaInicio:MMMM yyyy})";
                 break;
+            case TipoPeriodoDashboard.Ultimos30Dias:
+                filtro.dtFechaInicio = hoy.AddDays(-29);
+                filtro.dtFechaFin = hoy;
+                filtro.vchEtiquetaPeriodo = $"Últimos 30 días ({filtro.dtFechaInicio:dd/MM} – {hoy:dd/MM})";
+                break;
             default:
                 filtro.dtFechaInicio = personalizadoInicio?.Date ?? hoy.AddDays(-7);
                 filtro.dtFechaFin = personalizadoFin?.Date ?? hoy;
@@ -127,10 +132,7 @@ public sealed class DashboardApiService
             ResumenIa = new ResumenIaMock
             {
                 vchTituloRango = filtro.vchEtiquetaPeriodo,
-                dtUltimaGeneracion = DateTime.Now,
-                vchComoEstuvoLaVenta = "El resumen con IA se activará en una fase posterior.",
-                vchQueLlamoLaAtencion = "Revisa los KPI y las alertas abiertas de este periodo.",
-                vchQueConvieneHacer = "Sincroniza Handy para tener datos al día."
+                dtUltimaGeneracion = DateTime.Now
             }
         };
 
@@ -142,45 +144,95 @@ public sealed class DashboardApiService
         }
 
         // KPIs en el orden definido; claves desconocidas se agregan al final
+        var dias = (filtro.dtFechaFin.Date - filtro.dtFechaInicio.Date).Days + 1;
+        var prevFin = filtro.dtFechaInicio.Date.AddDays(-1);
+        var prevIni = prevFin.AddDays(-(dias - 1));
+        var etiquetaVsAnterior = $"vs. {prevIni:dd/MM}–{prevFin:dd/MM} (misma duración)";
+
         var kpis = filas.Where(f => f.vchTipoRegistro == "KPI").ToList();
         foreach (var clave in OrdenKpi)
         {
             var fila = kpis.FirstOrDefault(k => k.vchClave == clave);
-            if (fila != null)
-            {
-                data.Kpis.Add(MapearKpi(fila));
-            }
+            if (fila is null) continue;
+            // Meta en 0% sin MetaVenta no aporta; se omite de la UI
+            if (clave == "META" && fila.mValor <= 0) continue;
+            data.Kpis.Add(MapearKpi(fila, etiquetaVsAnterior));
         }
 
         foreach (var extra in kpis.Where(k => !OrdenKpi.Contains(k.vchClave)))
         {
-            data.Kpis.Add(MapearKpi(extra));
+            data.Kpis.Add(MapearKpi(extra, etiquetaVsAnterior));
         }
 
-        // SERIE: venta (mValor), devolución (mValorSecundario) y merma (dcValor, solo granularidad hora)
-        foreach (var s in filas.Where(f => f.vchTipoRegistro == "SERIE"))
+        // Promedio unidades/pedido calculado en cliente (solo unidades)
+        var u = kpis.FirstOrDefault(k => k.vchClave is "UNIDADES" or "LITROS");
+        var ped = kpis.FirstOrDefault(k => k.vchClave == "PEDIDOS");
+        if (u is not null && ped is not null && ped.iEntero > 0 && !data.Kpis.Any(k => k.vchClave == "PROM_UNIDADES"))
         {
+            var prom = new KpiPulsoMock
+            {
+                vchTitulo = "Unidades por pedido",
+                vchValorPrincipal = (u.dcValor / ped.iEntero).ToString("N1", Cultura),
+                vchSubtitulo = "promedio del periodo",
+                vchEtiquetaContextual = "unidades ÷ pedidos",
+                vchClave = "PROM_UNIDADES",
+                vchIcono = Icons.Material.Rounded.Scale,
+                vchColorAccent = "#0284C7",
+                vchAyuda = DashboardMetricHelp.ForKpi("PROM_UNIDADES")
+            };
+            var idx = -1;
+            for (var i = 0; i < data.Kpis.Count; i++)
+            {
+                if (data.Kpis[i].vchClave == "TICKET") { idx = i; break; }
+            }
+            if (idx >= 0) data.Kpis.Insert(idx + 1, prom);
+            else data.Kpis.Add(prom);
+        }
+
+        // SERIE en orden cronológico (SQL GROUP BY no garantiza orden; iEntero = día/hora ordinal)
+        foreach (var s in filas
+            .Where(f => f.vchTipoRegistro == "SERIE")
+            .OrderBy(OrdenCronologicoSerie))
+        {
+            // Etiqueta corta para el eje X (dd/MM o HH:00)
+            var etiqueta = s.vchEtiqueta?.Trim() ?? string.Empty;
+            if (etiqueta.Length > 5 && etiqueta.Contains('/'))
+            {
+                var partes = etiqueta.Split('/');
+                if (partes.Length >= 2)
+                {
+                    etiqueta = $"{partes[0]}/{partes[1]}";
+                }
+            }
+
             data.SerieVentasDevoluciones.Add(new PuntoSerieTemporalMock
             {
-                vchEtiqueta = s.vchEtiqueta,
+                vchEtiqueta = etiqueta,
                 mVenta = s.mValor,
                 mDevolucion = s.mValorSecundario,
                 mMerma = s.dcValor,
-                mPeriodoAnterior = 0
+                mPeriodoAnterior = 0,
+                iTotalPedidos = s.iEntero
             });
         }
 
-        // RUTA: venta (principal), merma (secundaria), vendedor en subtítulo
+        // RUTA: venta (principal), merma solo si tipada
         foreach (var r in filas.Where(f => f.vchTipoRegistro == "RUTA"))
         {
+            var detalle = r.vchSubtitulo ?? string.Empty;
+            if (r.mValorSecundario > 0)
+            {
+                detalle = string.IsNullOrWhiteSpace(detalle)
+                    ? $"merma {Dinero(r.mValorSecundario)}"
+                    : $"{detalle} · merma {Dinero(r.mValorSecundario)}";
+            }
+
             data.VentasPorRuta.Add(new BarraComparativaMock
             {
                 vchEtiqueta = r.vchEtiqueta,
                 mValorPrincipal = r.mValor,
                 mValorSecundario = r.mValorSecundario,
-                vchDetalle = string.IsNullOrWhiteSpace(r.vchSubtitulo)
-                    ? $"merma {Dinero(r.mValorSecundario)}"
-                    : $"{r.vchSubtitulo} · merma {Dinero(r.mValorSecundario)}"
+                vchDetalle = detalle
             });
         }
 
@@ -197,6 +249,9 @@ public sealed class DashboardApiService
             });
         }
 
+        // Narrativa + alertas locales después de mapear ranking/ALERTA del SP
+        CompletarResumenLocal(data, filtro);
+
         return data;
     }
 
@@ -211,19 +266,37 @@ public sealed class DashboardApiService
     // Tab 2 — Análisis de Mercado
     // ---------------------------------------------------------------------
 
-    /// <summary>Tab 2 — consulta PostGetMetricasMercado (SABOR/GIRO); secciones IA quedan vacías.</summary>
-    public async Task<AnalisisMercadoMock> GetAnalisisMercadoAsync(HorizonteMercado horizonte, bool regenerar, CancellationToken ct = default)
-    {
-        var hoy = DateTime.Today;
-        // El horizonte define la ventana; "año anterior" compara los últimos 30 días de hace un año
-        var (inicio, fin) = horizonte switch
-        {
-            HorizonteMercado.Ultimos90Dias => (hoy.AddDays(-89), hoy),
-            HorizonteMercado.ComparativaAnioAnterior => (hoy.AddYears(-1).AddDays(-29), hoy.AddYears(-1)),
-            _ => (hoy.AddDays(-29), hoy)
-        };
+    /// <summary>Tab 2 — mercado con el filtro global (sabor+presentación separados, solo unidades).</summary>
+    public Task<AnalisisMercadoMock> GetAnalisisMercadoAsync(FiltroDashboardMock filtro, CancellationToken ct = default)
+        => GetAnalisisMercadoAsync(HorizonteMercado.Ultimos30Dias, false, filtro, ct);
 
-        var msg = await _main.PostGetMetricasMercado(new DtoGetDashboardFiltro { dtFechaInicio = inicio, dtFechaFin = fin });
+    /// <summary>Tab 2 — consulta PostGetMetricasMercado (SABOR/GIRO); secciones IA quedan vacías.</summary>
+    public async Task<AnalisisMercadoMock> GetAnalisisMercadoAsync(
+        HorizonteMercado horizonte,
+        bool regenerar,
+        FiltroDashboardMock? filtro = null,
+        CancellationToken ct = default)
+    {
+        _ = regenerar;
+        _ = ct;
+        DtoGetDashboardFiltro dto;
+        if (filtro is not null)
+        {
+            dto = ADto(filtro);
+        }
+        else
+        {
+            var hoy = DateTime.Today;
+            var (inicio, fin) = horizonte switch
+            {
+                HorizonteMercado.Ultimos90Dias => (hoy.AddDays(-89), hoy),
+                HorizonteMercado.ComparativaAnioAnterior => (hoy.AddYears(-1).AddDays(-29), hoy.AddYears(-1)),
+                _ => (hoy.AddDays(-29), hoy)
+            };
+            dto = new DtoGetDashboardFiltro { dtFechaInicio = inicio, dtFechaFin = fin };
+        }
+
+        var msg = await _main.PostGetMetricasMercado(dto);
         Notificar(msg);
 
         var filas = _main.LstMetricasMercado;
@@ -233,25 +306,26 @@ public sealed class DashboardApiService
             dtUltimoEstudio = DateTime.Now
         };
 
-        // Una fila por sabor: se agregan presentaciones y se recalculan porcentajes
+        // Mantener sabor + presentación separados (rendimiento real por formato)
+        var ventaSaborTotal = filas.Where(f => f.vchTipoRegistro == "SABOR").Sum(x => x.mVenta);
         var sabores = filas
             .Where(f => f.vchTipoRegistro == "SABOR")
-            .GroupBy(f => f.vchSabor)
-            .Select(g =>
+            .Select(f =>
             {
-                var venta = g.Sum(x => x.mVenta);
-                var merma = g.Sum(x => x.mMerma);
-                var devolucion = g.Sum(x => x.mDevolucion);
-                var pctMerma = venta == 0 ? 0 : merma / venta * 100m;
-                var pctDevolucion = venta == 0 ? 0 : devolucion / venta * 100m;
+                var pctMerma = f.mVenta == 0 ? 0 : f.mMerma / f.mVenta * 100m;
+                var pctDevolucion = f.mVenta == 0 ? 0 : f.mDevolucion / f.mVenta * 100m;
                 return new SaborRentabilidadMock
                 {
-                    vchSabor = g.Key,
-                    dcLitrosVendidos = g.Sum(x => x.dcLitros),
+                    vchSabor = f.vchSabor,
+                    vchPresentacion = f.vchPresentacion,
+                    dcLitrosVendidos = f.dcLitros, // unidades (contrato histórico)
+                    mVenta = f.mVenta,
+                    dcPctParticipacion = ventaSaborTotal == 0 ? 0 : Math.Round(f.mVenta / ventaSaborTotal * 100m, 1),
                     dcPctMerma = Math.Round(pctMerma, 1),
                     dcPctDevolucion = Math.Round(pctDevolucion, 1),
-                    // Misma regla que el SP por fila: merma alta = baja, merma mínima con venta = sube
-                    vchTendencia = pctMerma > 5m ? "Bajando" : (venta > 0 && pctMerma < 2m ? "Subiendo" : "Estable")
+                    vchTendencia = f.mMerma == 0 && f.mDevolucion == 0
+                        ? "OK"
+                        : (pctMerma > 5m ? "Bajando" : (pctMerma < 2m ? "Subiendo" : "Estable"))
                 };
             })
             .OrderByDescending(s => s.dcLitrosVendidos)
@@ -325,6 +399,7 @@ public sealed class DashboardApiService
             .Select(f => new DesempenoVendedorMock
             {
                 iIdVendedor = f.iIdVendedor,
+                iIdRuta = f.iIdRuta,
                 vchVendedor = f.vchVendedor,
                 vchRuta = f.vchRuta,
                 iClientesVisitados = f.iClientesVisitados,
@@ -356,6 +431,7 @@ public sealed class DashboardApiService
 
         var lider = tabla.FirstOrDefault();
         var focoIndividual = filtro.iIdVendedor > 0 && lider != null;
+        var cola = tabla.OrderBy(x => x.dcEfectividadPct).FirstOrDefault();
 
         var data = new DesempenoEquipoMock
         {
@@ -366,62 +442,91 @@ public sealed class DashboardApiService
                     ? $"Coaching · {lider!.vchVendedor} · {filtro.vchEtiquetaPeriodo}"
                     : $"Diagnóstico de equipo · {filtro.vchEtiquetaPeriodo}",
                 dtUltimaGeneracion = DateTime.Now,
-                vchComoEstuvoLaVenta = "El coaching con IA se activará en una fase posterior.",
-                vchQueLlamoLaAtencion = "Revisa el ranking y el semáforo por vendedor.",
-                vchQueConvieneHacer = "Usa la tabla de desempeño para priorizar acompañamientos."
+                vchComoEstuvoLaVenta = lider is null
+                    ? "Sin vendedores con visitas/pedidos en el periodo filtrado."
+                    : $"{lider.vchVendedor} lidera con {Dinero(lider.mVenta)} y {lider.iPedidos} pedidos · efectividad {lider.dcEfectividadPct:0}%.",
+                vchQueLlamoLaAtencion = cola is null || ReferenceEquals(cola, lider)
+                    ? "El ranking se ve homogéneo; revisa motivos sin venta del periodo."
+                    : $"{cola.vchVendedor} tiene la menor efectividad ({cola.dcEfectividadPct:0}%) con {cola.iPedidos} pedidos.",
+                vchQueConvieneHacer = "Abre el detalle del vendedor (clic en la fila) para ver carga por producto y tickets. Prioriza acompañamiento donde efectividad o ticket bajen."
             }
         };
 
+        var tieneMeta = lider is not null && lider.mMeta > 0;
         data.KpisEquipo.Add(new KpiPulsoMock
         {
             vchTitulo = focoIndividual ? "Venta del vendedor" : "Líder del periodo",
             vchValorPrincipal = lider is null ? "—" : Dinero(lider.mVenta),
-            vchSubtitulo = lider is null ? "Sin datos" : $"{lider.vchVendedor} · meta {lider.dcPctAvanceMeta:0}%",
-            dcVariacionPct = lider is null ? 0 : lider.dcPctAvanceMeta - 100m,
-            vchEtiquetaContextual = "vs. meta prorrateada",
+            vchSubtitulo = lider is null
+                ? "Sin datos"
+                : (tieneMeta
+                    ? $"{lider!.vchVendedor} · meta {lider.dcPctAvanceMeta:0}%"
+                    : $"{lider!.vchVendedor} · sin MetaVenta cargada"),
+            dcVariacionPct = tieneMeta ? lider!.dcPctAvanceMeta - 100m : 0,
+            bMostrarVariacion = tieneMeta,
+            vchEtiquetaContextual = tieneMeta ? "vs. meta cargada" : "sin meta — no hay % comparable",
             vchIcono = Icons.Material.Rounded.EmojiEvents,
-            vchColorAccent = "#F27A1A"
+            vchColorAccent = "#F27A1A",
+            vchAyuda = "Vendedor con mayor venta en el periodo. El chip ±% solo aparece si hay MetaVenta; si no, no se inventa -100%."
         });
         data.KpisEquipo.Add(new KpiPulsoMock
         {
             vchTitulo = "Efectividad promedio",
             vchValorPrincipal = tabla.Count == 0 ? "—" : $"{tabla.Average(x => x.dcEfectividadPct):0}%",
             vchSubtitulo = "visitas efectivas / totales",
-            vchEtiquetaContextual = "resultado efectivo Handy",
+            bMostrarVariacion = false,
+            vchEtiquetaContextual = "dato del periodo (no es variación)",
             vchIcono = Icons.Material.Rounded.Insights,
-            vchColorAccent = "#0284C7"
+            vchColorAccent = "#0284C7",
+            vchAyuda = DashboardMetricHelp.ForKpi("EFECTIVIDAD")
         });
+        var visitados = tabla.Sum(x => x.iClientesVisitados);
+        var programados = tabla.Sum(x => x.iClientesAsignados);
         data.KpisEquipo.Add(new KpiPulsoMock
         {
-            vchTitulo = "Cumplimiento visitas",
+            vchTitulo = programados > 0 ? "Cumplimiento visitas" : "Clientes visitados",
+            // Sin VisitaProgramada no mostramos «N / 0» (cero estructural)
             vchValorPrincipal = tabla.Count == 0
                 ? "—"
-                : $"{tabla.Sum(x => x.iClientesVisitados)} / {tabla.Sum(x => x.iClientesAsignados)}",
-            vchSubtitulo = "visitados vs. programados",
-            vchEtiquetaContextual = "calendarEvent Handy",
+                : (programados > 0 ? $"{visitados} / {programados}" : visitados.ToString("N0", Cultura)),
+            vchSubtitulo = programados > 0 ? "visitados / programados" : "visitas reales del periodo",
+            bMostrarVariacion = false,
+            vchEtiquetaContextual = programados == 0
+                ? "sin VisitaProgramada — solo visitados"
+                : "calendarEvent / programación",
             vchIcono = Icons.Material.Rounded.Map,
-            vchColorAccent = "#5E9E28"
+            vchColorAccent = "#5E9E28",
+            vchAyuda = "Clientes visitados (Handy visit). El denominador programados solo aparece si hay VisitaProgramada."
         });
+        var pedidosEquipo = tabla.Sum(x => x.iPedidos);
         data.KpisEquipo.Add(new KpiPulsoMock
         {
-            vchTitulo = "Km / merma alerta",
-            vchValorPrincipal = tabla.Count == 0 ? "—" : $"{tabla.Sum(x => x.dcKmRecorridos):0} km",
+            vchTitulo = "Pedidos del equipo",
+            vchValorPrincipal = tabla.Count == 0 ? "—" : pedidosEquipo.ToString("N0", Cultura),
             vchSubtitulo = tabla.Count == 0
                 ? "Sin datos"
-                : $"Merma máx {tabla.Max(x => x.dcPctMerma):0.0}% · {tabla.OrderByDescending(x => x.dcPctMerma).First().vchRuta}",
-            vchEtiquetaContextual = "distanceTravelled + ullage",
-            vchIcono = Icons.Material.Rounded.WarningAmber,
-            vchColorAccent = "#C23B4A"
+                : $"Venta {Dinero(tabla.Sum(x => x.mVenta))} · ticket prom. {Dinero(tabla.Average(x => x.mTicketPromedio))}",
+            bMostrarVariacion = false,
+            vchEtiquetaContextual = "dato real de Pedido (no km/cobranza)",
+            vchIcono = Icons.Material.Rounded.ShoppingBag,
+            vchColorAccent = "#F27A1A",
+            vchAyuda = "Suma de pedidos y venta del ranking. Km/cobranza no se muestran como KPI porque Handy aún no alimenta esas tablas."
         });
 
         foreach (var x in tabla)
         {
+            var etiquetaRuta = string.IsNullOrWhiteSpace(x.vchRuta)
+                               || x.vchRuta.Equals("Ruta 0", StringComparison.OrdinalIgnoreCase)
+                ? x.vchVendedor
+                : x.vchRuta;
             data.VentaVsMermaPorRuta.Add(new BarraComparativaMock
             {
-                vchEtiqueta = string.IsNullOrWhiteSpace(x.vchRuta) ? x.vchVendedor : x.vchRuta,
+                vchEtiqueta = etiquetaRuta,
                 mValorPrincipal = x.mVenta,
                 mValorSecundario = x.mMerma,
-                vchDetalle = $"{x.vchVendedor} · meta {x.dcPctAvanceMeta:0}%"
+                vchDetalle = x.mMeta > 0
+                    ? $"{x.vchVendedor} · meta {x.dcPctAvanceMeta:0}%"
+                    : $"{x.vchVendedor} · sin meta"
             });
         }
 
@@ -441,16 +546,128 @@ public sealed class DashboardApiService
     }
 
     // ---------------------------------------------------------------------
-    // Tabs 4-5 — mock opcional
+    // Tab 4 — Clientes y Crecimiento (API real)
     // ---------------------------------------------------------------------
 
-    /// <summary>Tab 4 — delega al mock si existe; si no, devuelve un shell vacío.</summary>
-    public Task<ClientesCrecimientoMock> GetClientesCrecimientoAsync(FiltroDashboardMock filtro, CancellationToken ct = default) =>
-        _mock is null ? Task.FromResult(new ClientesCrecimientoMock()) : _mock.GetClientesCrecimientoAsync(filtro, ct);
+    /// <summary>Tab 4 — consulta PostGetClientesCrecimiento y mapea KPI/PARETO/SEGMENTO/ZONA/RIESGO/COHORTE.</summary>
+    public async Task<ClientesCrecimientoMock> GetClientesCrecimientoAsync(FiltroDashboardMock filtro, CancellationToken ct = default)
+    {
+        _ = ct;
+        var msg = await _main.PostGetClientesCrecimiento(ADto(filtro));
+        Notificar(msg);
 
-    /// <summary>Tab 5 — delega al mock si existe; si no, devuelve un shell vacío.</summary>
-    public Task<BitacoraIaRecordsMock> GetBitacoraIaAsync(CancellationToken ct = default) =>
-        _mock is null ? Task.FromResult(new BitacoraIaRecordsMock()) : _mock.GetBitacoraIaAsync(ct);
+        var filas = _main.LstClientesCrecimiento;
+        var data = new ClientesCrecimientoMock();
+
+        foreach (var f in filas.Where(x => x.vchTipoRegistro == "KPI"))
+        {
+            data.Kpis.Add(MapearKpiCliente(f));
+        }
+
+        foreach (var f in filas.Where(x => x.vchTipoRegistro == "PARETO").OrderByDescending(x => x.mValor))
+        {
+            data.ParetoTop20.Add(new ClienteCrecimientoMock
+            {
+                iIdCliente = f.iIdEntidad,
+                vchCliente = f.vchEtiqueta,
+                vchSegmento = f.vchSegmento,
+                vchZona = f.vchZona,
+                vchVendedor = f.vchVendedor,
+                mVentaPeriodo = f.mValor,
+                dcPctParticipacion = f.dcValor,
+                iDiasSinCompra = f.iEntero,
+                vchEstado = string.IsNullOrWhiteSpace(f.vchEstado) ? "Activo" : f.vchEstado
+            });
+        }
+
+        foreach (var f in filas.Where(x => x.vchTipoRegistro == "SEGMENTO").OrderByDescending(x => x.mValor))
+        {
+            data.VentaPorSegmento.Add(new BarraComparativaMock
+            {
+                vchEtiqueta = f.vchEtiqueta,
+                mValorPrincipal = f.mValor,
+                mValorSecundario = 0,
+                vchDetalle = $"{f.dcValor:0.0}% de la venta"
+            });
+        }
+
+        foreach (var f in filas.Where(x => x.vchTipoRegistro == "ZONA").OrderByDescending(x => x.mValor))
+        {
+            data.VentaPorZona.Add(new BarraComparativaMock
+            {
+                vchEtiqueta = f.vchEtiqueta,
+                mValorPrincipal = f.mValor,
+                mValorSecundario = 0,
+                vchDetalle = $"{f.dcValor:0.0}% de la venta"
+            });
+        }
+
+        foreach (var f in filas.Where(x => x.vchTipoRegistro == "RIESGO").OrderByDescending(x => x.iEntero))
+        {
+            data.ClientesEnRiesgo.Add(new ClienteCrecimientoMock
+            {
+                iIdCliente = f.iIdEntidad,
+                vchCliente = f.vchEtiqueta,
+                vchSegmento = f.vchSegmento,
+                vchZona = f.vchZona,
+                vchVendedor = f.vchVendedor,
+                mVentaPeriodo = f.mValor,
+                iDiasSinCompra = f.iEntero,
+                vchEstado = string.IsNullOrWhiteSpace(f.vchEstado) ? "EnRiesgo" : f.vchEstado
+            });
+        }
+
+        foreach (var f in filas.Where(x => x.vchTipoRegistro == "COHORTE"))
+        {
+            data.Cohortes.Add(new CohorteRetencionMock
+            {
+                vchMesAlta = f.vchEtiqueta,
+                iClientes = f.iEntero,
+                dcPctActivosMes1 = f.dcValor,
+                dcPctActivosMes3 = f.dcValorSecundario,
+                // mValor guarda % mes 6 (cohorte)
+                dcPctActivosMes6 = f.mValor
+            });
+        }
+
+        return data;
+    }
+
+    /// <summary>
+    /// Tab 5 — sin AnalisisIACache poblado se devuelve vacío (evita mostrar demo como si fuera real).
+    /// </summary>
+    public Task<BitacoraIaRecordsMock> GetBitacoraIaAsync(CancellationToken ct = default)
+    {
+        _ = ct;
+        _ = _mock;
+        return Task.FromResult(new BitacoraIaRecordsMock());
+    }
+
+    /// <summary>KPI de clientes (conteos enteros) con ayuda contextual.</summary>
+    private static KpiPulsoMock MapearKpiCliente(ClientesCrecimientoRow f)
+    {
+        var (icono, color) = f.vchClave switch
+        {
+            "ACTIVOS" => (Icons.Material.Rounded.Storefront, "#5E9E28"),
+            "NUEVOS" => (Icons.Material.Rounded.PersonAdd, "#F27A1A"),
+            "RIESGO" => (Icons.Material.Rounded.WarningAmber, "#D99B00"),
+            "PERDIDOS" => (Icons.Material.Rounded.PersonOff, "#C23B4A"),
+            _ => (Icons.Material.Rounded.Groups, "#F27A1A")
+        };
+
+        return new KpiPulsoMock
+        {
+            vchTitulo = string.IsNullOrWhiteSpace(f.vchEtiqueta) ? f.vchClave : f.vchEtiqueta,
+            vchValorPrincipal = f.iEntero.ToString("N0"),
+            vchSubtitulo = f.vchSubtitulo,
+            bMostrarVariacion = false,
+            vchEtiquetaContextual = "conteo del periodo (no es variación %)",
+            vchClave = f.vchClave,
+            vchIcono = icono,
+            vchColorAccent = color,
+            vchAyuda = DashboardMetricHelp.ForKpiCliente(f.vchClave)
+        };
+    }
 
     // ---------------------------------------------------------------------
     // Helpers privados
@@ -515,75 +732,275 @@ public sealed class DashboardApiService
         _ => EstadoAlertaMock.Abierta
     };
 
+    /// <summary>
+    /// Narrativa local (sin LLM) + alertas operativas derivadas de KPIs/ranking
+    /// cuando aún no hay filas en TAMIA.Alerta.
+    /// </summary>
+    private void CompletarResumenLocal(EstadoGeneralMock data, FiltroDashboardMock filtro)
+    {
+        var venta = data.Kpis.FirstOrDefault(k => k.vchClave == "VENTA_NETA");
+        var unidades = data.Kpis.FirstOrDefault(k => k.vchClave is "UNIDADES" or "LITROS");
+        var pedidos = data.Kpis.FirstOrDefault(k => k.vchClave == "PEDIDOS");
+        var efectividad = data.Kpis.FirstOrDefault(k => k.vchClave == "EFECTIVIDAD");
+        var ticket = data.Kpis.FirstOrDefault(k => k.vchClave == "TICKET");
+        var top = data.VentasPorRuta.OrderByDescending(x => x.mValorPrincipal).FirstOrDefault();
+        var totalRutas = data.VentasPorRuta.Sum(x => x.mValorPrincipal);
+
+        data.ResumenIa.vchTituloRango = filtro.vchEtiquetaPeriodo;
+        data.ResumenIa.dtUltimaGeneracion = DateTime.Now;
+        data.ResumenIa.vchComoEstuvoLaVenta = venta is null
+            ? "Sin venta neta en el periodo filtrado."
+            : $"Venta neta {venta.vchValorPrincipal}" +
+              (unidades is null ? string.Empty : $" · {unidades.vchValorPrincipal} unidades") +
+              (pedidos is null ? string.Empty : $" · {pedidos.vchValorPrincipal} pedidos") +
+              (venta.bMostrarVariacion ? $" ({venta.dcVariacionPct:+0.0;-0.0} % vs periodo anterior)." : ".");
+
+        data.ResumenIa.vchQueLlamoLaAtencion = top is null
+            ? "Todavía no hay ranking de vendedores en este filtro."
+            : $"{top.vchEtiqueta} concentra {Dinero(top.mValorPrincipal)}" +
+              (totalRutas > 0 ? $" ({top.mValorPrincipal / totalRutas * 100m:0} % del ranking)." : ".") +
+              (efectividad is null ? string.Empty : $" Efectividad del periodo: {efectividad.vchValorPrincipal}.");
+
+        data.ResumenIa.vchQueConvieneHacer =
+            "Revisa el detalle de producto (mercado) y de ruta (desempeño) para validar carga por sabor/presentación. " +
+            "Si el periodo se ve corto, amplía a 30 días o al último tramo sincronizado de pedidos.";
+
+        // Alertas locales solo si el SP no trajo filas ALERTA
+        if (data.Alertas.Count > 0) return;
+
+        var id = -1;
+        if (venta is not null && venta.bMostrarVariacion && venta.dcVariacionPct <= -15m)
+        {
+            data.Alertas.Add(new AlertaOperativaMock
+            {
+                iIdAlerta = id--,
+                vchSeveridad = venta.dcVariacionPct <= -30m ? "Alta" : "Media",
+                vchCategoria = "Venta",
+                vchDescripcion = $"La venta neta cayó {venta.dcVariacionPct:0.0}% vs el periodo anterior de igual duración.",
+                vchAccion = "Revisar periodo / sync"
+            });
+        }
+
+        if (efectividad is not null &&
+            decimal.TryParse(efectividad.vchValorPrincipal.TrimEnd('%'), NumberStyles.Any, Cultura, out var pctEf) &&
+            pctEf > 0 && pctEf < 45m)
+        {
+            data.Alertas.Add(new AlertaOperativaMock
+            {
+                iIdAlerta = id--,
+                vchSeveridad = pctEf < 30m ? "Alta" : "Media",
+                vchCategoria = "Efectividad",
+                vchDescripcion = $"Efectividad de visitas en {pctEf:0}% — conviene revisar motivos sin venta y acompañar rutas bajas.",
+                vchAccion = "Ver desempeño"
+            });
+        }
+
+        if (top is not null && totalRutas > 0 && top.mValorPrincipal / totalRutas >= 0.45m && data.VentasPorRuta.Count >= 3)
+        {
+            data.Alertas.Add(new AlertaOperativaMock
+            {
+                iIdAlerta = id--,
+                vchSeveridad = "Info",
+                vchCategoria = "Concentración",
+                vchDescripcion = $"{top.vchEtiqueta} concentra ≥45% de la venta del ranking. Revisa dependencia de un solo vendedor.",
+                vchAccion = "Ver rutas"
+            });
+        }
+
+        if (ticket is not null && pedidos is not null)
+        {
+            // Nada extra: ticket ya está en KPIs; se deja para futuras reglas de umbral
+        }
+    }
+
+    /// <summary>Drill-down sabor/presentación (solo unidades).</summary>
+    public async Task<IList<DashboardDetalleRow>> GetProductoDetalleAsync(
+        FiltroDashboardMock filtro, string sabor, string presentacion, CancellationToken ct = default)
+    {
+        _ = ct;
+        var msg = await _main.PostGetProductoDetalle(new DtoGetProductoDetalle
+        {
+            dtFechaInicio = filtro.dtFechaInicio.Date,
+            dtFechaFin = filtro.dtFechaFin.Date,
+            iIdRuta = filtro.iIdRuta,
+            iIdVendedor = filtro.iIdVendedor,
+            vchSabor = sabor ?? string.Empty,
+            vchPresentacion = presentacion ?? string.Empty
+        });
+        Notificar(msg);
+        return _main.LstDetalle.ToList();
+    }
+
+    /// <summary>Drill-down ruta/vendedor.</summary>
+    public async Task<IList<DashboardDetalleRow>> GetRutaDetalleAsync(
+        FiltroDashboardMock filtro, int iIdRuta, int iIdVendedor, CancellationToken ct = default)
+    {
+        _ = ct;
+        var msg = await _main.PostGetRutaDetalle(new DtoGetRutaDetalle
+        {
+            dtFechaInicio = filtro.dtFechaInicio.Date,
+            dtFechaFin = filtro.dtFechaFin.Date,
+            iIdRuta = iIdRuta,
+            iIdVendedor = iIdVendedor
+        });
+        Notificar(msg);
+        return _main.LstDetalle.ToList();
+    }
+
+    /// <summary>Ticket de un pedido.</summary>
+    public async Task<IList<DashboardDetalleRow>> GetPedidoTicketAsync(int iIdPedido, CancellationToken ct = default)
+    {
+        _ = ct;
+        var msg = await _main.PostGetPedidoTicket(new DtoGetPedidoTicket { iIdPedido = iIdPedido });
+        Notificar(msg);
+        return _main.LstDetalle.ToList();
+    }
+
+    /// <summary>Historial / promedio de cliente.</summary>
+    public async Task<IList<DashboardDetalleRow>> GetClienteDetalleAsync(
+        FiltroDashboardMock filtro, int iIdCliente, string agrupacion = "DIA", CancellationToken ct = default)
+    {
+        _ = ct;
+        var msg = await _main.PostGetClienteDetalle(new DtoGetClienteDetalle
+        {
+            dtFechaInicio = filtro.dtFechaInicio.Date,
+            dtFechaFin = filtro.dtFechaFin.Date,
+            iIdCliente = iIdCliente,
+            vchAgrupacion = string.IsNullOrWhiteSpace(agrupacion) ? "DIA" : agrupacion
+        });
+        Notificar(msg);
+        return _main.LstDetalle.ToList();
+    }
+
+    /// <summary>Clientes/visitas asociados a un motivo sin venta.</summary>
+    public async Task<IList<DashboardDetalleRow>> GetMotivoSinVentaDetalleAsync(
+        FiltroDashboardMock filtro, string motivo, CancellationToken ct = default)
+    {
+        _ = ct;
+        var msg = await _main.PostGetMotivoSinVentaDetalle(new DtoGetMotivoSinVentaDetalle
+        {
+            dtFechaInicio = filtro.dtFechaInicio.Date,
+            dtFechaFin = filtro.dtFechaFin.Date,
+            iIdRuta = filtro.iIdRuta,
+            iIdVendedor = filtro.iIdVendedor,
+            vchMotivo = motivo ?? string.Empty
+        });
+        Notificar(msg);
+        return _main.LstDetalle.ToList();
+    }
+
+    /// <summary>
+    /// Clave de orden para SERIE: iEntero (día ordinal o hora) o parseo de dd/MM[/yyyy] / HH:00.
+    /// </summary>
+    private static long OrdenCronologicoSerie(DashboardEstadoGeneralRow f)
+    {
+        if (f.iEntero > 0)
+        {
+            return f.iEntero;
+        }
+
+        var e = f.vchEtiqueta?.Trim() ?? string.Empty;
+        if (e.Contains(':') && int.TryParse(e.Split(':')[0], out var hora))
+        {
+            return hora;
+        }
+
+        // dd/MM o dd/MM/yyyy → orden YYYYMMDD (año actual si no viene)
+        var partes = e.Split('/');
+        if (partes.Length >= 2
+            && int.TryParse(partes[0], out var dia)
+            && int.TryParse(partes[1], out var mes))
+        {
+            var anio = partes.Length >= 3 && int.TryParse(partes[2], out var a) && a > 0
+                ? (a < 100 ? 2000 + a : a)
+                : DateTime.Today.Year;
+            // Si el mes es futuro lejano respecto a hoy (p. ej. dic con hoy ene), asumir año anterior
+            if (mes > DateTime.Today.Month + 1 && anio == DateTime.Today.Year)
+            {
+                anio--;
+            }
+
+            return anio * 10000L + mes * 100L + dia;
+        }
+
+        return 0;
+    }
+
     /// <summary>Formatea monto como moneda sin decimales (ej. $46,180).</summary>
     private static string Dinero(decimal valor) => "$" + valor.ToString("N0", Cultura);
 
-    /// <summary>Convierte una fila KPI del SP en tarjeta de UI (monto vs. porcentaje vs. litros según clave).</summary>
-    private static KpiPulsoMock MapearKpi(DashboardEstadoGeneralRow f)
+    /// <summary>Convierte una fila KPI del SP en tarjeta de UI (monto / unidades / % según clave).</summary>
+    private static KpiPulsoMock MapearKpi(DashboardEstadoGeneralRow f, string etiquetaVsAnterior)
     {
         var kpi = new KpiPulsoMock
         {
             vchTitulo = string.IsNullOrWhiteSpace(f.vchEtiqueta) ? f.vchClave : f.vchEtiqueta,
             vchSubtitulo = f.vchSubtitulo,
             dcVariacionPct = f.dcVariacionPct,
-            vchEtiquetaContextual = string.Empty
+            bMostrarVariacion = false,
+            vchEtiquetaContextual = string.Empty,
+            vchClave = f.vchClave,
+            vchAyuda = DashboardMetricHelp.ForKpi(f.vchClave)
         };
 
         switch (f.vchClave)
         {
             case "VENTA_NETA":
                 kpi.vchValorPrincipal = Dinero(f.mValor);
-                kpi.vchEtiquetaContextual = "vs. periodo comparable";
+                // Solo VENTA_NETA trae variación real del SP (vs periodo anterior de igual duración)
+                kpi.bMostrarVariacion = true;
+                kpi.vchEtiquetaContextual = etiquetaVsAnterior;
+                kpi.vchAyuda =
+                    "Venta neta del periodo filtrado. El % compara contra el periodo anterior de la misma duración (ej. si miras 30 días, contra los 30 días previos). " +
+                    "Si el sync de salesOrder está atrasado, el periodo actual puede verse incompleto y el % salir muy negativo.";
                 kpi.vchIcono = Icons.Material.Rounded.Payments;
                 kpi.vchColorAccent = "#F27A1A";
                 break;
-            case "LITROS":
-                kpi.vchValorPrincipal = $"{f.dcValor.ToString("N0", Cultura)} L";
-                kpi.vchEtiquetaContextual = "volumen operativo";
-                kpi.vchIcono = Icons.Material.Rounded.WaterDrop;
+            case "UNIDADES":
+            case "LITROS": // compat si el SP viejo aún no se aplicó
+                kpi.vchTitulo = "Unidades vendidas";
+                kpi.vchValorPrincipal = f.dcValor.ToString("N0", Cultura);
+                kpi.vchEtiquetaContextual = "piezas en PedidoDetalle (no litros)";
+                kpi.vchIcono = Icons.Material.Rounded.Inventory2;
                 kpi.vchColorAccent = "#0284C7";
                 break;
-            case "COBRANZA":
-                kpi.vchValorPrincipal = Dinero(f.mValor);
-                kpi.vchEtiquetaContextual = $"Recup. {f.dcValor.ToString("0", Cultura)}% de venta neta";
-                kpi.vchIcono = Icons.Material.Rounded.AccountBalanceWallet;
+            case "PEDIDOS":
+                kpi.vchValorPrincipal = f.iEntero.ToString("N0", Cultura);
+                kpi.vchEtiquetaContextual = "preventa + venta en ruta";
+                kpi.vchIcono = Icons.Material.Rounded.ShoppingCart;
                 kpi.vchColorAccent = "#5E9E28";
                 break;
-            case "DEVOLUCION":
-                kpi.vchValorPrincipal = $"{Dinero(f.mValor)} ({f.dcValor.ToString("0.0", Cultura)}%)";
-                kpi.vchEtiquetaContextual = "separado de merma";
-                kpi.vchIcono = Icons.Material.Rounded.Undo;
-                kpi.vchColorAccent = "#D97706";
+            case "CLIENTES":
+                kpi.vchValorPrincipal = f.iEntero.ToString("N0", Cultura);
+                kpi.vchEtiquetaContextual = "clientes distintos con compra";
+                kpi.vchIcono = Icons.Material.Rounded.Groups;
+                kpi.vchColorAccent = "#0F766E";
                 break;
-            case "MERMA":
-                kpi.vchValorPrincipal = $"{Dinero(f.mValor)} ({f.dcValor.ToString("0.0", Cultura)}%)";
-                kpi.vchEtiquetaContextual = "meta ≤ 3.5%";
-                kpi.vchIcono = Icons.Material.Rounded.Recycling;
-                kpi.vchColorAccent = "#C23B4A";
+            case "VISITAS":
+                kpi.vchValorPrincipal = f.iEntero.ToString("N0", Cultura);
+                kpi.vchEtiquetaContextual = "visitas sincronizadas del periodo";
+                kpi.vchIcono = Icons.Material.Rounded.PinDrop;
+                kpi.vchColorAccent = "#D97706";
                 break;
             case "EFECTIVIDAD":
                 kpi.vchValorPrincipal = $"{f.dcValor.ToString("0", Cultura)}%";
-                kpi.vchEtiquetaContextual = "resultado efectivo Handy";
+                kpi.vchEtiquetaContextual = "visitas efectivas del periodo";
                 kpi.vchIcono = Icons.Material.Rounded.WhereToVote;
                 kpi.vchColorAccent = "#0F766E";
                 break;
             case "TICKET":
                 kpi.vchValorPrincipal = Dinero(f.mValor);
-                kpi.vchEtiquetaContextual = $"{f.iEntero} pedidos efectivos";
+                kpi.vchEtiquetaContextual = $"{f.iEntero} pedidos con monto > 0";
                 kpi.vchIcono = Icons.Material.Rounded.ReceiptLong;
                 kpi.vchColorAccent = "#B47B00";
-                break;
-            case "FILL_RATE":
-                kpi.vchValorPrincipal = $"{f.dcValor.ToString("0", Cultura)}%";
-                kpi.vchEtiquetaContextual = "preventa";
-                kpi.vchIcono = Icons.Material.Rounded.LocalShipping;
-                kpi.vchColorAccent = "#0284C7";
                 break;
             case "META":
                 kpi.vchValorPrincipal = $"{f.dcValor.ToString("0", Cultura)}%";
                 // mValor = meta, mValorSecundario = venta neta acumulada
                 kpi.vchSubtitulo = $"meta {Dinero(f.mValor)} · avance {Dinero(f.mValorSecundario)}";
-                kpi.vchEtiquetaContextual = "prorrateo pendiente";
+                kpi.vchEtiquetaContextual = f.mValor == 0
+                    ? "carga metas en MetaVenta para medir avance"
+                    : "avance venta neta / meta";
                 kpi.vchIcono = Icons.Material.Rounded.Flag;
                 kpi.vchColorAccent = "#F27A1A";
                 break;

@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for TAIMA.spSavePedido — upsert de Pedido + reemplazo del detalle vía TVP @Detalle (TAIMA.DTPedidoDetalle).
+	/// Entity for TAMIA.spSavePedido — upsert de Pedido + reemplazo del detalle vía TVP @Detalle (TAMIA.DTPedidoDetalle).
 	/// </summary>
 	public class spSavePedido
 	{
@@ -30,7 +30,7 @@ namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 			public DateTime? dtEntregaProgramada { get; set; }
 			public bool bDeleted { get; set; }
 			
-			/// <summary>Maps to @Detalle TAIMA.DTPedidoDetalle READONLY (nunca null).</summary>
+			/// <summary>Maps to @Detalle TAMIA.DTPedidoDetalle READONLY (nunca null).</summary>
 			public IEnumerable<DTPedidoDetalle> Detalle { get; set; } = new List<DTPedidoDetalle>();
 		}
 

@@ -1,0 +1,125 @@
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Models
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Services
+@using AguasMirador.Share.Objects.DashboardInteligencia
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">@vchSabor · @vchPresentacion</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_cargando)
+        {
+            <div class="d-flex justify-center pa-6">
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+            </div>
+        }
+        else if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Warning">@_error</MudAlert>
+        }
+        else
+        {
+            <MudGrid Class="mb-3">
+                <MudItem xs="6" md="3">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Unidades</MudText>
+                    <MudText Typo="Typo.h6">@_unidades.ToString("N0")</MudText>
+                </MudItem>
+                <MudItem xs="6" md="3">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Venta</MudText>
+                    <MudText Typo="Typo.h6">$@_importe.ToString("N0")</MudText>
+                </MudItem>
+                <MudItem xs="6" md="3">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Pedidos</MudText>
+                    <MudText Typo="Typo.h6">@_pedidos</MudText>
+                </MudItem>
+                <MudItem xs="6" md="3">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Clientes</MudText>
+                    <MudText Typo="Typo.h6">@_clientes</MudText>
+                </MudItem>
+            </MudGrid>
+
+            <MudText Typo="Typo.subtitle2" Class="mb-2">Últimos pedidos</MudText>
+            <MudTable Items="_pedidosLista" Dense="true" Hover="true" T="DashboardDetalleRow"
+                      OnRowClick="@(args => AbrirTicketAsync(args.Item))" RowStyle="cursor:pointer;">
+                <HeaderContent>
+                    <MudTh>Fecha</MudTh>
+                    <MudTh>Cliente</MudTh>
+                    <MudTh>Vendedor</MudTh>
+                    <MudTh>Unidades</MudTh>
+                    <MudTh>Importe</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd>@context.dtFecha.ToString("dd/MM/yyyy")</MudTd>
+                    <MudTd>@context.vchEtiqueta</MudTd>
+                    <MudTd>@context.vchSecundario</MudTd>
+                    <MudTd>@context.dcUnidades.ToString("N0")</MudTd>
+                    <MudTd>$@context.mImporte.ToString("N0")</MudTd>
+                </RowTemplate>
+                <FooterContent>
+                    <MudTd><b>Total</b></MudTd>
+                    <MudTd><b>@_pedidosLista.Count pedidos</b></MudTd>
+                    <MudTd></MudTd>
+                    <MudTd><b>@_pedidosLista.Sum(x => x.dcUnidades).ToString("N0")</b></MudTd>
+                    <MudTd><b>$@_pedidosLista.Sum(x => x.mImporte).ToString("N0")</b></MudTd>
+                </FooterContent>
+            </MudTable>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cerrar">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [Inject] private IDialogService DialogService { get; set; } = default!;
+
+    [Parameter, EditorRequired] public DashboardApiService ApiService { get; set; } = default!;
+    [Parameter, EditorRequired] public FiltroDashboardMock Filtro { get; set; } = new();
+    [Parameter] public string vchSabor { get; set; } = string.Empty;
+    [Parameter] public string vchPresentacion { get; set; } = string.Empty;
+
+    private bool _cargando = true;
+    private string? _error;
+    private decimal _unidades;
+    private decimal _importe;
+    private int _pedidos;
+    private int _clientes;
+    private List<DashboardDetalleRow> _pedidosLista = new();
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        var filas = await ApiService.GetProductoDetalleAsync(Filtro, vchSabor, vchPresentacion);
+        var resumen = filas.FirstOrDefault(f => f.vchTipoRegistro == "RESUMEN" && f.vchEtiqueta == vchSabor)
+                      ?? filas.FirstOrDefault(f => f.vchTipoRegistro == "RESUMEN" && f.vchSecundario == vchPresentacion);
+        var clientes = filas.FirstOrDefault(f => f.vchTipoRegistro == "RESUMEN" && f.vchEtiqueta == "CLIENTES");
+        if (resumen is null && filas.All(f => string.IsNullOrEmpty(f.vchTipoRegistro)))
+        {
+            _error = "Sin ventas para ese sabor/presentación en el periodo.";
+        }
+        else
+        {
+            _unidades = resumen?.dcUnidades ?? 0;
+            _importe = resumen?.mImporte ?? 0;
+            _pedidos = resumen?.iEntero ?? 0;
+            _clientes = clientes?.iEntero ?? 0;
+            _pedidosLista = filas.Where(f => f.vchTipoRegistro == "PEDIDO").ToList();
+        }
+        _cargando = false;
+    }
+
+    private async Task AbrirTicketAsync(DashboardDetalleRow row)
+    {
+        if (row.iIdPedido <= 0) return;
+        var parameters = new DialogParameters<PedidoTicketDialog>
+        {
+            { x => x.ApiService, ApiService },
+            { x => x.iIdPedido, row.iIdPedido }
+        };
+        await DialogService.ShowAsync<PedidoTicketDialog>($"Ticket #{row.iIdPedido}", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true });
+    }
+
+    private void Cerrar() => MudDialog.Close();
+}

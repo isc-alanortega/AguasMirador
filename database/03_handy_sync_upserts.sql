@@ -2,12 +2,12 @@
 ================================================================================
   AguasMirador — Sincronización Handy: SPs de upsert, configuración y control
   Archivo: database/03_handy_sync_upserts.sql
-  Esquema: TAIMA
+  Esquema: TAMIA
   Requiere: 01_schema_y_sps_iniciales.sql y 02_indices_tvp_y_sps.sql
-            (tablas TAIMA.* y TVP TAIMA.DTPedidoDetalle ya existentes)
+            (tablas TAMIA.* y TVP TAMIA.DTPedidoDetalle ya existentes)
   Propósito / Purpose:
     Stored Procedures que usa el Worker de sincronización Handy para espejar
-    maestros y operativo en TAIMA, más el estado/config de la sincronización.
+    maestros y operativo en TAMIA, más el estado/config de la sincronización.
     Handy mirror upserts (idempotent by iIdEmpresa + biIdHandy) used by the
     Worker, plus sync configuration and run-control procedures.
 
@@ -48,18 +48,18 @@ IF EXISTS
 (
     SELECT 1
     FROM sys.columns C
-    WHERE C.object_id = OBJECT_ID(N'TAIMA.CfgParametro')
+    WHERE C.object_id = OBJECT_ID(N'TAMIA.CfgParametro')
       AND C.name = N'vchValor'
       AND C.max_length <> -1
       AND C.max_length < 2000
 )
 BEGIN
-    ALTER TABLE TAIMA.CfgParametro ALTER COLUMN vchValor VARCHAR(2000) NOT NULL;
+    ALTER TABLE TAMIA.CfgParametro ALTER COLUMN vchValor VARCHAR(2000) NOT NULL;
 END
 GO
 
 /* Claves de configuración Handy (solo se insertan si faltan; no pisa valores existentes). */
-MERGE TAIMA.CfgParametro AS T
+MERGE TAMIA.CfgParametro AS T
 USING (VALUES
     (1, 'HANDY_BEARER_TOKEN', '',                            'Token Bearer de la API Handy (secreto; se captura desde el backoffice)'),
     (1, 'HANDY_AUTO_SYNC',    '1',                           'Sincronización automática Handy habilitada (1 = sí, 0 = no)'),
@@ -84,11 +84,11 @@ GO
    Upsert de un parámetro de configuración por (iIdEmpresa, vchClave).
    Si @vchDescripcion viene vacío en un UPDATE se conserva la descripción previa.
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'TAIMA.spSaveCfgParametro') IS NULL
-    EXEC(N'CREATE PROCEDURE TAIMA.spSaveCfgParametro AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAMIA.spSaveCfgParametro') IS NULL
+    EXEC(N'CREATE PROCEDURE TAMIA.spSaveCfgParametro AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE TAIMA.spSaveCfgParametro
+ALTER PROCEDURE TAMIA.spSaveCfgParametro
 (
     @iIdEmpresa     INT,
     @vchClave       VARCHAR(80),
@@ -125,12 +125,12 @@ BEGIN
 
         -- UPDLOCK+HOLDLOCK evita doble INSERT concurrente de la misma clave
         SELECT @iIdCfgParametro = iIdCfgParametro
-        FROM TAIMA.CfgParametro WITH (UPDLOCK, HOLDLOCK)
+        FROM TAMIA.CfgParametro WITH (UPDLOCK, HOLDLOCK)
         WHERE iIdEmpresa = @iIdEmpresa AND vchClave = @vchClave;
 
         IF @iIdCfgParametro > 0
         BEGIN
-            UPDATE TAIMA.CfgParametro
+            UPDATE TAMIA.CfgParametro
             SET vchValor = @vchValor,
                 -- Descripción vacía = no sobrescribir la existente
                 vchDescripcion = CASE WHEN LEN(@vchDescripcion) > 0 THEN @vchDescripcion ELSE vchDescripcion END
@@ -138,7 +138,7 @@ BEGIN
         END
         ELSE
         BEGIN
-            INSERT INTO TAIMA.CfgParametro (iIdEmpresa, vchClave, vchValor, vchDescripcion)
+            INSERT INTO TAMIA.CfgParametro (iIdEmpresa, vchClave, vchValor, vchDescripcion)
             VALUES (@iIdEmpresa, @vchClave, @vchValor, @vchDescripcion);
             SET @iIdCfgParametro = SCOPE_IDENTITY();
         END
@@ -165,11 +165,11 @@ GO
    Lee el valor de una clave. Falla (bResult = 0) si la clave no existe.
    Un valor vacío ('') es válido y devuelve bResult = 1.
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'TAIMA.spGetCfgParametro') IS NULL
-    EXEC(N'CREATE PROCEDURE TAIMA.spGetCfgParametro AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAMIA.spGetCfgParametro') IS NULL
+    EXEC(N'CREATE PROCEDURE TAMIA.spGetCfgParametro AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE TAIMA.spGetCfgParametro
+ALTER PROCEDURE TAMIA.spGetCfgParametro
 (
     @iIdEmpresa INT,
     @vchClave   VARCHAR(80)
@@ -192,7 +192,7 @@ BEGIN
     BEGIN TRY
         INSERT INTO @Result (bResult, vchMessage, vchValor)
         SELECT 1, '', C.vchValor
-        FROM TAIMA.CfgParametro C WITH (NOLOCK)
+        FROM TAMIA.CfgParametro C WITH (NOLOCK)
         WHERE C.iIdEmpresa = @iIdEmpresa AND C.vchClave = @vchClave;
 
         IF NOT EXISTS (SELECT 1 FROM @Result)
@@ -214,11 +214,11 @@ GO
    Estado resumido de la sincronización Handy para la pantalla de configuración.
    Una sola fila. No expone el token, solo si existe (bTieneToken).
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'TAIMA.spGetHandySyncEstado') IS NULL
-    EXEC(N'CREATE PROCEDURE TAIMA.spGetHandySyncEstado AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAMIA.spGetHandySyncEstado') IS NULL
+    EXEC(N'CREATE PROCEDURE TAMIA.spGetHandySyncEstado AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE TAIMA.spGetHandySyncEstado
+ALTER PROCEDURE TAMIA.spGetHandySyncEstado
 (
     @iIdEmpresa INT
 )
@@ -257,26 +257,26 @@ BEGIN
         DECLARE @vchUltimoMensaje VARCHAR(500) = '';
 
         SELECT @vchToken = ISNULL(C.vchValor, '')
-        FROM TAIMA.CfgParametro C WITH (NOLOCK)
+        FROM TAMIA.CfgParametro C WITH (NOLOCK)
         WHERE C.iIdEmpresa = @iIdEmpresa AND C.vchClave = 'HANDY_BEARER_TOKEN';
 
         SELECT @vchAuto = ISNULL(C.vchValor, '')
-        FROM TAIMA.CfgParametro C WITH (NOLOCK)
+        FROM TAMIA.CfgParametro C WITH (NOLOCK)
         WHERE C.iIdEmpresa = @iIdEmpresa AND C.vchClave = 'HANDY_AUTO_SYNC';
 
         SELECT @vchBackfill = ISNULL(C.vchValor, '')
-        FROM TAIMA.CfgParametro C WITH (NOLOCK)
+        FROM TAMIA.CfgParametro C WITH (NOLOCK)
         WHERE C.iIdEmpresa = @iIdEmpresa AND C.vchClave = 'HANDY_BACKFILL_DAYS';
 
         SELECT @dtUltimaSync = ISNULL(MAX(S.dtUltimaSyncUtc), '1900-01-01')
-        FROM TAIMA.SyncCursor S WITH (NOLOCK)
+        FROM TAMIA.SyncCursor S WITH (NOLOCK)
         WHERE S.iIdEmpresa = @iIdEmpresa;
 
         -- Última ejecución registrada (el mensaje vive en vchError tanto en éxito como en fallo)
         SELECT TOP 1
             @vchUltimoRecurso = E.vchRecurso,
             @vchUltimoMensaje = E.vchError
-        FROM TAIMA.SyncEjecucion E WITH (NOLOCK)
+        FROM TAMIA.SyncEjecucion E WITH (NOLOCK)
         WHERE E.iIdEmpresa = @iIdEmpresa
         ORDER BY E.iIdSyncEjecucion DESC;
 
@@ -293,12 +293,12 @@ BEGIN
             @dtUltimaSync,
             @vchUltimoRecurso,
             @vchUltimoMensaje,
-            (SELECT COUNT(1) FROM TAIMA.Pedido   WITH (NOLOCK) WHERE iIdEmpresa = @iIdEmpresa AND bDeleted = 0),
-            (SELECT COUNT(1) FROM TAIMA.Cliente  WITH (NOLOCK) WHERE iIdEmpresa = @iIdEmpresa AND bDeleted = 0),
-            (SELECT COUNT(1) FROM TAIMA.Producto WITH (NOLOCK) WHERE iIdEmpresa = @iIdEmpresa AND bDeleted = 0),
-            (SELECT COUNT(1) FROM TAIMA.Usuario  WITH (NOLOCK) WHERE iIdEmpresa = @iIdEmpresa AND bDeleted = 0),
-            (SELECT COUNT(1) FROM TAIMA.Cobranza WITH (NOLOCK) WHERE iIdEmpresa = @iIdEmpresa AND bDeleted = 0),
-            (SELECT COUNT(1) FROM TAIMA.Visita   WITH (NOLOCK) WHERE iIdEmpresa = @iIdEmpresa AND bDeleted = 0);
+            (SELECT COUNT(1) FROM TAMIA.Pedido   WITH (NOLOCK) WHERE iIdEmpresa = @iIdEmpresa AND bDeleted = 0),
+            (SELECT COUNT(1) FROM TAMIA.Cliente  WITH (NOLOCK) WHERE iIdEmpresa = @iIdEmpresa AND bDeleted = 0),
+            (SELECT COUNT(1) FROM TAMIA.Producto WITH (NOLOCK) WHERE iIdEmpresa = @iIdEmpresa AND bDeleted = 0),
+            (SELECT COUNT(1) FROM TAMIA.Usuario  WITH (NOLOCK) WHERE iIdEmpresa = @iIdEmpresa AND bDeleted = 0),
+            (SELECT COUNT(1) FROM TAMIA.Cobranza WITH (NOLOCK) WHERE iIdEmpresa = @iIdEmpresa AND bDeleted = 0),
+            (SELECT COUNT(1) FROM TAMIA.Visita   WITH (NOLOCK) WHERE iIdEmpresa = @iIdEmpresa AND bDeleted = 0);
     END TRY
     BEGIN CATCH
         DELETE FROM @Result;
@@ -320,11 +320,11 @@ GO
 /* --------------------------------------------------------------------------
    spSaveZona — upsert por (iIdEmpresa, biIdHandy). Return iIdZona.
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'TAIMA.spSaveZona') IS NULL
-    EXEC(N'CREATE PROCEDURE TAIMA.spSaveZona AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAMIA.spSaveZona') IS NULL
+    EXEC(N'CREATE PROCEDURE TAMIA.spSaveZona AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE TAIMA.spSaveZona
+ALTER PROCEDURE TAMIA.spSaveZona
 (
     @iIdEmpresa     INT,
     @biIdHandy      BIGINT,
@@ -356,18 +356,18 @@ BEGIN
         IF @trancount > 0 SAVE TRANSACTION spSaveZona; ELSE BEGIN TRANSACTION;
 
         SELECT @iIdZona = iIdZona
-        FROM TAIMA.Zona WITH (UPDLOCK, HOLDLOCK)
+        FROM TAMIA.Zona WITH (UPDLOCK, HOLDLOCK)
         WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandy;
 
         IF @iIdZona > 0
         BEGIN
-            UPDATE TAIMA.Zona
+            UPDATE TAMIA.Zona
             SET vchDescripcion = @vchDescripcion, bEnabled = @bEnabled, bDeleted = @bDeleted, dtSyncUtc = SYSUTCDATETIME()
             WHERE iIdZona = @iIdZona;
         END
         ELSE
         BEGIN
-            INSERT INTO TAIMA.Zona (iIdEmpresa, biIdHandy, vchDescripcion, bEnabled, bDeleted, dtSyncUtc)
+            INSERT INTO TAMIA.Zona (iIdEmpresa, biIdHandy, vchDescripcion, bEnabled, bDeleted, dtSyncUtc)
             VALUES (@iIdEmpresa, @biIdHandy, @vchDescripcion, @bEnabled, @bDeleted, SYSUTCDATETIME());
             SET @iIdZona = SCOPE_IDENTITY();
         END
@@ -392,11 +392,11 @@ GO
 /* --------------------------------------------------------------------------
    spSaveCategoriaCliente — upsert por (iIdEmpresa, biIdHandy). Return iIdCategoriaCliente.
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'TAIMA.spSaveCategoriaCliente') IS NULL
-    EXEC(N'CREATE PROCEDURE TAIMA.spSaveCategoriaCliente AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAMIA.spSaveCategoriaCliente') IS NULL
+    EXEC(N'CREATE PROCEDURE TAMIA.spSaveCategoriaCliente AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE TAIMA.spSaveCategoriaCliente
+ALTER PROCEDURE TAMIA.spSaveCategoriaCliente
 (
     @iIdEmpresa     INT,
     @biIdHandy      BIGINT,
@@ -428,18 +428,18 @@ BEGIN
         IF @trancount > 0 SAVE TRANSACTION spSaveCategoriaCliente; ELSE BEGIN TRANSACTION;
 
         SELECT @iIdCategoriaCliente = iIdCategoriaCliente
-        FROM TAIMA.CategoriaCliente WITH (UPDLOCK, HOLDLOCK)
+        FROM TAMIA.CategoriaCliente WITH (UPDLOCK, HOLDLOCK)
         WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandy;
 
         IF @iIdCategoriaCliente > 0
         BEGIN
-            UPDATE TAIMA.CategoriaCliente
+            UPDATE TAMIA.CategoriaCliente
             SET vchDescripcion = @vchDescripcion, bEnabled = @bEnabled, bDeleted = @bDeleted, dtSyncUtc = SYSUTCDATETIME()
             WHERE iIdCategoriaCliente = @iIdCategoriaCliente;
         END
         ELSE
         BEGIN
-            INSERT INTO TAIMA.CategoriaCliente (iIdEmpresa, biIdHandy, vchDescripcion, bEnabled, bDeleted, dtSyncUtc)
+            INSERT INTO TAMIA.CategoriaCliente (iIdEmpresa, biIdHandy, vchDescripcion, bEnabled, bDeleted, dtSyncUtc)
             VALUES (@iIdEmpresa, @biIdHandy, @vchDescripcion, @bEnabled, @bDeleted, SYSUTCDATETIME());
             SET @iIdCategoriaCliente = SCOPE_IDENTITY();
         END
@@ -464,11 +464,11 @@ GO
 /* --------------------------------------------------------------------------
    spSaveFamiliaProducto — upsert por (iIdEmpresa, biIdHandy). Return iIdFamiliaProducto.
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'TAIMA.spSaveFamiliaProducto') IS NULL
-    EXEC(N'CREATE PROCEDURE TAIMA.spSaveFamiliaProducto AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAMIA.spSaveFamiliaProducto') IS NULL
+    EXEC(N'CREATE PROCEDURE TAMIA.spSaveFamiliaProducto AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE TAIMA.spSaveFamiliaProducto
+ALTER PROCEDURE TAMIA.spSaveFamiliaProducto
 (
     @iIdEmpresa     INT,
     @biIdHandy      BIGINT,
@@ -500,18 +500,18 @@ BEGIN
         IF @trancount > 0 SAVE TRANSACTION spSaveFamiliaProducto; ELSE BEGIN TRANSACTION;
 
         SELECT @iIdFamiliaProducto = iIdFamiliaProducto
-        FROM TAIMA.FamiliaProducto WITH (UPDLOCK, HOLDLOCK)
+        FROM TAMIA.FamiliaProducto WITH (UPDLOCK, HOLDLOCK)
         WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandy;
 
         IF @iIdFamiliaProducto > 0
         BEGIN
-            UPDATE TAIMA.FamiliaProducto
+            UPDATE TAMIA.FamiliaProducto
             SET vchDescripcion = @vchDescripcion, bEnabled = @bEnabled, bDeleted = @bDeleted, dtSyncUtc = SYSUTCDATETIME()
             WHERE iIdFamiliaProducto = @iIdFamiliaProducto;
         END
         ELSE
         BEGIN
-            INSERT INTO TAIMA.FamiliaProducto (iIdEmpresa, biIdHandy, vchDescripcion, bEnabled, bDeleted, dtSyncUtc)
+            INSERT INTO TAMIA.FamiliaProducto (iIdEmpresa, biIdHandy, vchDescripcion, bEnabled, bDeleted, dtSyncUtc)
             VALUES (@iIdEmpresa, @biIdHandy, @vchDescripcion, @bEnabled, @bDeleted, SYSUTCDATETIME());
             SET @iIdFamiliaProducto = SCOPE_IDENTITY();
         END
@@ -536,11 +536,11 @@ GO
 /* --------------------------------------------------------------------------
    spSaveCategoriaProducto — upsert por (iIdEmpresa, biIdHandy). Return iIdCategoriaProducto.
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'TAIMA.spSaveCategoriaProducto') IS NULL
-    EXEC(N'CREATE PROCEDURE TAIMA.spSaveCategoriaProducto AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAMIA.spSaveCategoriaProducto') IS NULL
+    EXEC(N'CREATE PROCEDURE TAMIA.spSaveCategoriaProducto AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE TAIMA.spSaveCategoriaProducto
+ALTER PROCEDURE TAMIA.spSaveCategoriaProducto
 (
     @iIdEmpresa     INT,
     @biIdHandy      BIGINT,
@@ -572,18 +572,18 @@ BEGIN
         IF @trancount > 0 SAVE TRANSACTION spSaveCategoriaProducto; ELSE BEGIN TRANSACTION;
 
         SELECT @iIdCategoriaProducto = iIdCategoriaProducto
-        FROM TAIMA.CategoriaProducto WITH (UPDLOCK, HOLDLOCK)
+        FROM TAMIA.CategoriaProducto WITH (UPDLOCK, HOLDLOCK)
         WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandy;
 
         IF @iIdCategoriaProducto > 0
         BEGIN
-            UPDATE TAIMA.CategoriaProducto
+            UPDATE TAMIA.CategoriaProducto
             SET vchDescripcion = @vchDescripcion, bEnabled = @bEnabled, bDeleted = @bDeleted, dtSyncUtc = SYSUTCDATETIME()
             WHERE iIdCategoriaProducto = @iIdCategoriaProducto;
         END
         ELSE
         BEGIN
-            INSERT INTO TAIMA.CategoriaProducto (iIdEmpresa, biIdHandy, vchDescripcion, bEnabled, bDeleted, dtSyncUtc)
+            INSERT INTO TAMIA.CategoriaProducto (iIdEmpresa, biIdHandy, vchDescripcion, bEnabled, bDeleted, dtSyncUtc)
             VALUES (@iIdEmpresa, @biIdHandy, @vchDescripcion, @bEnabled, @bDeleted, SYSUTCDATETIME());
             SET @iIdCategoriaProducto = SCOPE_IDENTITY();
         END
@@ -609,11 +609,11 @@ GO
    spSaveMotivoDevolucion — upsert por (iIdEmpresa, biIdHandy). Return iIdMotivoDevolucion.
    vchTipo: 'return' (devolución) | 'ullage' (merma). Otro valor => error.
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'TAIMA.spSaveMotivoDevolucion') IS NULL
-    EXEC(N'CREATE PROCEDURE TAIMA.spSaveMotivoDevolucion AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAMIA.spSaveMotivoDevolucion') IS NULL
+    EXEC(N'CREATE PROCEDURE TAMIA.spSaveMotivoDevolucion AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE TAIMA.spSaveMotivoDevolucion
+ALTER PROCEDURE TAMIA.spSaveMotivoDevolucion
 (
     @iIdEmpresa     INT,
     @biIdHandy      BIGINT,
@@ -650,19 +650,19 @@ BEGIN
         IF @trancount > 0 SAVE TRANSACTION spSaveMotivoDevolucion; ELSE BEGIN TRANSACTION;
 
         SELECT @iIdMotivoDevolucion = iIdMotivoDevolucion
-        FROM TAIMA.MotivoDevolucion WITH (UPDLOCK, HOLDLOCK)
+        FROM TAMIA.MotivoDevolucion WITH (UPDLOCK, HOLDLOCK)
         WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandy;
 
         IF @iIdMotivoDevolucion > 0
         BEGIN
-            UPDATE TAIMA.MotivoDevolucion
+            UPDATE TAMIA.MotivoDevolucion
             SET vchDescripcion = @vchDescripcion, vchTipo = @vchTipo,
                 bEnabled = @bEnabled, bDeleted = @bDeleted, dtSyncUtc = SYSUTCDATETIME()
             WHERE iIdMotivoDevolucion = @iIdMotivoDevolucion;
         END
         ELSE
         BEGIN
-            INSERT INTO TAIMA.MotivoDevolucion (iIdEmpresa, biIdHandy, vchDescripcion, vchTipo, bEnabled, bDeleted, dtSyncUtc)
+            INSERT INTO TAMIA.MotivoDevolucion (iIdEmpresa, biIdHandy, vchDescripcion, vchTipo, bEnabled, bDeleted, dtSyncUtc)
             VALUES (@iIdEmpresa, @biIdHandy, @vchDescripcion, @vchTipo, @bEnabled, @bDeleted, SYSUTCDATETIME());
             SET @iIdMotivoDevolucion = SCOPE_IDENTITY();
         END
@@ -688,11 +688,11 @@ GO
    spSaveResultadoVisita — upsert por (iIdEmpresa, biIdHandy). Return iIdResultadoVisita.
    bEfectivo = 1 cuando el resultado cuenta como visita con venta.
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'TAIMA.spSaveResultadoVisita') IS NULL
-    EXEC(N'CREATE PROCEDURE TAIMA.spSaveResultadoVisita AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAMIA.spSaveResultadoVisita') IS NULL
+    EXEC(N'CREATE PROCEDURE TAMIA.spSaveResultadoVisita AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE TAIMA.spSaveResultadoVisita
+ALTER PROCEDURE TAMIA.spSaveResultadoVisita
 (
     @iIdEmpresa     INT,
     @biIdHandy      BIGINT,
@@ -728,19 +728,19 @@ BEGIN
         IF @trancount > 0 SAVE TRANSACTION spSaveResultadoVisita; ELSE BEGIN TRANSACTION;
 
         SELECT @iIdResultadoVisita = iIdResultadoVisita
-        FROM TAIMA.ResultadoVisita WITH (UPDLOCK, HOLDLOCK)
+        FROM TAMIA.ResultadoVisita WITH (UPDLOCK, HOLDLOCK)
         WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandy;
 
         IF @iIdResultadoVisita > 0
         BEGIN
-            UPDATE TAIMA.ResultadoVisita
+            UPDATE TAMIA.ResultadoVisita
             SET vchCodigo = @vchCodigo, vchDescripcion = @vchDescripcion, bEfectivo = @bEfectivo,
                 bEnabled = @bEnabled, bDeleted = @bDeleted, dtSyncUtc = SYSUTCDATETIME()
             WHERE iIdResultadoVisita = @iIdResultadoVisita;
         END
         ELSE
         BEGIN
-            INSERT INTO TAIMA.ResultadoVisita (iIdEmpresa, biIdHandy, vchCodigo, vchDescripcion, bEfectivo, bEnabled, bDeleted, dtSyncUtc)
+            INSERT INTO TAMIA.ResultadoVisita (iIdEmpresa, biIdHandy, vchCodigo, vchDescripcion, bEfectivo, bEnabled, bDeleted, dtSyncUtc)
             VALUES (@iIdEmpresa, @biIdHandy, @vchCodigo, @vchDescripcion, @bEfectivo, @bEnabled, @bDeleted, SYSUTCDATETIME());
             SET @iIdResultadoVisita = SCOPE_IDENTITY();
         END
@@ -772,11 +772,11 @@ GO
 /* --------------------------------------------------------------------------
    spSaveUsuario — upsert por (iIdEmpresa, biIdHandy). Return iIdUsuario.
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'TAIMA.spSaveUsuario') IS NULL
-    EXEC(N'CREATE PROCEDURE TAIMA.spSaveUsuario AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAMIA.spSaveUsuario') IS NULL
+    EXEC(N'CREATE PROCEDURE TAMIA.spSaveUsuario AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE TAIMA.spSaveUsuario
+ALTER PROCEDURE TAMIA.spSaveUsuario
 (
     @iIdEmpresa     INT,
     @biIdHandy      BIGINT,
@@ -812,19 +812,19 @@ BEGIN
         IF @trancount > 0 SAVE TRANSACTION spSaveUsuario; ELSE BEGIN TRANSACTION;
 
         SELECT @iIdUsuario = iIdUsuario
-        FROM TAIMA.Usuario WITH (UPDLOCK, HOLDLOCK)
+        FROM TAMIA.Usuario WITH (UPDLOCK, HOLDLOCK)
         WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandy;
 
         IF @iIdUsuario > 0
         BEGIN
-            UPDATE TAIMA.Usuario
+            UPDATE TAMIA.Usuario
             SET vchNombre = @vchNombre, vchRol = @vchRol, vchTelefono = @vchTelefono,
                 bEnabled = @bEnabled, bDeleted = @bDeleted, dtSyncUtc = SYSUTCDATETIME()
             WHERE iIdUsuario = @iIdUsuario;
         END
         ELSE
         BEGIN
-            INSERT INTO TAIMA.Usuario (iIdEmpresa, biIdHandy, vchNombre, vchRol, vchTelefono, bEnabled, bDeleted, dtSyncUtc)
+            INSERT INTO TAMIA.Usuario (iIdEmpresa, biIdHandy, vchNombre, vchRol, vchTelefono, bEnabled, bDeleted, dtSyncUtc)
             VALUES (@iIdEmpresa, @biIdHandy, @vchNombre, @vchRol, @vchTelefono, @bEnabled, @bDeleted, SYSUTCDATETIME());
             SET @iIdUsuario = SCOPE_IDENTITY();
         END
@@ -852,11 +852,11 @@ GO
    se resuelven se conserva la existente; si es <= 0 se usa iIdCategoriaProducto/
    iIdFamiliaProducto tal cual.
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'TAIMA.spSaveProducto') IS NULL
-    EXEC(N'CREATE PROCEDURE TAIMA.spSaveProducto AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAMIA.spSaveProducto') IS NULL
+    EXEC(N'CREATE PROCEDURE TAMIA.spSaveProducto AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE TAIMA.spSaveProducto
+ALTER PROCEDURE TAMIA.spSaveProducto
 (
     @iIdEmpresa             INT,
     @biIdHandy              BIGINT,
@@ -895,14 +895,14 @@ BEGIN
 
         -- Resolver categoría
         IF ISNULL(@biIdHandyCat, 0) > 0
-            SELECT @iIdCat = iIdCategoriaProducto FROM TAIMA.CategoriaProducto WITH (NOLOCK)
+            SELECT @iIdCat = iIdCategoriaProducto FROM TAMIA.CategoriaProducto WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandyCat;
         ELSE
             SET @iIdCat = ISNULL(@iIdCategoriaProducto, 0);
 
         -- Resolver familia
         IF ISNULL(@biIdHandyFam, 0) > 0
-            SELECT @iIdFam = iIdFamiliaProducto FROM TAIMA.FamiliaProducto WITH (NOLOCK)
+            SELECT @iIdFam = iIdFamiliaProducto FROM TAMIA.FamiliaProducto WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandyFam;
         ELSE
             SET @iIdFam = ISNULL(@iIdFamiliaProducto, 0);
@@ -911,12 +911,12 @@ BEGIN
         IF @trancount > 0 SAVE TRANSACTION spSaveProducto; ELSE BEGIN TRANSACTION;
 
         SELECT @iIdProducto = iIdProducto
-        FROM TAIMA.Producto WITH (UPDLOCK, HOLDLOCK)
+        FROM TAMIA.Producto WITH (UPDLOCK, HOLDLOCK)
         WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandy;
 
         IF @iIdProducto > 0
         BEGIN
-            UPDATE TAIMA.Producto
+            UPDATE TAMIA.Producto
             SET vchCodigo = @vchCodigo,
                 vchDescripcion = @vchDescripcion,
                 iIdCategoriaProducto = CASE WHEN @iIdCat >= 0 THEN @iIdCat ELSE iIdCategoriaProducto END,
@@ -926,7 +926,7 @@ BEGIN
         END
         ELSE
         BEGIN
-            INSERT INTO TAIMA.Producto
+            INSERT INTO TAMIA.Producto
             (iIdEmpresa, biIdHandy, vchCodigo, vchDescripcion, iIdCategoriaProducto, iIdFamiliaProducto, bEnabled, bDeleted, dtSyncUtc)
             VALUES
             (@iIdEmpresa, @biIdHandy, @vchCodigo, @vchDescripcion,
@@ -958,11 +958,11 @@ GO
    Zona/Categoría se resuelven por id Handy (<= 0 => sin zona/categoría = 0;
    > 0 no encontrado => se conserva el valor previo).
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'TAIMA.spSaveCliente') IS NULL
-    EXEC(N'CREATE PROCEDURE TAIMA.spSaveCliente AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAMIA.spSaveCliente') IS NULL
+    EXEC(N'CREATE PROCEDURE TAMIA.spSaveCliente AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE TAIMA.spSaveCliente
+ALTER PROCEDURE TAMIA.spSaveCliente
 (
     @iIdEmpresa             INT,
     @biIdHandy              BIGINT,
@@ -1021,14 +1021,14 @@ BEGIN
 
         -- Resolver zona
         IF ISNULL(@biIdHandyZona, 0) > 0
-            SELECT @iIdZona = iIdZona FROM TAIMA.Zona WITH (NOLOCK)
+            SELECT @iIdZona = iIdZona FROM TAMIA.Zona WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandyZona;
         ELSE
             SET @iIdZona = 0;
 
         -- Resolver categoría de cliente
         IF ISNULL(@biIdHandyCategoria, 0) > 0
-            SELECT @iIdCategoria = iIdCategoriaCliente FROM TAIMA.CategoriaCliente WITH (NOLOCK)
+            SELECT @iIdCategoria = iIdCategoriaCliente FROM TAMIA.CategoriaCliente WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandyCategoria;
         ELSE
             SET @iIdCategoria = 0;
@@ -1037,12 +1037,12 @@ BEGIN
         IF @trancount > 0 SAVE TRANSACTION spSaveCliente; ELSE BEGIN TRANSACTION;
 
         SELECT @iIdCliente = iIdCliente
-        FROM TAIMA.Cliente WITH (UPDLOCK, HOLDLOCK)
+        FROM TAMIA.Cliente WITH (UPDLOCK, HOLDLOCK)
         WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandy;
 
         IF @iIdCliente > 0
         BEGIN
-            UPDATE TAIMA.Cliente
+            UPDATE TAMIA.Cliente
             SET vchCodigo = @vchCodigo, vchDescripcion = @vchDescripcion, vchOwner = @vchOwner,
                 vchDireccion = @vchDireccion, vchColonia = @vchColonia, vchCiudad = @vchCiudad,
                 vchCodigoPostal = @vchCodigoPostal, dcLatitud = @dcLatitud, dcLongitud = @dcLongitud,
@@ -1055,7 +1055,7 @@ BEGIN
         END
         ELSE
         BEGIN
-            INSERT INTO TAIMA.Cliente
+            INSERT INTO TAMIA.Cliente
             (
                 iIdEmpresa, biIdHandy, vchCodigo, vchDescripcion, vchOwner, vchDireccion, vchColonia, vchCiudad,
                 vchCodigoPostal, dcLatitud, dcLongitud, iIdZona, iIdCategoriaCliente, mLimiteCredito, iDiasCredito,
@@ -1100,11 +1100,11 @@ GO
    spSaveRuta — upsert por (iIdEmpresa, biIdHandy). Return iIdRuta.
    Usuario resuelto por biIdHandyUsuario (no resuelto => se conserva el previo).
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'TAIMA.spSaveRuta') IS NULL
-    EXEC(N'CREATE PROCEDURE TAIMA.spSaveRuta AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAMIA.spSaveRuta') IS NULL
+    EXEC(N'CREATE PROCEDURE TAMIA.spSaveRuta AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE TAIMA.spSaveRuta
+ALTER PROCEDURE TAMIA.spSaveRuta
 (
     @iIdEmpresa                 INT,
     @biIdHandy                  BIGINT,
@@ -1145,7 +1145,7 @@ BEGIN
         -- Resolver usuario por id Handy
         IF ISNULL(@biIdHandyUsuario, 0) > 0
         BEGIN
-            SELECT @iIdUsuario = iIdUsuario FROM TAIMA.Usuario WITH (NOLOCK)
+            SELECT @iIdUsuario = iIdUsuario FROM TAMIA.Usuario WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandyUsuario;
 
             IF @iIdUsuario = 0 SET @vchWarning = 'Usuario Handy no encontrado; ruta guardada sin vincular usuario.';
@@ -1155,12 +1155,12 @@ BEGIN
         IF @trancount > 0 SAVE TRANSACTION spSaveRuta; ELSE BEGIN TRANSACTION;
 
         SELECT @iIdRuta = iIdRuta
-        FROM TAIMA.Ruta WITH (UPDLOCK, HOLDLOCK)
+        FROM TAMIA.Ruta WITH (UPDLOCK, HOLDLOCK)
         WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandy;
 
         IF @iIdRuta > 0
         BEGIN
-            UPDATE TAIMA.Ruta
+            UPDATE TAMIA.Ruta
             SET iIdUsuario = CASE WHEN @iIdUsuario > 0 THEN @iIdUsuario ELSE iIdUsuario END,
                 dtFechaNegocio = @dtFechaNegocio, dtAperturaUtc = @dtAperturaUtc,
                 dtTerminadaUsuarioUtc = @dtTerminadaUsuarioUtc, dtCierreUtc = @dtCierreUtc,
@@ -1170,7 +1170,7 @@ BEGIN
         END
         ELSE
         BEGIN
-            INSERT INTO TAIMA.Ruta
+            INSERT INTO TAMIA.Ruta
             (iIdEmpresa, biIdHandy, iIdUsuario, dtFechaNegocio, dtAperturaUtc, dtTerminadaUsuarioUtc, dtCierreUtc,
              bCerrada, bCancelada, bDeleted, dtSyncUtc)
             VALUES
@@ -1206,11 +1206,11 @@ GO
      resuelto por iIdProducto (si existe) o por vchProductoCodigo.
    - dtFechaNegocio / iHoraNegocio: hora local America/Mexico_City de dtCapturaUtc.
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'TAIMA.spSavePedido') IS NULL
-    EXEC(N'CREATE PROCEDURE TAIMA.spSavePedido AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAMIA.spSavePedido') IS NULL
+    EXEC(N'CREATE PROCEDURE TAMIA.spSavePedido AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE TAIMA.spSavePedido
+ALTER PROCEDURE TAMIA.spSavePedido
 (
     @iIdEmpresa             INT,
     @biIdHandy              BIGINT,
@@ -1230,7 +1230,7 @@ ALTER PROCEDURE TAIMA.spSavePedido
     @dtServidorUtc          DATETIME2(0) = NULL,
     @dtEntregaProgramada    DATE = NULL,
     @bDeleted               BIT = 0,
-    @Detalle                TAIMA.DTPedidoDetalle READONLY
+    @Detalle                TAMIA.DTPedidoDetalle READONLY
 )
 AS
 /*
@@ -1277,17 +1277,17 @@ BEGIN
 
         -- Resolver cliente: por id Handy y, si no, por código
         IF ISNULL(@biIdHandyCliente, 0) > 0
-            SELECT @iIdCliente = iIdCliente FROM TAIMA.Cliente WITH (NOLOCK)
+            SELECT @iIdCliente = iIdCliente FROM TAMIA.Cliente WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandyCliente;
         IF @iIdCliente = 0 AND LEN(@vchClienteCodigo) > 0
-            SELECT @iIdCliente = iIdCliente FROM TAIMA.Cliente WITH (NOLOCK)
+            SELECT @iIdCliente = iIdCliente FROM TAMIA.Cliente WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa AND vchCodigo = @vchClienteCodigo;
         IF @iIdCliente = 0 SET @vchWarning = 'Cliente no resuelto';
 
         -- Resolver usuario
         IF ISNULL(@biIdHandyUsuario, 0) > 0
         BEGIN
-            SELECT @iIdUsuario = iIdUsuario FROM TAIMA.Usuario WITH (NOLOCK)
+            SELECT @iIdUsuario = iIdUsuario FROM TAMIA.Usuario WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandyUsuario;
             IF @iIdUsuario = 0 SET @vchWarning = CONCAT(@vchWarning, CASE WHEN LEN(@vchWarning) > 0 THEN '; ' ELSE '' END, 'Usuario no resuelto');
         END
@@ -1295,7 +1295,7 @@ BEGIN
         -- Resolver ruta
         IF ISNULL(@biIdHandyRuta, 0) > 0
         BEGIN
-            SELECT @iIdRuta = iIdRuta FROM TAIMA.Ruta WITH (NOLOCK)
+            SELECT @iIdRuta = iIdRuta FROM TAMIA.Ruta WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandyRuta;
             IF @iIdRuta = 0 SET @vchWarning = CONCAT(@vchWarning, CASE WHEN LEN(@vchWarning) > 0 THEN '; ' ELSE '' END, 'Ruta no resuelta');
         END
@@ -1304,12 +1304,12 @@ BEGIN
         IF @trancount > 0 SAVE TRANSACTION spSavePedido; ELSE BEGIN TRANSACTION;
 
         SELECT @iIdPedido = iIdPedido
-        FROM TAIMA.Pedido WITH (UPDLOCK, HOLDLOCK)
+        FROM TAMIA.Pedido WITH (UPDLOCK, HOLDLOCK)
         WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandy;
 
         IF @iIdPedido > 0
         BEGIN
-            UPDATE TAIMA.Pedido
+            UPDATE TAMIA.Pedido
             SET vchExternalId = @vchExternalId,
                 iIdCliente = CASE WHEN @iIdCliente > 0 THEN @iIdCliente ELSE iIdCliente END,
                 iIdUsuario = CASE WHEN @iIdUsuario > 0 THEN @iIdUsuario ELSE iIdUsuario END,
@@ -1325,7 +1325,7 @@ BEGIN
         END
         ELSE
         BEGIN
-            INSERT INTO TAIMA.Pedido
+            INSERT INTO TAMIA.Pedido
             (
                 iIdEmpresa, biIdHandy, vchExternalId, iIdCliente, iIdUsuario, iIdRuta, vchTipoVenta,
                 vchEstatusOperativo, vchTipoPagoRuta, mTotal, dcLatitud, dcLongitud, bCapturadoEnSitio,
@@ -1341,9 +1341,9 @@ BEGIN
         END
 
         -- Detalle: el TVP es la fuente de verdad; se reemplaza completo (en alta no hay filas que borrar)
-        DELETE FROM TAIMA.PedidoDetalle WHERE iIdPedido = @iIdPedido;
+        DELETE FROM TAMIA.PedidoDetalle WHERE iIdPedido = @iIdPedido;
 
-        INSERT INTO TAIMA.PedidoDetalle
+        INSERT INTO TAMIA.PedidoDetalle
         (
             iIdPedido, biIdHandyItem, iIdProducto, dcCantidad, dcCantidadEntregada,
             mPrecio, mDescuento, mTotal, bDevolucion, iIdMotivoDevolucion
@@ -1361,14 +1361,14 @@ BEGIN
             D.bDevolucion,
             D.iIdMotivoDevolucion
         FROM @Detalle D
-        LEFT JOIN TAIMA.Producto PI WITH (NOLOCK)
+        LEFT JOIN TAMIA.Producto PI WITH (NOLOCK)
             ON D.iIdProducto > 0 AND PI.iIdProducto = D.iIdProducto AND PI.iIdEmpresa = @iIdEmpresa
-        LEFT JOIN TAIMA.Producto PC WITH (NOLOCK)
+        LEFT JOIN TAMIA.Producto PC WITH (NOLOCK)
             ON LEN(LTRIM(RTRIM(D.vchProductoCodigo))) > 0
            AND PC.vchCodigo = LTRIM(RTRIM(D.vchProductoCodigo)) AND PC.iIdEmpresa = @iIdEmpresa;
 
         SELECT @iSinProducto = COUNT(1)
-        FROM TAIMA.PedidoDetalle WITH (NOLOCK)
+        FROM TAMIA.PedidoDetalle WITH (NOLOCK)
         WHERE iIdPedido = @iIdPedido AND iIdProducto = 0;
 
         IF @iSinProducto > 0
@@ -1397,11 +1397,11 @@ GO
    Cliente por biIdHandyCliente o vchClienteCodigo; usuario por biIdHandyUsuario.
    dtFechaNegocio = fecha local México de dtRegistroUtc.
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'TAIMA.spSaveCobranza') IS NULL
-    EXEC(N'CREATE PROCEDURE TAIMA.spSaveCobranza AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAMIA.spSaveCobranza') IS NULL
+    EXEC(N'CREATE PROCEDURE TAMIA.spSaveCobranza AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE TAIMA.spSaveCobranza
+ALTER PROCEDURE TAMIA.spSaveCobranza
 (
     @iIdEmpresa             INT,
     @biIdHandy              BIGINT,
@@ -1455,17 +1455,17 @@ BEGIN
 
         -- Resolver cliente: por id Handy y, si no, por código
         IF ISNULL(@biIdHandyCliente, 0) > 0
-            SELECT @iIdCliente = iIdCliente FROM TAIMA.Cliente WITH (NOLOCK)
+            SELECT @iIdCliente = iIdCliente FROM TAMIA.Cliente WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandyCliente;
         IF @iIdCliente = 0 AND LEN(@vchClienteCodigo) > 0
-            SELECT @iIdCliente = iIdCliente FROM TAIMA.Cliente WITH (NOLOCK)
+            SELECT @iIdCliente = iIdCliente FROM TAMIA.Cliente WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa AND vchCodigo = @vchClienteCodigo;
         IF @iIdCliente = 0 SET @vchWarning = 'Cliente no resuelto';
 
         -- Resolver usuario
         IF ISNULL(@biIdHandyUsuario, 0) > 0
         BEGIN
-            SELECT @iIdUsuario = iIdUsuario FROM TAIMA.Usuario WITH (NOLOCK)
+            SELECT @iIdUsuario = iIdUsuario FROM TAMIA.Usuario WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandyUsuario;
             IF @iIdUsuario = 0 SET @vchWarning = CONCAT(@vchWarning, CASE WHEN LEN(@vchWarning) > 0 THEN '; ' ELSE '' END, 'Usuario no resuelto');
         END
@@ -1474,12 +1474,12 @@ BEGIN
         IF @trancount > 0 SAVE TRANSACTION spSaveCobranza; ELSE BEGIN TRANSACTION;
 
         SELECT @iIdCobranza = iIdCobranza
-        FROM TAIMA.Cobranza WITH (UPDLOCK, HOLDLOCK)
+        FROM TAMIA.Cobranza WITH (UPDLOCK, HOLDLOCK)
         WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandy;
 
         IF @iIdCobranza > 0
         BEGIN
-            UPDATE TAIMA.Cobranza
+            UPDATE TAMIA.Cobranza
             SET iIdCliente = CASE WHEN @iIdCliente > 0 THEN @iIdCliente ELSE iIdCliente END,
                 iIdUsuario = CASE WHEN @iIdUsuario > 0 THEN @iIdUsuario ELSE iIdUsuario END,
                 vchTipoPago = @vchTipoPago, mMonto = @mMonto, vchReferencia = @vchReferencia,
@@ -1490,7 +1490,7 @@ BEGIN
         END
         ELSE
         BEGIN
-            INSERT INTO TAIMA.Cobranza
+            INSERT INTO TAMIA.Cobranza
             (
                 iIdEmpresa, biIdHandy, iIdCliente, iIdUsuario, vchTipoPago, mMonto, vchReferencia, vchComentario,
                 dtRegistroUtc, dtFechaNegocio, bEnabled, biIdHandyEditadoDe, bDeleted, dtSyncUtc
@@ -1526,11 +1526,11 @@ GO
    (resultado también por vchCodigoResultado). dtFechaNegocio = fecha local
    México de dtInicioUtc.
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'TAIMA.spSaveVisita') IS NULL
-    EXEC(N'CREATE PROCEDURE TAIMA.spSaveVisita AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAMIA.spSaveVisita') IS NULL
+    EXEC(N'CREATE PROCEDURE TAMIA.spSaveVisita AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE TAIMA.spSaveVisita
+ALTER PROCEDURE TAMIA.spSaveVisita
 (
     @iIdEmpresa             INT,
     @biIdHandy              BIGINT,
@@ -1588,17 +1588,17 @@ BEGIN
 
         -- Resolver cliente: por id Handy y, si no, por código
         IF ISNULL(@biIdHandyCliente, 0) > 0
-            SELECT @iIdCliente = iIdCliente FROM TAIMA.Cliente WITH (NOLOCK)
+            SELECT @iIdCliente = iIdCliente FROM TAMIA.Cliente WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandyCliente;
         IF @iIdCliente = 0 AND LEN(@vchClienteCodigo) > 0
-            SELECT @iIdCliente = iIdCliente FROM TAIMA.Cliente WITH (NOLOCK)
+            SELECT @iIdCliente = iIdCliente FROM TAMIA.Cliente WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa AND vchCodigo = @vchClienteCodigo;
         IF @iIdCliente = 0 SET @vchWarning = 'Cliente no resuelto';
 
         -- Resolver usuario
         IF ISNULL(@biIdHandyUsuario, 0) > 0
         BEGIN
-            SELECT @iIdUsuario = iIdUsuario FROM TAIMA.Usuario WITH (NOLOCK)
+            SELECT @iIdUsuario = iIdUsuario FROM TAMIA.Usuario WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandyUsuario;
             IF @iIdUsuario = 0 SET @vchWarning = CONCAT(@vchWarning, CASE WHEN LEN(@vchWarning) > 0 THEN '; ' ELSE '' END, 'Usuario no resuelto');
         END
@@ -1606,17 +1606,17 @@ BEGIN
         -- Resolver ruta
         IF ISNULL(@biIdHandyRuta, 0) > 0
         BEGIN
-            SELECT @iIdRuta = iIdRuta FROM TAIMA.Ruta WITH (NOLOCK)
+            SELECT @iIdRuta = iIdRuta FROM TAMIA.Ruta WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandyRuta;
             IF @iIdRuta = 0 SET @vchWarning = CONCAT(@vchWarning, CASE WHEN LEN(@vchWarning) > 0 THEN '; ' ELSE '' END, 'Ruta no resuelta');
         END
 
         -- Resolver resultado: por id Handy y, si no, por código
         IF ISNULL(@biIdHandyResultado, 0) > 0
-            SELECT @iIdResultado = iIdResultadoVisita FROM TAIMA.ResultadoVisita WITH (NOLOCK)
+            SELECT @iIdResultado = iIdResultadoVisita FROM TAMIA.ResultadoVisita WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandyResultado;
         IF @iIdResultado = 0 AND LEN(@vchCodigoResultado) > 0
-            SELECT TOP 1 @iIdResultado = iIdResultadoVisita FROM TAIMA.ResultadoVisita WITH (NOLOCK)
+            SELECT TOP 1 @iIdResultado = iIdResultadoVisita FROM TAMIA.ResultadoVisita WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa AND vchCodigo = @vchCodigoResultado AND bDeleted = 0
             ORDER BY iIdResultadoVisita;
         IF @iIdResultado = 0 AND (ISNULL(@biIdHandyResultado, 0) > 0 OR LEN(@vchCodigoResultado) > 0)
@@ -1626,12 +1626,12 @@ BEGIN
         IF @trancount > 0 SAVE TRANSACTION spSaveVisita; ELSE BEGIN TRANSACTION;
 
         SELECT @iIdVisita = iIdVisita
-        FROM TAIMA.Visita WITH (UPDLOCK, HOLDLOCK)
+        FROM TAMIA.Visita WITH (UPDLOCK, HOLDLOCK)
         WHERE iIdEmpresa = @iIdEmpresa AND biIdHandy = @biIdHandy;
 
         IF @iIdVisita > 0
         BEGIN
-            UPDATE TAIMA.Visita
+            UPDATE TAMIA.Visita
             SET iIdCliente = CASE WHEN @iIdCliente > 0 THEN @iIdCliente ELSE iIdCliente END,
                 iIdUsuario = CASE WHEN @iIdUsuario > 0 THEN @iIdUsuario ELSE iIdUsuario END,
                 iIdRuta = CASE WHEN @iIdRuta > 0 THEN @iIdRuta ELSE iIdRuta END,
@@ -1644,7 +1644,7 @@ BEGIN
         END
         ELSE
         BEGIN
-            INSERT INTO TAIMA.Visita
+            INSERT INTO TAMIA.Visita
             (
                 iIdEmpresa, biIdHandy, iIdCliente, iIdUsuario, iIdRuta, iIdResultadoVisita, dtInicioUtc, dtFinUtc,
                 dtFechaNegocio, iMinutosDuracion, dcLatitud, dcLongitud, dcDistanciaClienteM, bDentroGeocerca,
@@ -1687,11 +1687,11 @@ GO
    spSaveSyncEjecucionStart — abre un registro de ejecución. Return iIdSyncEjecucion.
    bExito queda en 0 hasta que spSaveSyncEjecucionEnd lo cierre.
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'TAIMA.spSaveSyncEjecucionStart') IS NULL
-    EXEC(N'CREATE PROCEDURE TAIMA.spSaveSyncEjecucionStart AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAMIA.spSaveSyncEjecucionStart') IS NULL
+    EXEC(N'CREATE PROCEDURE TAMIA.spSaveSyncEjecucionStart AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE TAIMA.spSaveSyncEjecucionStart
+ALTER PROCEDURE TAMIA.spSaveSyncEjecucionStart
 (
     @iIdEmpresa INT,
     @vchRecurso VARCHAR(50)
@@ -1716,7 +1716,7 @@ BEGIN
         SET @trancount = @@TRANCOUNT;
         IF @trancount > 0 SAVE TRANSACTION spSaveSyncEjecucionStart; ELSE BEGIN TRANSACTION;
 
-        INSERT INTO TAIMA.SyncEjecucion (iIdEmpresa, vchRecurso, dtInicioUtc, bExito, vchError)
+        INSERT INTO TAMIA.SyncEjecucion (iIdEmpresa, vchRecurso, dtInicioUtc, bExito, vchError)
         VALUES (@iIdEmpresa, @vchRecurso, SYSUTCDATETIME(), 0, '');
 
         SET @iIdSyncEjecucion = SCOPE_IDENTITY();
@@ -1744,11 +1744,11 @@ GO
    (la tabla no separa insert/update, iActualizados queda en 0); @vchMensaje -> vchError
    (en éxito y en fallo; con iRegistrosError > 0 se anexa el conteo).
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'TAIMA.spSaveSyncEjecucionEnd') IS NULL
-    EXEC(N'CREATE PROCEDURE TAIMA.spSaveSyncEjecucionEnd AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAMIA.spSaveSyncEjecucionEnd') IS NULL
+    EXEC(N'CREATE PROCEDURE TAMIA.spSaveSyncEjecucionEnd AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE TAIMA.spSaveSyncEjecucionEnd
+ALTER PROCEDURE TAMIA.spSaveSyncEjecucionEnd
 (
     @iIdSyncEjecucion   BIGINT,
     @iRegistrosLeidos   INT = 0,
@@ -1788,7 +1788,7 @@ BEGIN
         SET @trancount = @@TRANCOUNT;
         IF @trancount > 0 SAVE TRANSACTION spSaveSyncEjecucionEnd; ELSE BEGIN TRANSACTION;
 
-        UPDATE TAIMA.SyncEjecucion
+        UPDATE TAMIA.SyncEjecucion
         SET dtFinUtc = SYSUTCDATETIME(),
             iLeidos = @iRegistrosLeidos,
             iInsertados = @iRegistrosUpsert,
@@ -1820,5 +1820,5 @@ GO
 PRINT 'Sección 5: control de ejecución de sync listo.';
 GO
 
-PRINT '=== 03_handy_sync_upserts.sql aplicado correctamente (SPs Handy sync TAIMA) ===';
+PRINT '=== 03_handy_sync_upserts.sql aplicado correctamente (SPs Handy sync TAMIA) ===';
 GO

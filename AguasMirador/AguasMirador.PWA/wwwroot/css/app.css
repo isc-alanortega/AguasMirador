@@ -861,6 +861,41 @@ pre.code-block {
     margin: 0 auto;
 }
 
+/* Tooltip + chips de la serie día por día */
+.serie-tooltip {
+    background: #121212;
+    color: #fff;
+    border-radius: 10px;
+    padding: 0.45rem 0.7rem;
+    box-shadow: 0 10px 28px -12px rgba(18, 18, 18, 0.55);
+    min-width: 5.5rem;
+    pointer-events: none;
+}
+
+.serie-tooltip-fecha {
+    font-family: var(--mono, ui-monospace, monospace);
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.72);
+    margin-bottom: 0.15rem;
+}
+
+.serie-tooltip-monto {
+    font-weight: 800;
+    font-size: 0.95rem;
+    color: #F27A1A;
+}
+
+.serie-chip {
+    transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.serie-chip-activo {
+    transform: translateY(-2px) scale(1.06);
+    box-shadow: 0 10px 22px -12px rgba(242, 122, 26, 0.65) !important;
+    font-weight: 800 !important;
+}
+
 .dashboard-inner-tabs .mud-tabs-tabbar {
     background: rgba(255, 255, 255, 0.78) !important;
     backdrop-filter: blur(10px);
@@ -1050,4 +1085,28 @@ pre.code-block {
 
 .blazor-error-boundary::after {
     content: "Ocurrió un error al renderizar este componente.";
+}
+
+/* Botón (i) de ayuda en KPIs / secciones del dashboard */
+.metric-info-wrap {
+    display: inline-flex;
+    align-items: center;
+    position: relative;
+    vertical-align: middle;
+}
+
+.metric-info-btn {
+    min-width: 28px !important;
+    width: 28px;
+    height: 28px;
+    color: #64748b !important;
+}
+
+.metric-info-btn:hover {
+    color: #F27A1A !important;
+}
+
+.metric-info-popover {
+    max-width: 300px;
+    z-index: 1500;
 }

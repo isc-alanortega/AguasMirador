@@ -34,6 +34,7 @@ builder.Services.AddHttpClient(HandyApiClient.HttpClientName, client =>
 	client.Timeout = TimeSpan.FromMinutes(30);
 });
 builder.Services.AddScoped<HandyApiClient>();
+builder.Services.AddScoped<HandyProbeService>();
 builder.Services.AddScoped<IHandySyncOrchestrator, HandySyncOrchestrator>();
 builder.Services.AddHostedService<HandySyncBackgroundService>();
 

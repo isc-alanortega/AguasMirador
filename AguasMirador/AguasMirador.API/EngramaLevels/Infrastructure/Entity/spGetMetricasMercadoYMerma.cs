@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for TAIMA.spGetMetricasMercadoYMerma — sabores/presentaciones y giros.
+	/// Entity for TAMIA.spGetMetricasMercadoYMerma — sabores/presentaciones y giros.
 	/// </summary>
 	public class spGetMetricasMercadoYMerma
 	{

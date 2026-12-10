@@ -1,7 +1,7 @@
 namespace AguasMirador.Share.DtoModels.DashboardInteligencia
 {
 	/// <summary>
-	/// Filtro compartido de periodo/ruta/vendedor para los tabs del dashboard TAIMA.
+	/// Filtro compartido de periodo/ruta/vendedor para los tabs del dashboard TAMIA.
 	/// </summary>
 	public class DtoGetDashboardFiltro
 	{

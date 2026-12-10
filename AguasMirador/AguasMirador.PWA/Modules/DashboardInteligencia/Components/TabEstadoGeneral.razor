@@ -1,5 +1,6 @@
-﻿@using AguasMirador.PWA.Modules.DashboardInteligencia.Models
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Models
 @using AguasMirador.PWA.Modules.DashboardInteligencia.Services
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
 
 @if (_cargando && _data is null)
 {
@@ -10,65 +11,17 @@
 else if (_data is not null)
 {
     <MudStack Spacing="4">
-        <MudPaper Class="pa-3 glass-card" Elevation="0">
-            <MudGrid Spacing="2" AlignItems="Center">
-                <MudItem xs="12" md="5">
-                    <MudButtonGroup Class="flex-wrap">
-                        <MudButton Size="Size.Small" Variant="@ChipVariant(TipoPeriodoDashboard.Hoy)" Color="Color.Primary" OnClick="@(() => CambiarPeriodo(TipoPeriodoDashboard.Hoy))">Hoy</MudButton>
-                        <MudButton Size="Size.Small" Variant="@ChipVariant(TipoPeriodoDashboard.EstaSemana)" Color="Color.Primary" OnClick="@(() => CambiarPeriodo(TipoPeriodoDashboard.EstaSemana))">Esta semana</MudButton>
-                        <MudButton Size="Size.Small" Variant="@ChipVariant(TipoPeriodoDashboard.EsteMes)" Color="Color.Primary" OnClick="@(() => CambiarPeriodo(TipoPeriodoDashboard.EsteMes))">Este mes</MudButton>
-                        <MudButton Size="Size.Small" Variant="@ChipVariant(TipoPeriodoDashboard.Personalizado)" Color="Color.Primary" OnClick="@(() => CambiarPeriodo(TipoPeriodoDashboard.Personalizado))">Personalizado</MudButton>
-                    </MudButtonGroup>
-                </MudItem>
-
-                @if (_filtro.TipoPeriodo == TipoPeriodoDashboard.Personalizado)
-                {
-                    <MudItem xs="6" md="2">
-                        <MudDatePicker Label="Desde" Date="_fechaInicioUi" DateChanged="OnInicioChanged" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                    </MudItem>
-                    <MudItem xs="6" md="2">
-                        <MudDatePicker Label="Hasta" Date="_fechaFinUi" DateChanged="OnFinChanged" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                    </MudItem>
-                }
-
-                <MudItem xs="12" sm="6" md="2">
-                    <MudSelect T="int" Label="Ruta" Value="_filtro.iIdRuta" ValueChanged="OnRutaChanged" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
-                        @foreach (var r in ApiService.Rutas)
-                        {
-                            <MudSelectItem T="int" Value="r.iId">@r.vchNombre</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="12" sm="6" md="2">
-                    <MudSelect T="int" Label="Vendedor" Value="_filtro.iIdVendedor" ValueChanged="OnVendedorChanged" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
-                        @foreach (var v in ApiService.Vendedores)
-                        {
-                            <MudSelectItem T="int" Value="v.iId">@v.vchNombre</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="12" md="1" Class="d-flex justify-end">
-                    <MudTooltip Text="Actualizar / Regenerar análisis IA">
-                        <MudIconButton Icon="@Icons.Material.Rounded.Autorenew" Class="mirador-circle-btn" Disabled="_cargando" OnClick="RecargarAsync" />
-                    </MudTooltip>
-                </MudItem>
-            </MudGrid>
-            <div class="d-flex align-center justify-space-between flex-wrap gap-2 mt-2">
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Alcance: @_filtro.vchEtiquetaPeriodo · datos Handy / TAIMA
-                </MudText>
+        <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                Vista general · @Filtro.vchEtiquetaPeriodo
+            </MudText>
+            @if (_data.dtUltimaSyncHandy.Year > 1900)
+            {
                 <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Icon="@Icons.Material.Rounded.CloudDone" Class="ma-0">
-                    @if (_data.dtUltimaSyncHandy.Year <= 1900)
-                    {
-                        <text>Handy: sin sincronizar</text>
-                    }
-                    else
-                    {
-                        <text>Última sync Handy: @_data.dtUltimaSyncHandy.ToString("HH:mm") (hace @MinutosDesdeSync() min)</text>
-                    }
+                    Datos sincronizados hace @MinutosDesdeSync() min
                 </MudChip>
-            </div>
-        </MudPaper>
+            }
+        </div>
 
         <MudGrid>
             @foreach (var kpi in _data.Kpis)
@@ -89,17 +42,43 @@ else if (_data is not null)
                         <MudText Typo="Typo.h6" Class="mb-0" Style="font-weight: 800;">
                             @(_data.bGranularidadPorHora ? "Progreso hora por hora" : "Progreso día por día")
                         </MudText>
+                        <MetricInfoButton Titulo="Progreso temporal" Texto="@DashboardMetricHelp.SerieProgreso" />
                     </div>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3 d-block">
-                        Venta · Devolución (return) · Merma (ullage) · Periodo anterior
+                        Pasa el cursor por un punto: verás fecha y monto; el chip de abajo se ilumina.
                     </MudText>
-                    <MudChart T="double"
-                              ChartType="ChartType.Line"
-                              ChartSeries="_seriesChart"
-                              XAxisLabels="_xLabels"
-                              Width="100%"
-                              Height="320px"
-                              ChartOptions="_chartOptions" />
+                    <div class="serie-chart-wrap" @onmouseleave="LimpiarPuntoActivo">
+                        <MudChart T="double"
+                                  ChartType="ChartType.Line"
+                                  ChartSeries="_seriesChart"
+                                  ChartLabels="_xLabels"
+                                  Width="100%"
+                                  Height="360px"
+                                  ChartOptions="_chartOptions"
+                                  TooltipTemplate="TooltipSerie" />
+                        @if (_data.SerieVentasDevoluciones.Count > 0)
+                        {
+                            <div class="d-flex flex-wrap gap-1 mt-2 serie-chips">
+                                @for (var i = 0; i < _data.SerieVentasDevoluciones.Count; i++)
+                                {
+                                    var idx = i;
+                                    var p = _data.SerieVentasDevoluciones[idx];
+                                    var activo = _puntoActivo == idx;
+                                    <MudChip T="string"
+                                             Size="Size.Small"
+                                             Variant="@(activo ? Variant.Filled : Variant.Outlined)"
+                                             Color="@(activo ? Color.Primary : Color.Default)"
+                                             Class="@(activo ? "ma-0 serie-chip serie-chip-activo" : "ma-0 serie-chip")"
+                                             OnClick="@(() => ActivarChip(idx))">
+                                        @p.vchEtiqueta · $@p.mVenta.ToString("N0")
+                                    </MudChip>
+                                }
+                            </div>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2 d-block">
+                                @_data.SerieVentasDevoluciones.Count puntos · eje X = fecha (dd/MM)
+                            </MudText>
+                        }
+                    </div>
                 </MudPaper>
             </MudItem>
             <MudItem xs="12" lg="4">
@@ -108,12 +87,13 @@ else if (_data is not null)
                         <span class="icon-orb-sm orb-limon">
                             <MudIcon Icon="@Icons.Material.Rounded.Route" Size="Size.Small" />
                         </span>
-                        <MudText Typo="Typo.h6" Class="mb-0" Style="font-weight: 800;">Ventas y merma por ruta</MudText>
+                        <MudText Typo="Typo.h6" Class="mb-0" Style="font-weight: 800;">Ventas por vendedor</MudText>
+                        <MetricInfoButton Titulo="Ventas por vendedor" Texto="@DashboardMetricHelp.BarrasRuta" />
                     </div>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3 d-block">
-                        Primaria = venta · secundaria = merma
+                        Comparativa rápida del periodo
                     </MudText>
-                    <HorizontalBarList Items="_data.VentasPorRuta" MostrarSecundario="true" EsMoneda="true" />
+                    <HorizontalBarList Items="_data.VentasPorRuta" MostrarSecundario="@_data.VentasPorRuta.Any(x => x.mValorSecundario > 0)" EsMoneda="true" />
                 </MudPaper>
             </MudItem>
         </MudGrid>
@@ -127,12 +107,19 @@ else if (_data is not null)
                         <MudIcon Icon="@Icons.Material.Rounded.Radar" Size="Size.Small" />
                     </span>
                     <MudText Typo="Typo.h6" Class="mb-0" Style="font-weight: 800;">Radar rápido de alertas</MudText>
+                    <MetricInfoButton Titulo="Alertas" Texto="@DashboardMetricHelp.RadarAlertas" />
                 </div>
                 <MudChip T="string" Size="Size.Small" Color="Color.Error" Icon="@Icons.Material.Rounded.NotificationsActive" Class="ma-0">
                     @_data.Alertas.Count(a => a.Estado == EstadoAlertaMock.Abierta) abiertas
                 </MudChip>
             </div>
             <MudStack Spacing="2">
+                @if (_data.Alertas.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Sin alertas en este periodo. Revisa el resumen ejecutivo y el ranking de vendedores.
+                    </MudText>
+                }
                 @foreach (var alerta in _data.Alertas)
                 {
                     <MudPaper Class="pa-3 alerta-row" Elevation="0" Style="@(alerta.Estado != EstadoAlertaMock.Abierta ? "opacity:0.55;" : null)">

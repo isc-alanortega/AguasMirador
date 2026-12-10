@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for TAIMA.spSaveCliente — upsert de Cliente espejo Handy; resuelve zona/categoría por id Handy.
+	/// Entity for TAMIA.spSaveCliente — upsert de Cliente espejo Handy; resuelve zona/categoría por id Handy.
 	/// </summary>
 	public class spSaveCliente
 	{
@@ -31,6 +31,13 @@ namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 			public bool bDeleted { get; set; }
 			/// <summary>Fecha de alta UTC; null => el SP guarda 1900-01-01.</summary>
 			public DateTime? dtAltaUtc { get; set; }
+			public string vchTelefono { get; set; } = string.Empty;
+			public string vchEmail { get; set; } = string.Empty;
+			public decimal mSaldo { get; set; }
+			public string vchPriceListCode { get; set; } = string.Empty;
+			public long biIdHandyPriceList { get; set; }
+			public string vchRfc { get; set; } = string.Empty;
+			public string nvchJsonRaw { get; set; } = string.Empty;
 		}
 
 		/// <summary>Resultado del SP (bResult/vchMessage + datos).</summary>

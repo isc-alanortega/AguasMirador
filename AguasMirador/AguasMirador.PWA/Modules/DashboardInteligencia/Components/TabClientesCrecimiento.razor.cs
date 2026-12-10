@@ -8,31 +8,33 @@ using MudBlazor;
 namespace AguasMirador.PWA.Modules.DashboardInteligencia.Components;
 
 /// <summary>
-/// Tab 4 mock: activos/nuevos/riesgo, pareto, segmentos y cohortes de retención.
+/// Tab 4: cartera real con filtro global; clic en cliente abre historial.
 /// </summary>
 public partial class TabClientesCrecimiento : ComponentBase
 {
-    /// <summary>Servicio mock del dashboard.</summary>
+    /// <summary>Servicio API del dashboard.</summary>
     [Parameter, EditorRequired]
-    public MockDashboardService MockService { get; set; } = default!;
+    public DashboardApiService ApiService { get; set; } = default!;
 
-    private FiltroDashboardMock _filtro = new();
+    /// <summary>Filtro global.</summary>
+    [Parameter, EditorRequired]
+    public FiltroDashboardMock Filtro { get; set; } = new();
+
+    /// <summary>Versión del filtro; al cambiar se recarga.</summary>
+    [Parameter]
+    public int FiltroVersion { get; set; }
+
+    [Inject] private IDialogService DialogService { get; set; } = default!;
+
     private ClientesCrecimientoMock? _data;
     private bool _cargando;
+    private int _ultimaVersion = -1;
 
     /// <inheritdoc />
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
-        _filtro = MockService.ResolverPeriodo(TipoPeriodoDashboard.EsteMes);
-        await RecargarAsync();
-    }
-
-    private Variant ChipVariant(TipoPeriodoDashboard tipo) =>
-        _filtro.TipoPeriodo == tipo ? Variant.Filled : Variant.Outlined;
-
-    private async Task CambiarPeriodo(TipoPeriodoDashboard tipo)
-    {
-        _filtro = MockService.ResolverPeriodo(tipo);
+        if (_ultimaVersion == FiltroVersion) return;
+        _ultimaVersion = FiltroVersion;
         await RecargarAsync();
     }
 
@@ -41,11 +43,31 @@ public partial class TabClientesCrecimiento : ComponentBase
         _cargando = true;
         try
         {
-            _data = await MockService.GetClientesCrecimientoAsync(_filtro);
+            _data = await ApiService.GetClientesCrecimientoAsync(Filtro);
         }
         finally
         {
             _cargando = false;
         }
+    }
+
+    private async Task AbrirClienteAsync(ClienteCrecimientoMock row)
+    {
+        if (row.iIdCliente <= 0) return;
+
+        var parameters = new DialogParameters<ClienteDetalleDialog>
+        {
+            { x => x.ApiService, ApiService },
+            { x => x.Filtro, Filtro },
+            { x => x.iIdCliente, row.iIdCliente },
+            { x => x.vchCliente, row.vchCliente }
+        };
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            MaxWidth = MaxWidth.Large,
+            FullWidth = true
+        };
+        await DialogService.ShowAsync<ClienteDetalleDialog>(row.vchCliente, parameters, options);
     }
 }

@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for TAIMA.spSaveSyncEjecucionEnd — cierra la ejecución abierta con Start (totales, mensaje, éxito).
+	/// Entity for TAMIA.spSaveSyncEjecucionEnd — cierra la ejecución abierta con Start (totales, mensaje, éxito).
 	/// </summary>
 	public class spSaveSyncEjecucionEnd
 	{

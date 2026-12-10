@@ -1,8 +1,8 @@
 namespace AguasMirador.Share.Objects.HandySync
 {
 	/// <summary>
-	/// Estado de la sincronización Handy (config + última ejecución + conteos del espejo TAIMA).
-	/// Origen: <c>TAIMA.spGetHandySyncEstado</c>.
+	/// Estado de la sincronización Handy (config + última ejecución + conteos del espejo TAMIA).
+	/// Origen: <c>TAMIA.spGetHandySyncEstado</c>.
 	/// </summary>
 	public class HandySyncEstado
 	{

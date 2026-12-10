@@ -1,4 +1,4 @@
-# Base de datos AguasMirador (`TAIMA`)
+# Base de datos AguasMirador (`TAMIA`)
 
 Scripts iniciales Engrama para el **Dashboard Administrativo con IA** (Fase 1) y el espejo de lectura Handy (Fase 0).
 
@@ -19,19 +19,28 @@ En SSMS o `sqlcmd`, sobre la base destino (misma cadena `EngramaCloudConnection`
 
 Sin `sqlcmd`: abrir y ejecutar **en orden** `01` → `02` → `03`.
 
-Si ya creaste objetos en `AMIA` o `TAMIA` (nombre incorrecto), ejecuta antes `05_migrate_to_TAIMA.sql` y luego vuelve a correr `02` → `03` para alinear el cuerpo de los SPs a `TAIMA.*`.
+Si los objetos quedaron en el typo `TAIMA` (o en `AMIA`), ejecuta `14_migrate_TAIMA_to_TAMIA.sql` (conserva datos) y luego re-aplica `02` → `13` para que el cuerpo de los SPs use `TAMIA.*`. El script `05` está deprecado.
+
+Si la data sigue en `TAIMA` y `TAMIA` está vacío: `15_copy_TAIMA_data_to_TAMIA.sql` (copia filas con IDENTITY; no toca tablas solo-TAMIA del espejo ampliado).
+
+Higiene de nombres: `16_rename_constraints_TAMIA.sql` renombra `PK/FK/UQ/DF/CK_*AMIA_*` y `_*TAIMA_*` → `_*TAMIA_*` (sin tocar datos).
 
 Tras corregir el cliente Handy (`format=json`), ejecuta `06_handy_reset_cursors_y_atributo.sql` (limpia cursores falsos, normaliza token, crea `spSaveProductoAtributo`) y dispara **Sincronización inicial** con ≥400 días.
 
+Si los KPI de venta salen en 0 con pedidos ya migrados, ejecuta `07_fix_tipoventa_dashboard.sql` (mapea `Venta en ruta`/`Preventa` → `ROUTESALE`/`PRESALE`).
+
+Tras sync Handy completo: aplica `13_dashboard_unidades_y_kpis.sql` (litros → unidades; KPIs sin Cobranza/FillRate/Merma tipada en 0).
+Drill-downs + `iIdEntidad` clientes + PROM_UNIDADES: aplica `17_dashboard_detalles_y_kpis.sql`.
+
 Copia Engrama del repo: [`AguasMirador/BaseDatos/`](../AguasMirador/BaseDatos/) apunta a estos mismos scripts (`ScritpCompleto.sql` es el índice de ejecución).
 
-**Catálogo:** base `Engrama` (`EngramaCloudConnection`). **Esquema de pruebas:** `TAIMA` (todo el espejo Handy / dashboard / IA).
+**Catálogo:** base `Engrama` (`EngramaCloudConnection`). **Esquema de pruebas:** `TAMIA` (todo el espejo Handy / dashboard / IA).
 
 ## Decisiones de modelado
 
 | Decisión | Motivo |
 |----------|--------|
-| Esquema único **`TAIMA`** | Alineado al handoff del proyecto; aísla del `dbo` de plantillas Engrama (`Test_Table`). |
+| Esquema único **`TAMIA`** | Alineado al handoff del proyecto; aísla del `dbo` de plantillas Engrama (`Test_Table`). |
 | Prefijos húngaros Engrama | `iId`, `vch`, `dt`, `b`, `m`, `dc`, `bi` (bigint Handy), `nvch` (JSON). |
 | `biIdHandy` + `iId*` local | Upsert idempotente desde API Handy sin colisionar con IDENTITY local. |
 | Columnas `NOT NULL` + defaults | Estándar MetodologiaEngrama `1- Base de Datos.md` (vacío / `1900-01-01` / `0`). |
@@ -47,13 +56,13 @@ Copia Engrama del repo: [`AguasMirador/BaseDatos/`](../AguasMirador/BaseDatos/) 
 
 | SP | Uso |
 |----|-----|
-| `TAIMA.spGetDashboardEstadoGeneral` | Tab 1: KPI / SERIE / RUTA / ALERTA |
-| `TAIMA.spGetMetricasMercadoYMerma` | Tab 2: SABOR / GIRO |
-| `TAIMA.spGetDesempenoVendedoresRutas` | Tab 3: VENDEDOR / MOTIVO |
-| `TAIMA.spGetResumenOperativoMedioDia` | Copiloto MCP (venta, check-in, ruta abierta) |
-| `TAIMA.spSaveAnalisisIACache` | Guarda análisis + `DTIaHallazgo` |
-| `TAIMA.spGetAnalisisIACache` | Lee caché vigente no expirada |
-| `TAIMA.spSaveHandySyncCursor` | Checkpoint del Worker |
+| `TAMIA.spGetDashboardEstadoGeneral` | Tab 1: KPI / SERIE / RUTA / ALERTA |
+| `TAMIA.spGetMetricasMercadoYMerma` | Tab 2: SABOR / GIRO |
+| `TAMIA.spGetDesempenoVendedoresRutas` | Tab 3: VENDEDOR / MOTIVO |
+| `TAMIA.spGetResumenOperativoMedioDia` | Copiloto MCP (venta, check-in, ruta abierta) |
+| `TAMIA.spSaveAnalisisIACache` | Guarda análisis + `DTIaHallazgo` |
+| `TAMIA.spGetAnalisisIACache` | Lee caché vigente no expirada |
+| `TAMIA.spSaveHandySyncCursor` | Checkpoint del Worker |
 
 Parámetros de filtro estándar dashboard: `@iIdEmpresa`, `@dtFechaInicio`, `@dtFechaFin`, `@iIdRuta`, `@iIdVendedor` (`0` = todos).
 
@@ -81,7 +90,7 @@ Tablas / SPs recomendados cuando se atacan liquidación y app móvil:
 
 ## API Engrama (capa .NET)
 
-Controlador: `api/DashboardInteligencia/…` (schema SQL `TAIMA` vía `shema: "TAIMA"` en `IDapperManagerHelper`).
+Controlador: `api/DashboardInteligencia/…` (schema SQL `TAMIA` vía `shema: "TAMIA"` en `IDapperManagerHelper`).
 
 | Endpoint | SP | Body |
 |----------|----|------|

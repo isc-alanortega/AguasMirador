@@ -8,13 +8,13 @@ using MudBlazor;
 namespace AguasMirador.PWA.Modules.DashboardInteligencia.Components;
 
 /// <summary>
-/// Tab 5 mock: historial de análisis IA, impacto de recomendaciones y récords.
+/// Tab 5: bitácora IA. Mientras no haya AnalisisIACache, muestra estado vacío real.
 /// </summary>
 public partial class TabBitacoraIa : ComponentBase
 {
-    /// <summary>Servicio mock del dashboard.</summary>
+    /// <summary>Servicio API del dashboard (Bitácora vacía hasta activar IA).</summary>
     [Parameter, EditorRequired]
-    public MockDashboardService MockService { get; set; } = default!;
+    public DashboardApiService ApiService { get; set; } = default!;
 
     private BitacoraIaRecordsMock? _data;
     private bool _cargando;
@@ -22,18 +22,12 @@ public partial class TabBitacoraIa : ComponentBase
     /// <inheritdoc />
     protected override async Task OnInitializedAsync() => await RecargarAsync();
 
-    private async Task MarcarUtilAsync(int iIdAnalisis, bool util)
-    {
-        await MockService.MarcarAnalisisUtilAsync(iIdAnalisis, util);
-        await RecargarAsync();
-    }
-
     private async Task RecargarAsync()
     {
         _cargando = true;
         try
         {
-            _data = await MockService.GetBitacoraIaAsync();
+            _data = await ApiService.GetBitacoraIaAsync();
         }
         finally
         {

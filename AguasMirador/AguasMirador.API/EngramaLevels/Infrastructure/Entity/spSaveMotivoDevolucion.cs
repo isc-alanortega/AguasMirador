@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for TAIMA.spSaveMotivoDevolucion — upsert de motivo de devolución/merma espejo Handy (vchTipo: 'return' | 'ullage').
+	/// Entity for TAMIA.spSaveMotivoDevolucion — upsert de motivo de devolución/merma espejo Handy (vchTipo: 'return' | 'ullage').
 	/// </summary>
 	public class spSaveMotivoDevolucion
 	{

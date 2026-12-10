@@ -1,56 +1,75 @@
 # Handoff UI — AguasMirador
 
-- **Esquema SQL Oficial:** `TAIMA` (pruebas; catálogo Engrama)
+- **Esquema SQL Oficial:** `TAMIA` (pruebas; catálogo Engrama). Typo previo `TAIMA` → migrar con `database/14_migrate_TAIMA_to_TAMIA.sql` + reaplicar `02`→`13`.
 - **Arquitectura:** `PlantillaPWA` (`.Share` + `.API` + `.PWA` Admin)
 - **Puertos Locales:** API `5320` | Admin PWA `5321`
 - **Regla Frontend:** Todo cambio de pantalla cliente/móvil se realiza en `AguasMirador.SharedUI` a través de `agente-aguasmirador-front` / `agente-frontend-maui` siguiendo `FRONTEND_SHAREDUI_MAUI.md`.
 
 ---
 
-## Módulo: Inteligencia Comercial (Dashboard Ejecutivo) — mock UI
+## Módulo: Inteligencia Comercial (Dashboard Ejecutivo) — datos reales TAMIA
 
-- **Fecha:** 2026-12-04 (`America/Mexico_City`)
-- **Estado:** `ui-lista` (solo front mock; sin API/SP reales)
-- **Entrada UX:** Inicio → tarjeta **Abrir dashboard** → workspace tab **Inteligencia Comercial**
+- **Fecha:** 2026-12-10 (`America/Mexico_City`)
+- **Estado:** `ui-lista`
+- **Entrada UX:** Inicio → **Abrir dashboard** → workspace **Inteligencia Comercial**
 - **Componente raíz:** `AguasMirador.PWA/Modules/DashboardInteligencia/PageDashboardInteligencia.razor`
+- **API:** `api/DashboardInteligencia/PostGet*` · sync Handy en panel superior
 
-### Tabs / rutas de UI
+### Shell / UX global (Fase 0)
 
-| Tab | Contenido |
-|-----|-----------|
-| **1. Estado General** | Periodo + filtros; chip frescura sync Handy; 9 KPIs (venta neta, litros, cobranza/cartera, devolución, merma, efectividad, ticket, fill rate, meta); serie venta/devolución/merma; barras por ruta; narrativa IA; alertas atendibles |
-| **2. Análisis de Mercado** | Horizonte; oportunidades temporada/insumos/clima; litros por sabor con merma+devolución; diagnósticos; **pronóstico 7 días**; precios insumos; plan con aprobar/descartar; historial de estudios + fuentes |
-| **3. Desempeño Rutas** | Ranking con meta, km, geocerca, merma/dev; motivos sin venta; vista individual con top clientes y dejaron de comprar; coaching IA |
-| **4. Clientes y Crecimiento** | KPIs activos/nuevos/riesgo/perdidos; pareto; venta por segmento y zona; lista accionable en riesgo; cohortes de retención |
-| **5. Bitácora IA** | Historial análisis (útil/no útil), costo IA del mes, recomendaciones con impacto, récords del negocio |
+- Sync Handy compacto + diálogo de configuración.
+- **Filtro global** (`DashboardFiltroBar`): periodo / ruta / vendedor compartido por todos los tabs.
+- Volumen siempre en **unidades** (`SUM dcCantidad`), nunca litros.
+- KPI **Unidades por pedido** (`PROM_UNIDADES`); **META** se oculta si no hay MetaVenta.
+- Resumen ejecutivo **local** (sin LLM) + alertas locales si `TAMIA.Alerta` está vacío.
 
-### Forma de datos (mock, no lorem)
+### Tabs / datos
 
-Campos reales de negocio: venta neta vs bruta, litros, fill rate, merma (`ullage`) vs devolución (`return`), cartera vencida, metas, km, geocerca, estados de cliente (`Activo`/`EnRiesgo`/`Perdido`), estados de alerta/recomendación, costo tokens mock.
+| Tab | Fuente | Estado UI |
+|-----|--------|-----------|
+| **1. Estado General** | `spGetDashboardEstadoGeneral` | KPIs reales + narrativa local + alertas locales/SP |
+| **2. Análisis de Mercado** | `spGetMetricasMercadoYMerma` | Sabor **+ presentación** separados (unidades); clic → detalle producto |
+| **3. Desempeño Rutas** | `spGetDesempenoVendedoresRutas` | Ranking; clic fila → detalle ruta/productos/tickets; sin km/cobranza |
+| **4. Clientes y Crecimiento** | `spGetClientesCrecimiento` (+ `iIdEntidad`) | Pareto/riesgo clic → historial cliente (día/semana/mes/año) |
+| **5. Bitácora IA** | sin AnalisisIACache | Vacío real hasta worker LLM |
 
-Servicio: `MockDashboardService` (estado en memoria para alertas, acciones y feedback IA).
+### Drill-downs (Fase 1) — aplicados en Engrama
+
+| Endpoint | SP | UI |
+|----------|----|----|
+| `PostGetProductoDetalle` | `TAMIA.spGetProductoDetalle` | `ProductoDetalleDialog` |
+| `PostGetRutaDetalle` | `TAMIA.spGetRutaDetalle` | `RutaDetalleDialog` |
+| `PostGetPedidoTicket` | `TAMIA.spGetPedidoTicket` | `PedidoTicketDialog` |
+| `PostGetClienteDetalle` | `TAMIA.spGetClienteDetalle` | `ClienteDetalleDialog` |
+| `PostGetMotivoSinVentaDetalle` | `TAMIA.spGetMotivoSinVentaDetalle` (`18_…`) | `MotivoSinVentaDetalleDialog` (clic en Motivos sin venta) |
+
+Script: `database/17_dashboard_detalles_y_kpis.sql` + `18_spGetMotivoSinVentaDetalle.sql` (**ya aplicados** en Engrama/TAMIA).
+
+### Forma de datos
+
+- Unidades = piezas Handy; Share `dcLitros` = unidades por contrato histórico.
+- Ceros estructurales intactos: paymentLog, ullage/return sin tipar, VisitaProgramada, km.
+- Default periodo: **Últimos 30 días**.
 
 ### Archivos tocados
 
-- `AguasMirador.PWA/Modules/DashboardInteligencia/**`
-- `AguasMirador.PWA/Pages/Index.razor`
-- `AguasMirador.PWA/Program.cs`
-- `AguasMirador.PWA/Shared/MainLayout.razor`
-- `AguasMirador.PWA/wwwroot/css/app.css`
-- `AguasMirador.PWA/_Imports.razor`
+- `database/17_dashboard_detalles_y_kpis.sql`
+- Share: DTOs detalle + `DashboardDetalleRow` + `ClientesCrecimientoRow.iIdEntidad`
+- API: entities/repo/domain/controller `PostGetProductoDetalle|RutaDetalle|PedidoTicket|ClienteDetalle`
+- PWA: filtro global, tabs 1–4, dialogs detalle, `DashboardApiService` (narrativa/alertas/PROM_UNIDADES)
 - `docs/agentes/handoff-ui.md`
 
 ### Pendientes para el coordinador
 
-- Documentación técnica de contratos `spGet*` / tablas `[TAIMA]` (plan Handy).
-- Manual de usuario del dashboard.
-- Pruebas E2E cuando deje de ser mock.
-- **No avanzar backend** hasta orden del Proyecto tras `ui-lista`.
+- Documentación técnica SP/contratos y manual de usuario (incl. drill-downs).
+- E2E: filtro global + abrir producto/ruta/cliente/ticket.
+- Worker LLM (`AnalisisIACache`) cuando el Proyecto lo habilite — hoy narrativa local.
+- Cuando Handy entregue paymentLog / motivos tipados / programadas: reintroducir Cobranza/Merma/cumplimiento.
 
 ### Notas
 
-- Fase 1 UI: lo que Handy no tiene (análisis, IA, crecimiento, récords).
-- Copiloto MCP chat queda fuera de este mock.
+- Botón **(i)** en KPIs y bloques.
+- Copiloto MCP chat fuera de alcance.
 
 ---
 

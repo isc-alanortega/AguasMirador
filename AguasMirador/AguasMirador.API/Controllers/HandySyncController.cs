@@ -94,7 +94,7 @@ namespace AguasMirador.API.Controllers
 			var ok = new Response<HandySyncResultado>
 			{
 				IsSuccess = true,
-				Message = $"Sincronización {modo} iniciada en segundo plano. Puede tardar varios minutos; el progreso queda en cursores TAIMA. Pulsa actualizar estado o recarga el panel.",
+				Message = $"Sincronización {modo} iniciada en segundo plano. Puede tardar varios minutos; el progreso queda en cursores TAMIA. Pulsa actualizar estado o recarga el panel.",
 				Data = new HandySyncResultado
 				{
 					vchMessage = $"Sync {modo} encolada",
@@ -104,6 +104,87 @@ namespace AguasMirador.API.Controllers
 			};
 
 			return Ok(ok);
+		}
+
+		/// <summary>
+		/// Encola probe exhaustivo de TODOS los GET Handy v2.
+		/// Route: api/HandySync/PostProbeAll.
+		/// </summary>
+		[HttpPost("PostProbeAll")]
+		public IActionResult PostProbeAll([FromBody] DtoProbeHandyAll postModel)
+		{
+			postModel ??= new DtoProbeHandyAll();
+			if (postModel.iIdEmpresa <= 0)
+			{
+				postModel.iIdEmpresa = 1;
+			}
+
+			if (!workQueue.TryEnqueueProbe(postModel))
+			{
+				var busy = Response<HandyProbeRunSummary>.BadResult(
+					"Ya hay sync/probe Handy en curso. Espera a que termine.",
+					new HandyProbeRunSummary());
+				return BadRequest(busy);
+			}
+
+			var ok = new Response<HandyProbeRunSummary>
+			{
+				IsSuccess = true,
+				Message = $"Probe de {HandyEndpointCatalog.All.Count} endpoints GET iniciado en segundo plano. Al terminar se escribe docs/agentes/handy-probe-matriz.md.",
+				Data = new HandyProbeRunSummary()
+			};
+			return Ok(ok);
+		}
+
+		/// <summary>
+		/// Lee el último run de probe + resultados. Route: api/HandySync/PostGetProbeLast.
+		/// </summary>
+		[HttpPost("PostGetProbeLast")]
+		public async Task<IActionResult> PostGetProbeLast([FromBody] DtoProbeHandyAll postModel)
+		{
+			postModel ??= new DtoProbeHandyAll();
+			var empresa = postModel.iIdEmpresa <= 0 ? 1 : postModel.iIdEmpresa;
+			var repo = HttpContext.RequestServices.GetRequiredService<EngramaLevels.Infrastructure.Interfaces.IHandySyncRepository>();
+			var rows = (await repo.spGetHandyProbeLastRun(new EngramaLevels.Infrastructure.Entity.spGetHandyProbeLastRun.Request
+			{
+				iIdEmpresa = empresa
+			})).ToList();
+
+			var estado = new HandyProbeEstado { bProbeEnCurso = workQueue.IsBusy };
+			var run = rows.FirstOrDefault(r => r.vchTipoRegistro == "RUN");
+			if (run is not null)
+			{
+				estado.iIdHandyProbeRun = run.iIdHandyProbeRun;
+				estado.dtInicioUtc = run.dtInicioUtc;
+				estado.dtFinUtc = run.dtFinUtc;
+				estado.vchEstado = run.vchEstado;
+				estado.vchMessage = run.vchMessageRun;
+				estado.iEndpointsOk = run.iEndpointsOk;
+				estado.iEndpointsConDatos = run.iEndpointsConDatos;
+				estado.iEndpointsError = run.iEndpointsError;
+			}
+
+			foreach (var r in rows.Where(x => x.vchTipoRegistro == "RESULT"))
+			{
+				estado.Resultados.Add(new HandyProbeEndpointRow
+				{
+					vchGrupo = r.vchGrupo,
+					vchEndpoint = r.vchEndpoint,
+					iHttpStatus = r.iHttpStatus,
+					iFilas = r.iFilas,
+					bTieneDatos = r.bTieneDatos,
+					vchCamposPoblados = r.vchCamposPoblados,
+					vchError = r.vchError
+				});
+			}
+
+			var response = new Response<HandyProbeEstado>
+			{
+				IsSuccess = true,
+				Message = estado.iIdHandyProbeRun > 0 ? "Último probe" : "Sin probes aún",
+				Data = estado
+			};
+			return Ok(response);
 		}
 	}
 }

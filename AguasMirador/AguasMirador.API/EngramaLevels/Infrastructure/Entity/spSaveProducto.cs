@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for TAIMA.spSaveProducto — upsert de Producto espejo Handy; resuelve categoría/familia por id Handy.
+	/// Entity for TAMIA.spSaveProducto — upsert de Producto espejo Handy; resuelve categoría/familia por id Handy.
 	/// </summary>
 	public class spSaveProducto
 	{
@@ -21,6 +21,15 @@ namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 			public long biIdHandyFam { get; set; }
 			public bool bEnabled { get; set; } = true;
 			public bool bDeleted { get; set; }
+			public decimal mPrecio { get; set; }
+			public decimal dcCantidad { get; set; }
+			public string vchBarcode { get; set; } = string.Empty;
+			public long biIdHandyTax { get; set; }
+			public string vchTaxCode { get; set; } = string.Empty;
+			public string vchSatProductCode { get; set; } = string.Empty;
+			public string vchSatUnitCode { get; set; } = string.Empty;
+			public decimal dcUnitsPerPackage { get; set; }
+			public string nvchJsonRaw { get; set; } = string.Empty;
 		}
 
 		/// <summary>Resultado del SP (bResult/vchMessage + datos).</summary>

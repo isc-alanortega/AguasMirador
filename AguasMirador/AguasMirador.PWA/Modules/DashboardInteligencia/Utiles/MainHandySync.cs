@@ -24,6 +24,9 @@ namespace AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
         /// <summary>Resultado de la última sincronización disparada.</summary>
         public HandySyncResultado? UltimoResultado { get; private set; }
 
+        /// <summary>Estado del último probe exhaustivo Handy.</summary>
+        public HandyProbeEstado? ProbeEstado { get; private set; }
+
         /// <summary>Último mensaje de severidad devuelto por cualquier llamada.</summary>
         public SeverityMessage? UltimoMensaje { get; private set; }
 
@@ -120,6 +123,59 @@ namespace AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
                 return UltimoMensaje;
             }
 
+            UltimoMensaje = validacion;
+            return validacion;
+        }
+
+        /// <summary>
+        /// api/HandySync/PostProbeAll — encola probe de todos los GET Handy v2.
+        /// </summary>
+        public async Task<SeverityMessage> PostProbeAll(int iIdEmpresa = 1)
+        {
+            var apiUrl = url + "/PostProbeAll";
+            var model = new DtoProbeHandyAll { iIdEmpresa = iIdEmpresa };
+
+            var response = await _httpService.Post<DtoProbeHandyAll, Response<object>>(apiUrl, model);
+
+            if (!response.Success)
+            {
+                var msg = !string.IsNullOrWhiteSpace(response.Response?.Message)
+                    ? response.Response.Message
+                    : "No se pudo encolar el probe Handy.";
+                UltimoMensaje = new SeverityMessage(false, msg, SeverityTag.Error);
+                return UltimoMensaje;
+            }
+
+            var validacion = _validaServicioService.ValidadionServicio(response, onSuccess: _ => { });
+            if (validacion.bResult && !string.IsNullOrWhiteSpace(response.Response?.Message))
+            {
+                UltimoMensaje = new SeverityMessage(true, response.Response.Message, SeverityTag.Info);
+                return UltimoMensaje;
+            }
+
+            UltimoMensaje = validacion;
+            return validacion;
+        }
+
+        /// <summary>api/HandySync/PostGetProbeLast — lee bitácora del último probe.</summary>
+        public async Task<SeverityMessage> PostGetProbeLast(int iIdEmpresa = 1)
+        {
+            var apiUrl = url + "/PostGetProbeLast";
+            var model = new DtoProbeHandyAll { iIdEmpresa = iIdEmpresa };
+
+            var response = await _httpService.Post<DtoProbeHandyAll, Response<HandyProbeEstado>>(apiUrl, model);
+
+            if (!response.Success)
+            {
+                var msg = !string.IsNullOrWhiteSpace(response.Response?.Message)
+                    ? response.Response.Message
+                    : "No se pudo leer el último probe.";
+                UltimoMensaje = new SeverityMessage(false, msg, SeverityTag.Error);
+                return UltimoMensaje;
+            }
+
+            var validacion = _validaServicioService.ValidadionServicio(response,
+                onSuccess: data => ProbeEstado = data);
             UltimoMensaje = validacion;
             return validacion;
         }

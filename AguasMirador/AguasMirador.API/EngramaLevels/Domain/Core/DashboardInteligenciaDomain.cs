@@ -10,7 +10,7 @@ using AguasMirador.Share.Objects.DashboardInteligencia;
 namespace AguasMirador.API.EngramaLevels.Domain.Core
 {
 	/// <summary>
-	/// Dominio Engrama: mapea DTOs ↔ Requests TAIMA y valida respuestas SP.
+	/// Dominio Engrama: mapea DTOs ↔ Requests TAMIA y valida respuestas SP.
 	/// Mapeo explícito (sin AutoMapper) porque hay TVP Share≠Infra y fechas SQL-safe.
 	/// </summary>
 	public class DashboardInteligenciaDomain : IDashboardInteligenciaDomain
@@ -92,6 +92,138 @@ namespace AguasMirador.API.EngramaLevels.Domain.Core
 			catch (Exception ex)
 			{
 				return Response<IEnumerable<DesempenoVendedorRutaRow>>.BadResult(ex.Message, new List<DesempenoVendedorRutaRow>());
+			}
+		}
+
+		/// <inheritdoc />
+		public async Task<Response<IEnumerable<ClientesCrecimientoRow>>> GetClientesCrecimiento(DtoGetDashboardFiltro postModel)
+		{
+			try
+			{
+				var model = new spGetClientesCrecimiento.Request
+				{
+					iIdEmpresa = EmpresaOrDefault(postModel.iIdEmpresa),
+					dtFechaInicio = ToSqlDate(postModel.dtFechaInicio),
+					dtFechaFin = ToSqlDate(postModel.dtFechaFin),
+					iIdRuta = postModel.iIdRuta,
+					iIdVendedor = postModel.iIdVendedor
+				};
+				var result = await repository.spGetClientesCrecimiento(model);
+				return responseHelper.Validacion<spGetClientesCrecimiento.Result, ClientesCrecimientoRow>(result);
+			}
+			catch (Exception ex)
+			{
+				return Response<IEnumerable<ClientesCrecimientoRow>>.BadResult(ex.Message, new List<ClientesCrecimientoRow>());
+			}
+		}
+
+		/// <inheritdoc />
+		public async Task<Response<IEnumerable<DashboardDetalleRow>>> GetProductoDetalle(DtoGetProductoDetalle postModel)
+		{
+			try
+			{
+				var model = new spGetProductoDetalle.Request
+				{
+					iIdEmpresa = EmpresaOrDefault(postModel.iIdEmpresa),
+					dtFechaInicio = ToSqlDate(postModel.dtFechaInicio),
+					dtFechaFin = ToSqlDate(postModel.dtFechaFin),
+					vchSabor = postModel.vchSabor ?? string.Empty,
+					vchPresentacion = postModel.vchPresentacion ?? string.Empty,
+					iIdRuta = postModel.iIdRuta,
+					iIdVendedor = postModel.iIdVendedor
+				};
+				var result = await repository.spGetProductoDetalle(model);
+				return responseHelper.Validacion<spGetProductoDetalle.Result, DashboardDetalleRow>(result);
+			}
+			catch (Exception ex)
+			{
+				return Response<IEnumerable<DashboardDetalleRow>>.BadResult(ex.Message, new List<DashboardDetalleRow>());
+			}
+		}
+
+		/// <inheritdoc />
+		public async Task<Response<IEnumerable<DashboardDetalleRow>>> GetRutaDetalle(DtoGetRutaDetalle postModel)
+		{
+			try
+			{
+				var model = new spGetRutaDetalle.Request
+				{
+					iIdEmpresa = EmpresaOrDefault(postModel.iIdEmpresa),
+					dtFechaInicio = ToSqlDate(postModel.dtFechaInicio),
+					dtFechaFin = ToSqlDate(postModel.dtFechaFin),
+					iIdRuta = postModel.iIdRuta,
+					iIdVendedor = postModel.iIdVendedor
+				};
+				var result = await repository.spGetRutaDetalle(model);
+				return responseHelper.Validacion<spGetRutaDetalle.Result, DashboardDetalleRow>(result);
+			}
+			catch (Exception ex)
+			{
+				return Response<IEnumerable<DashboardDetalleRow>>.BadResult(ex.Message, new List<DashboardDetalleRow>());
+			}
+		}
+
+		/// <inheritdoc />
+		public async Task<Response<IEnumerable<DashboardDetalleRow>>> GetPedidoTicket(DtoGetPedidoTicket postModel)
+		{
+			try
+			{
+				var model = new spGetPedidoTicket.Request
+				{
+					iIdEmpresa = EmpresaOrDefault(postModel.iIdEmpresa),
+					iIdPedido = postModel.iIdPedido
+				};
+				var result = await repository.spGetPedidoTicket(model);
+				return responseHelper.Validacion<spGetPedidoTicket.Result, DashboardDetalleRow>(result);
+			}
+			catch (Exception ex)
+			{
+				return Response<IEnumerable<DashboardDetalleRow>>.BadResult(ex.Message, new List<DashboardDetalleRow>());
+			}
+		}
+
+		/// <inheritdoc />
+		public async Task<Response<IEnumerable<DashboardDetalleRow>>> GetClienteDetalle(DtoGetClienteDetalle postModel)
+		{
+			try
+			{
+				var model = new spGetClienteDetalle.Request
+				{
+					iIdEmpresa = EmpresaOrDefault(postModel.iIdEmpresa),
+					dtFechaInicio = ToSqlDate(postModel.dtFechaInicio),
+					dtFechaFin = ToSqlDate(postModel.dtFechaFin),
+					iIdCliente = postModel.iIdCliente,
+					vchAgrupacion = string.IsNullOrWhiteSpace(postModel.vchAgrupacion) ? "DIA" : postModel.vchAgrupacion
+				};
+				var result = await repository.spGetClienteDetalle(model);
+				return responseHelper.Validacion<spGetClienteDetalle.Result, DashboardDetalleRow>(result);
+			}
+			catch (Exception ex)
+			{
+				return Response<IEnumerable<DashboardDetalleRow>>.BadResult(ex.Message, new List<DashboardDetalleRow>());
+			}
+		}
+
+		/// <inheritdoc />
+		public async Task<Response<IEnumerable<DashboardDetalleRow>>> GetMotivoSinVentaDetalle(DtoGetMotivoSinVentaDetalle postModel)
+		{
+			try
+			{
+				var model = new spGetMotivoSinVentaDetalle.Request
+				{
+					iIdEmpresa = EmpresaOrDefault(postModel.iIdEmpresa),
+					dtFechaInicio = ToSqlDate(postModel.dtFechaInicio),
+					dtFechaFin = ToSqlDate(postModel.dtFechaFin),
+					vchMotivo = postModel.vchMotivo ?? string.Empty,
+					iIdRuta = postModel.iIdRuta,
+					iIdVendedor = postModel.iIdVendedor
+				};
+				var result = await repository.spGetMotivoSinVentaDetalle(model);
+				return responseHelper.Validacion<spGetMotivoSinVentaDetalle.Result, DashboardDetalleRow>(result);
+			}
+			catch (Exception ex)
+			{
+				return Response<IEnumerable<DashboardDetalleRow>>.BadResult(ex.Message, new List<DashboardDetalleRow>());
 			}
 		}
 

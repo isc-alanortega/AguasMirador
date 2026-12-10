@@ -1,7 +1,7 @@
 namespace AguasMirador.Share.Objects.DashboardInteligencia
 {
 	/// <summary>
-	/// Fila tipada de <c>TAIMA.spGetDesempenoVendedoresRutas</c>
+	/// Fila tipada de <c>TAMIA.spGetDesempenoVendedoresRutas</c>
 	/// (<c>vchTipoRegistro</c>: VENDEDOR | MOTIVO).
 	/// </summary>
 	public class DesempenoVendedorRutaRow

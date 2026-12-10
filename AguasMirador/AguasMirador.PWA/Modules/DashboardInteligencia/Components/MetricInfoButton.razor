@@ -1,0 +1,35 @@
+@* Botón (i) con popover: explica métricas/gráficas al cliente final. *@
+
+<span @onclick:stopPropagation="true" class="metric-info-wrap">
+    <MudIconButton Icon="@Icons.Material.Outlined.Info"
+                   Size="Size.Small"
+                   Color="Color.Default"
+                   Class="metric-info-btn pa-0"
+                   title="¿Qué significa esto?"
+                   OnClick="Toggle" />
+    <MudPopover Open="_open"
+                AnchorOrigin="Origin.BottomCenter"
+                TransformOrigin="Origin.TopCenter"
+                Class="metric-info-popover pa-3"
+                OverflowBehavior="OverflowBehavior.FlipOnOpen">
+        <MudText Typo="Typo.subtitle2" Class="mb-1" Style="font-weight: 700;">@Titulo</MudText>
+        <MudText Typo="Typo.body2" Style="max-width: 280px; white-space: normal;">@Texto</MudText>
+        <div class="d-flex justify-end mt-2">
+            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="Close">Cerrar</MudButton>
+        </div>
+    </MudPopover>
+</span>
+
+@code {
+    /// <summary>Título corto del concepto (ej. Venta neta).</summary>
+    [Parameter] public string Titulo { get; set; } = "Información";
+
+    /// <summary>Explicación en lenguaje de negocio para el cliente.</summary>
+    [Parameter, EditorRequired] public string Texto { get; set; } = string.Empty;
+
+    private bool _open;
+
+    private void Toggle() => _open = !_open;
+
+    private void Close() => _open = false;
+}

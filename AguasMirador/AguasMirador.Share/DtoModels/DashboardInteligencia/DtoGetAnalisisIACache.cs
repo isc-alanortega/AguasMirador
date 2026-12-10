@@ -1,7 +1,7 @@
 namespace AguasMirador.Share.DtoModels.DashboardInteligencia
 {
 	/// <summary>
-	/// Lectura de caché IA vigente (<c>TAIMA.spGetAnalisisIACache</c>).
+	/// Lectura de caché IA vigente (<c>TAMIA.spGetAnalisisIACache</c>).
 	/// </summary>
 	public class DtoGetAnalisisIACache
 	{
