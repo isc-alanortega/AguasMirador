@@ -296,6 +296,8 @@ public sealed class ClientesCrecimientoMock
 {
     public IList<KpiPulsoMock> Kpis { get; set; } = new List<KpiPulsoMock>();
     public IList<ClienteCrecimientoMock> ParetoTop20 { get; set; } = new List<ClienteCrecimientoMock>();
+    /// <summary>Total de clientes con venta en el periodo (para paginar Pareto de 20 en 20).</summary>
+    public int iTotalPareto { get; set; }
     public IList<BarraComparativaMock> VentaPorSegmento { get; set; } = new List<BarraComparativaMock>();
     public IList<BarraComparativaMock> VentaPorZona { get; set; } = new List<BarraComparativaMock>();
     public IList<ClienteCrecimientoMock> ClientesEnRiesgo { get; set; } = new List<ClienteCrecimientoMock>();

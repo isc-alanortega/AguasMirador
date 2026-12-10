@@ -30,7 +30,7 @@
 | **1. Estado General** | `spGetDashboardEstadoGeneral` | KPIs reales + narrativa local + alertas locales/SP |
 | **2. Análisis de Mercado** | `spGetMetricasMercadoYMerma` | Sabor **+ presentación** separados (unidades); clic → detalle producto |
 | **3. Desempeño Rutas** | `spGetDesempenoVendedoresRutas` | Ranking; clic fila → detalle ruta/productos/tickets; sin km/cobranza |
-| **4. Clientes y Crecimiento** | `spGetClientesCrecimiento` (+ `iIdEntidad`) | Pareto/riesgo clic → historial cliente (día/semana/mes/año) |
+| **4. Clientes y Crecimiento** | `spGetClientesCrecimiento` + `spGetClientesPareto` | Pareto 20 en 20 (`Siguientes 20`); riesgo clic → historial |
 | **5. Bitácora IA** | sin AnalisisIACache | Vacío real hasta worker LLM |
 
 ### Drill-downs (Fase 1) — aplicados en Engrama
@@ -42,8 +42,9 @@
 | `PostGetPedidoTicket` | `TAMIA.spGetPedidoTicket` | `PedidoTicketDialog` |
 | `PostGetClienteDetalle` | `TAMIA.spGetClienteDetalle` | `ClienteDetalleDialog` |
 | `PostGetMotivoSinVentaDetalle` | `TAMIA.spGetMotivoSinVentaDetalle` (`18_…`) | `MotivoSinVentaDetalleDialog` (clic en Motivos sin venta) |
+| `PostGetClientesPareto` | `TAMIA.spGetClientesPareto` (`20_…`) | Botón **Siguientes 20** en Pareto (append hasta recorrer todos) |
 
-Script: `database/17_dashboard_detalles_y_kpis.sql` + `18_spGetMotivoSinVentaDetalle.sql` (**ya aplicados** en Engrama/TAMIA).
+Script: `database/17_dashboard_detalles_y_kpis.sql` + `18_spGetMotivoSinVentaDetalle.sql` + `20_spGetClientesPareto.sql` (**ya aplicados** en Engrama/TAMIA).
 
 ### Forma de datos
 

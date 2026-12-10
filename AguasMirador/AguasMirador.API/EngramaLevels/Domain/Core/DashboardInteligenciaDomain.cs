@@ -228,6 +228,34 @@ namespace AguasMirador.API.EngramaLevels.Domain.Core
 		}
 
 		/// <inheritdoc />
+		public async Task<Response<IEnumerable<ClientesCrecimientoRow>>> GetClientesPareto(DtoGetClientesPareto postModel)
+		{
+			try
+			{
+				var busqueda = string.IsNullOrWhiteSpace(postModel.vchBusqueda)
+					? null
+					: postModel.vchBusqueda.Trim();
+				var model = new spGetClientesPareto.Request
+				{
+					iIdEmpresa = EmpresaOrDefault(postModel.iIdEmpresa),
+					dtFechaInicio = ToSqlDate(postModel.dtFechaInicio),
+					dtFechaFin = ToSqlDate(postModel.dtFechaFin),
+					iIdRuta = postModel.iIdRuta,
+					iIdVendedor = postModel.iIdVendedor,
+					iOffset = postModel.iOffset < 0 ? 0 : postModel.iOffset,
+					iPageSize = postModel.iPageSize <= 0 ? 20 : postModel.iPageSize,
+					vchBusqueda = busqueda
+				};
+				var result = await repository.spGetClientesPareto(model);
+				return responseHelper.Validacion<spGetClientesPareto.Result, ClientesCrecimientoRow>(result);
+			}
+			catch (Exception ex)
+			{
+				return Response<IEnumerable<ClientesCrecimientoRow>>.BadResult(ex.Message, new List<ClientesCrecimientoRow>());
+			}
+		}
+
+		/// <inheritdoc />
 		public async Task<Response<IEnumerable<ResumenOperativoMedioDia>>> GetResumenOperativo(DtoGetResumenOperativo postModel)
 		{
 			try

@@ -559,6 +559,7 @@ public sealed class MockDashboardService
                     vchColorAccent = "#F27A1A"
                 }
             ],
+            iTotalPareto = 20,
             ParetoTop20 =
             [
                 new() { vchCliente = "Comedor Industrial Norte", vchSegmento = "Comedor", vchZona = "Norte", vchVendedor = "Juan Pérez", mVentaPeriodo = 28400, dcPctParticipacion = 9.9m, iDiasSinCompra = 1, vchEstado = "Activo" },

@@ -196,6 +196,25 @@ namespace AguasMirador.API.EngramaLevels.Infrastructure.Repository
 		}
 
 		/// <inheritdoc />
+		public async Task<IEnumerable<spGetClientesPareto.Result>> spGetClientesPareto(
+			spGetClientesPareto.Request model)
+		{
+			var respuesta = await _managerHelper
+				.GetAllAsync<spGetClientesPareto.Result, spGetClientesPareto.Request>(
+					model, connectionString: null, shema: SchemaTamia);
+
+			if (respuesta.Ok)
+			{
+				return respuesta.Data;
+			}
+
+			return new List<spGetClientesPareto.Result>
+			{
+				new() { bResult = false, vchMessage = respuesta.Msg }
+			};
+		}
+
+		/// <inheritdoc />
 		public async Task<IEnumerable<spGetResumenOperativoMedioDia.Result>> spGetResumenOperativoMedioDia(
 			spGetResumenOperativoMedioDia.Request model)
 		{

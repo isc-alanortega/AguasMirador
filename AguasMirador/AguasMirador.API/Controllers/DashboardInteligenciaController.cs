@@ -159,6 +159,21 @@ namespace AguasMirador.API.Controllers
 		}
 
 		/// <summary>
+		/// Pareto paginado (20 en 20). Route: api/DashboardInteligencia/PostGetClientesPareto.
+		/// </summary>
+		[HttpPost("PostGetClientesPareto")]
+		public async Task<IActionResult> PostGetClientesPareto([FromBody] DtoGetClientesPareto postModel)
+		{
+			var result = await domain.GetClientesPareto(postModel);
+			if (result.IsSuccess)
+			{
+				return Ok(result);
+			}
+
+			return BadRequest(result);
+		}
+
+		/// <summary>
 		/// Copiloto MCP — resumen operativo de mediodía.
 		/// </summary>
 		[HttpPost("PostGetResumenOperativo")]

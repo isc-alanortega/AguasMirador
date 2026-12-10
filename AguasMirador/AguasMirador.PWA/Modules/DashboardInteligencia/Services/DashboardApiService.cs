@@ -562,22 +562,23 @@ public sealed class DashboardApiService
         foreach (var f in filas.Where(x => x.vchTipoRegistro == "KPI"))
         {
             data.Kpis.Add(MapearKpiCliente(f));
+            // ACTIVOS = clientes con venta; total para paginar Pareto de 20 en 20.
+            if (string.Equals(f.vchClave, "ACTIVOS", StringComparison.OrdinalIgnoreCase))
+            {
+                data.iTotalPareto = f.iEntero;
+            }
         }
 
-        foreach (var f in filas.Where(x => x.vchTipoRegistro == "PARETO").OrderByDescending(x => x.mValor))
+        // Primera página Pareto vía SP paginado (incluye iIdCliente y total RESUMEN).
+        var (pagina0, totalPareto) = await GetClientesParetoPageAsync(filtro, offset: 0, pageSize: 20, busqueda: null, ct: ct);
+        data.ParetoTop20 = pagina0.ToList();
+        if (totalPareto > 0)
         {
-            data.ParetoTop20.Add(new ClienteCrecimientoMock
-            {
-                iIdCliente = f.iIdEntidad,
-                vchCliente = f.vchEtiqueta,
-                vchSegmento = f.vchSegmento,
-                vchZona = f.vchZona,
-                vchVendedor = f.vchVendedor,
-                mVentaPeriodo = f.mValor,
-                dcPctParticipacion = f.dcValor,
-                iDiasSinCompra = f.iEntero,
-                vchEstado = string.IsNullOrWhiteSpace(f.vchEstado) ? "Activo" : f.vchEstado
-            });
+            data.iTotalPareto = totalPareto;
+        }
+        else if (data.iTotalPareto <= 0)
+        {
+            data.iTotalPareto = data.ParetoTop20.Count;
         }
 
         foreach (var f in filas.Where(x => x.vchTipoRegistro == "SEGMENTO").OrderByDescending(x => x.mValor))
@@ -632,6 +633,59 @@ public sealed class DashboardApiService
 
         return data;
     }
+
+    /// <summary>
+    /// Página del ranking Pareto (mismo orden por venta). Opcional <paramref name="busqueda"/> por nombre.
+    /// </summary>
+    public async Task<(IReadOnlyList<ClienteCrecimientoMock> Filas, int Total)> GetClientesParetoPageAsync(
+        FiltroDashboardMock filtro,
+        int offset,
+        int pageSize = 20,
+        string? busqueda = null,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        var baseDto = ADto(filtro);
+        var dto = new DtoGetClientesPareto
+        {
+            iIdEmpresa = baseDto.iIdEmpresa,
+            dtFechaInicio = baseDto.dtFechaInicio,
+            dtFechaFin = baseDto.dtFechaFin,
+            iIdRuta = baseDto.iIdRuta,
+            iIdVendedor = baseDto.iIdVendedor,
+            iOffset = offset < 0 ? 0 : offset,
+            iPageSize = pageSize <= 0 ? 20 : pageSize,
+            vchBusqueda = busqueda?.Trim() ?? string.Empty
+        };
+
+        var msg = await _main.PostGetClientesPareto(dto);
+        Notificar(msg);
+
+        var filas = _main.LstClientesPareto;
+        var total = filas.FirstOrDefault(x => x.vchTipoRegistro == "RESUMEN")?.iEntero ?? 0;
+        var pagina = filas
+            .Where(x => x.vchTipoRegistro == "PARETO")
+            .OrderByDescending(x => x.mValor)
+            .ThenBy(x => x.iIdEntidad)
+            .Select(MapearClientePareto)
+            .ToList();
+
+        return (pagina, total);
+    }
+
+    /// <summary>Mapea una fila PARETO del SP a modelo de tabla.</summary>
+    private static ClienteCrecimientoMock MapearClientePareto(ClientesCrecimientoRow f) => new()
+    {
+        iIdCliente = f.iIdEntidad,
+        vchCliente = f.vchEtiqueta,
+        vchSegmento = f.vchSegmento,
+        vchZona = f.vchZona,
+        vchVendedor = f.vchVendedor,
+        mVentaPeriodo = f.mValor,
+        dcPctParticipacion = f.dcValor,
+        iDiasSinCompra = f.iEntero,
+        vchEstado = string.IsNullOrWhiteSpace(f.vchEstado) ? "Activo" : f.vchEstado
+    };
 
     /// <summary>
     /// Tab 5 — sin AnalisisIACache poblado se devuelve vacío (evita mostrar demo como si fuera real).

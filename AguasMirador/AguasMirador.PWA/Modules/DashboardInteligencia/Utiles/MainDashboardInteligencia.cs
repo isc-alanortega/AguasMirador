@@ -161,5 +161,20 @@ namespace AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
             UltimoMensaje = validacion;
             return validacion;
         }
+
+        /// <summary>Filas del último PostGetClientesPareto (RESUMEN + PARETO).</summary>
+        public IList<ClientesCrecimientoRow> LstClientesPareto { get; private set; } = new List<ClientesCrecimientoRow>();
+
+        /// <summary>Pareto paginado — api/DashboardInteligencia/PostGetClientesPareto.</summary>
+        public async Task<SeverityMessage> PostGetClientesPareto(DtoGetClientesPareto filtro)
+        {
+            var apiUrl = url + "/PostGetClientesPareto";
+            var response = await _httpService.Post<DtoGetClientesPareto, Response<List<ClientesCrecimientoRow>>>(apiUrl, filtro);
+            LstClientesPareto = new List<ClientesCrecimientoRow>();
+            var validacion = _validaServicioService.ValidadionServicio(response,
+                onSuccess: data => LstClientesPareto = data.ToList());
+            UltimoMensaje = validacion;
+            return validacion;
+        }
     }
 }

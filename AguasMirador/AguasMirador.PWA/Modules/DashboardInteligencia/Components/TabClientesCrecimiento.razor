@@ -40,13 +40,36 @@ else if (_data is not null)
                         <MudText Typo="Typo.h6" Class="mb-0">Pareto — top clientes</MudText>
                         <MetricInfoButton Titulo="Pareto" Texto="@DashboardMetricHelp.ParetoClientes" />
                     </div>
-                    @if (_data.ParetoTop20.Count == 0)
+                    <MudAutocomplete T="ClienteCrecimientoMock"
+                                     Label="Buscar cliente por nombre"
+                                     Placeholder="Escribe al menos 4 letras…"
+                                     Variant="Variant.Outlined"
+                                     Dense="true"
+                                     Clearable="true"
+                                     CoerceText="false"
+                                     ResetValueOnEmptyText="true"
+                                     MinCharacters="4"
+                                     DebounceInterval="300"
+                                     MaxItems="20"
+                                     SearchFunc="BuscarClientesAutocompleteAsync"
+                                     ToStringFunc="@(c => c?.vchCliente ?? string.Empty)"
+                                     ValueChanged="OnClienteAutocompleteSeleccionado"
+                                     TextChanged="OnTextoBusquedaCambiado"
+                                     AdornmentIcon="@Icons.Material.Rounded.Search"
+                                     Adornment="Adornment.Start"
+                                     Class="mb-3"
+                                     HelperText="@(_buscando ? "Buscando…" : (_modoBusqueda ? $"{_totalBusqueda} coincidencia(s)" : "Autocompletado desde 4 caracteres"))" />
+                    @if (!_modoBusqueda && _data.ParetoTop20.Count == 0)
                     {
                         <MudText Typo="Typo.body2" Class="mud-text-secondary">Sin ventas de clientes en este periodo.</MudText>
                     }
+                    else if (_modoBusqueda && ParetoVisible.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Ningún cliente coincide con “@_textoBusqueda”.</MudText>
+                    }
                     else
                     {
-                        <MudTable Items="_data.ParetoTop20" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm"
+                        <MudTable Items="ParetoVisible" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm"
                                   T="ClienteCrecimientoMock" OnRowClick="@(args => AbrirClienteAsync(args.Item))"
                                   RowStyle="cursor:pointer;">
                             <HeaderContent>
@@ -67,13 +90,35 @@ else if (_data is not null)
                                 <MudTd>@context.dcPctParticipacion.ToString("0.0")%</MudTd>
                             </RowTemplate>
                             <FooterContent>
-                                <MudTd><b>Total top @_data.ParetoTop20.Count</b></MudTd>
+                                <MudTd><b>Mostrando @ParetoVisible.Count de @ParetoTotalVisible</b></MudTd>
                                 <MudTd></MudTd>
                                 <MudTd></MudTd>
-                                <MudTd><b>$@_data.ParetoTop20.Sum(x => x.mVentaPeriodo).ToString("N0")</b></MudTd>
-                                <MudTd><b>@_data.ParetoTop20.Sum(x => x.dcPctParticipacion).ToString("0.0")%</b></MudTd>
+                                <MudTd><b>$@ParetoVisible.Sum(x => x.mVentaPeriodo).ToString("N0")</b></MudTd>
+                                <MudTd><b>@ParetoVisible.Sum(x => x.dcPctParticipacion).ToString("0.0")%</b></MudTd>
                             </FooterContent>
                         </MudTable>
+                        <div class="d-flex align-center justify-space-between flex-wrap gap-2 mt-3">
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                @(_modoBusqueda
+                                    ? "Resultados filtrados por nombre · orden por venta."
+                                    : "Orden por venta del periodo (mayor a menor).")
+                            </MudText>
+                            @if (!_modoBusqueda && _data.ParetoTop20.Count < _data.iTotalPareto)
+                            {
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                           Disabled="_cargandoMas" OnClick="CargarMasParetoAsync">
+                                    @if (_cargandoMas)
+                                    {
+                                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                                    }
+                                    Siguientes 20
+                                </MudButton>
+                            }
+                            else if (!_modoBusqueda && _data.iTotalPareto > 0)
+                            {
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">Todos los clientes listados.</MudText>
+                            }
+                        </div>
                     }
                 </MudPaper>
             </MudItem>

@@ -9,7 +9,7 @@
     <DialogContent>
         <MudPaper Class="pa-3 mb-3" Elevation="0" Style="background: rgba(242,122,26,.06); border-radius: 12px;">
             <MudGrid Spacing="2" AlignItems="Center">
-                <MudItem xs="12" sm="6" md="4">
+                <MudItem xs="12" sm="7" md="5">
                     <MudDatePicker Label="Día a consultar"
                                    Date="_diaSeleccionado"
                                    DateChanged="OnDiaChanged"
@@ -21,17 +21,7 @@
                                    Editable="true"
                                    Placeholder="Todo el periodo" />
                 </MudItem>
-                <MudItem xs="12" sm="6" md="3">
-                    <MudSelect T="string" Label="Agrupar promedio" Value="_agrupacion" ValueChanged="OnAgrupacionChanged"
-                               Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
-                               Disabled="_diaSeleccionado.HasValue">
-                        <MudSelectItem Value="@("DIA")">Día</MudSelectItem>
-                        <MudSelectItem Value="@("SEMANA")">Semana</MudSelectItem>
-                        <MudSelectItem Value="@("MES")">Mes</MudSelectItem>
-                        <MudSelectItem Value="@("ANIO")">Año</MudSelectItem>
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="12" md="5" Class="d-flex align-center justify-md-end gap-2 flex-wrap">
+                <MudItem xs="12" sm="5" md="7" Class="d-flex align-center justify-md-end gap-2 flex-wrap">
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">
                         @(_diaSeleccionado.HasValue
                             ? $"Vista del {_diaSeleccionado:dd/MM/yyyy}"
@@ -113,33 +103,12 @@
                     </MudTable>
                 }
             }
-            else
-            {
-                <MudText Typo="Typo.subtitle2" Class="mb-2">Serie / promedio</MudText>
-                <MudTable Items="_serie" Dense="true" Hover="true" Class="mb-4">
-                    <HeaderContent>
-                        <MudTh>Periodo</MudTh>
-                        <MudTh>Pedidos</MudTh>
-                        <MudTh>Venta</MudTh>
-                        <MudTh>Promedio</MudTh>
-                    </HeaderContent>
-                    <RowTemplate>
-                        <MudTd>@context.vchEtiqueta</MudTd>
-                        <MudTd>@context.iEntero</MudTd>
-                        <MudTd>$@context.mImporte.ToString("N0")</MudTd>
-                        <MudTd>$@context.dcPromedio.ToString("N0")</MudTd>
-                    </RowTemplate>
-                    <FooterContent>
-                        <MudTd><b>Total</b></MudTd>
-                        <MudTd><b>@_serie.Sum(x => x.iEntero)</b></MudTd>
-                        <MudTd><b>$@_serie.Sum(x => x.mImporte).ToString("N0")</b></MudTd>
-                        <MudTd><b>@(_serie.Sum(x => x.iEntero) == 0 ? "$0" : ("$" + (_serie.Sum(x => x.mImporte) / _serie.Sum(x => x.iEntero)).ToString("N0")))</b></MudTd>
-                    </FooterContent>
-                </MudTable>
-            }
 
+            @* Una sola tabla: 1 pedido/día hace redundante Serie+Pedidos. Clic abre ticket. *@
             <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-2">
-                <MudText Typo="Typo.subtitle2" Class="mb-0">Pedidos realizados</MudText>
+                <MudText Typo="Typo.subtitle2" Class="mb-0">
+                    @(_diaSeleccionado.HasValue ? "Pedido del día" : "Historial de pedidos")
+                </MudText>
                 <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary" Class="ma-0">
                     @_pedidosLista.Count pedidos
                 </MudChip>
@@ -189,15 +158,12 @@
     [Parameter] public string vchCliente { get; set; } = string.Empty;
 
     private DateTime? _diaSeleccionado;
-    private string _agrupacion = "DIA";
     private bool _cargando = true;
     private string? _error;
     private decimal _venta;
     private decimal _unidades;
     private int _pedidos;
-    private decimal _promedio;
     private int _productosDistintos;
-    private List<DashboardDetalleRow> _serie = new();
     private List<DashboardDetalleRow> _pedidosLista = new();
     private List<DashboardDetalleRow> _productos = new();
 
@@ -213,12 +179,6 @@
     private async Task LimpiarDiaAsync()
     {
         _diaSeleccionado = null;
-        await CargarAsync();
-    }
-
-    private async Task OnAgrupacionChanged(string value)
-    {
-        _agrupacion = value;
         await CargarAsync();
     }
 
@@ -240,14 +200,14 @@
                 : Filtro.vchEtiquetaPeriodo
         };
 
-        var filas = await ApiService.GetClienteDetalleAsync(filtroConsulta, iIdCliente, _agrupacion);
+        // Agrupación DIA: 1 pedido/día; la UI ya no muestra Serie/promedio aparte.
+        var filas = await ApiService.GetClienteDetalleAsync(filtroConsulta, iIdCliente, "DIA");
         var resumen = filas.FirstOrDefault(f => f.vchTipoRegistro == "RESUMEN");
         if (resumen is null && filas.Count == 0)
         {
             _error = _diaSeleccionado.HasValue
                 ? $"Sin actividad el {_diaSeleccionado:dd/MM/yyyy}."
                 : "Sin historial para este cliente en el periodo.";
-            _serie = new();
             _pedidosLista = new();
             _productos = new();
             _venta = 0;
@@ -260,13 +220,12 @@
             _venta = resumen?.mImporte ?? 0;
             _unidades = resumen?.dcUnidades ?? 0;
             _pedidos = resumen?.iEntero ?? 0;
-            _promedio = resumen?.dcPromedio ?? 0;
             if (!string.IsNullOrWhiteSpace(resumen?.vchEtiqueta))
             {
                 vchCliente = resumen!.vchEtiqueta;
             }
 
-            _serie = filas.Where(f => f.vchTipoRegistro == "SERIE").ToList();
+            // Cronológico (más reciente primero) — una fila = un día/pedido.
             _pedidosLista = filas
                 .Where(f => f.vchTipoRegistro == "PEDIDO")
                 .OrderByDescending(f => f.dtFecha)

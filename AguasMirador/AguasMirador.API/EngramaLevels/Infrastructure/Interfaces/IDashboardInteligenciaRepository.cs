@@ -16,6 +16,7 @@ namespace AguasMirador.API.EngramaLevels.Infrastructure.Interfaces
 		Task<IEnumerable<spGetPedidoTicket.Result>> spGetPedidoTicket(spGetPedidoTicket.Request model);
 		Task<IEnumerable<spGetClienteDetalle.Result>> spGetClienteDetalle(spGetClienteDetalle.Request model);
 		Task<IEnumerable<spGetMotivoSinVentaDetalle.Result>> spGetMotivoSinVentaDetalle(spGetMotivoSinVentaDetalle.Request model);
+		Task<IEnumerable<spGetClientesPareto.Result>> spGetClientesPareto(spGetClientesPareto.Request model);
 		Task<IEnumerable<spGetResumenOperativoMedioDia.Result>> spGetResumenOperativoMedioDia(spGetResumenOperativoMedioDia.Request model);
 		Task<IEnumerable<spGetAnalisisIACache.Result>> spGetAnalisisIACache(spGetAnalisisIACache.Request model);
 		Task<spSaveAnalisisIACache.Result> spSaveAnalisisIACache(spSaveAnalisisIACache.Request model);
