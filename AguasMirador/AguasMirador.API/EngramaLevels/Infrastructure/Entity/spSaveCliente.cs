@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for AMIA.spSaveCliente — upsert de Cliente espejo Handy; resuelve zona/categoría por id Handy.
+	/// Entity for TAIMA.spSaveCliente — upsert de Cliente espejo Handy; resuelve zona/categoría por id Handy.
 	/// </summary>
 	public class spSaveCliente
 	{

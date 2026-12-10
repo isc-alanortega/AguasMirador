@@ -27,9 +27,11 @@ builder.Services.AddScoped<IDashboardInteligenciaRepository, DashboardInteligenc
 builder.Services.AddScoped<IHandySyncDomain, HandySyncDomain>();
 builder.Services.AddScoped<IHandySyncRepository, HandySyncRepository>();
 builder.Services.AddSingleton<HandySyncLock>();
+builder.Services.AddSingleton<HandySyncWorkQueue>();
 builder.Services.AddHttpClient(HandyApiClient.HttpClientName, client =>
 {
-	client.Timeout = TimeSpan.FromMinutes(5);
+	// Backfill de ~11k pedidos + páginas Handy puede superar 5 min.
+	client.Timeout = TimeSpan.FromMinutes(30);
 });
 builder.Services.AddScoped<HandyApiClient>();
 builder.Services.AddScoped<IHandySyncOrchestrator, HandySyncOrchestrator>();

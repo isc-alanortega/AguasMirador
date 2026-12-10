@@ -6,7 +6,7 @@ using AguasMirador.Share.Objects.HandySync;
 namespace AguasMirador.API.Services.Handy;
 
 /// <summary>
-/// Orquesta la sincronización Handy → AMIA (HTTP a Handy + upserts vía <c>IHandySyncRepository</c>).
+/// Orquesta la sincronización Handy → TAIMA (HTTP a Handy + upserts vía <c>IHandySyncRepository</c>).
 /// </summary>
 public interface IHandySyncOrchestrator
 {

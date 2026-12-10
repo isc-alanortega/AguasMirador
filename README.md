@@ -5,6 +5,6 @@ Plataforma administrativa SaaS conectada a Handy API v2 con IA predictiva anti-m
 ## Estructura del Proyecto (Ecosistema Engrama)
 
 - `AguasMirador/AguasMirador.Share`: Contratos (`Objects` y `DtoModels`).
-- `AguasMirador/AguasMirador.API`: Backend Clean Architecture Engrama (Esquema SQL `[AMIA]`, puerto `5320`).
+- `AguasMirador/AguasMirador.API`: Backend Clean Architecture Engrama (Esquema SQL `[TAIMA]`, puerto `5320`).
 - `AguasMirador/AguasMirador.PWA`: Portal Administrativo Backoffice (puerto `5321`).
 

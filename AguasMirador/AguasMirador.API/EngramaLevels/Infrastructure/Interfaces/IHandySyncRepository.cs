@@ -3,7 +3,7 @@ using AguasMirador.API.EngramaLevels.Infrastructure.Entity;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Interfaces
 {
 	/// <summary>
-	/// Contrato de acceso a los SPs AMIA de la sincronización Handy (config, upserts espejo y control de ejecución).
+	/// Contrato de acceso a los SPs TAIMA de la sincronización Handy (config, upserts espejo y control de ejecución).
 	/// </summary>
 	public interface IHandySyncRepository
 	{
@@ -54,6 +54,9 @@ namespace AguasMirador.API.EngramaLevels.Infrastructure.Interfaces
 
 		/// <summary>Upsert de categoría de producto espejo Handy.</summary>
 		Task<spSaveCategoriaProducto.Result> spSaveCategoriaProducto(spSaveCategoriaProducto.Request model);
+
+		/// <summary>Upsert de atributos locales del producto (sabor, presentación, litros).</summary>
+		Task<spSaveProductoAtributo.Result> spSaveProductoAtributo(spSaveProductoAtributo.Request model);
 
 		/// <summary>Abre una ejecución de sync por recurso.</summary>
 		Task<spSaveSyncEjecucionStart.Result> spSaveSyncEjecucionStart(spSaveSyncEjecucionStart.Request model);

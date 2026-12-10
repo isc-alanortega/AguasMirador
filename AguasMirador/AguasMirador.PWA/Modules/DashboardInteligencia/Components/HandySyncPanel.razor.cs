@@ -12,7 +12,7 @@ namespace AguasMirador.PWA.Modules.DashboardInteligencia.Components;
 /// Panel de sincronización Handy: API key, auto-sync, backfill y disparo de sync inmediata.
 /// Los mensajes de la API se muestran con <c>ShowSnake</c> (hereda de EngramaComponent).
 /// </summary>
-public partial class HandySyncPanel : EngramaComponent
+public partial class HandySyncPanel : EngramaComponent, IDisposable
 {
     /// <summary>Main* de Handy creado en Index (mismo patrón que MainTest).</summary>
     [Parameter, EditorRequired]
@@ -24,13 +24,16 @@ public partial class HandySyncPanel : EngramaComponent
 
     private string _apiKey = string.Empty;
     private bool _autoSync = true;
-    private int _backfillDias = 90;
+    private int _backfillDias = 400;
     private bool _cargandoEstado;
     private bool _guardando;
     private bool _sincronizando;
     private bool _fullBackfillEnCurso;
+    private bool _pollActivo;
+    private CancellationTokenSource? _pollCts;
 
-    private bool Ocupado => _cargandoEstado || _guardando || _sincronizando;
+    private bool Ocupado => _cargandoEstado || _guardando || _sincronizando
+        || (Handy.Estado?.bSyncEnCurso ?? false);
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
@@ -40,12 +43,19 @@ public partial class HandySyncPanel : EngramaComponent
         {
             ShowSnake(await Handy.PostGetEstado());
             AplicarEstado();
+            if (Handy.Estado?.bSyncEnCurso == true)
+            {
+                StartPollingEstado();
+            }
         }
         finally
         {
             _cargandoEstado = false;
         }
     }
+
+    /// <summary>Detiene el polling al destruir el componente.</summary>
+    public void Dispose() => StopPollingEstado();
 
     /// <summary>Copia auto-sync y backfill del estado del servidor a los controles del formulario.</summary>
     private void AplicarEstado()
@@ -83,11 +93,13 @@ public partial class HandySyncPanel : EngramaComponent
 
             var result = await Handy.PostSaveApiKey(model);
             ShowSnake(result);
-            if (result.bResult)
+            // ValidadionServicio pone bResult=true también en Warning; solo limpiar en Success real.
+            if (result.Severity == SeverityTag.Success)
             {
                 // El secreto no debe quedar en memoria del formulario
                 _apiKey = string.Empty;
-                ShowSnake(await Handy.PostGetEstado());
+                // Refresca estado sin snackbar vacío/ruido (PostGetEstado suele venir sin Message)
+                await Handy.PostGetEstado();
                 AplicarEstado();
             }
         }
@@ -106,24 +118,114 @@ public partial class HandySyncPanel : EngramaComponent
             var result = await Handy.PostSyncNow(fullBackfill);
             ShowSnake(result);
 
-            // En éxito el mensaje útil viaja en el resultado de la sync (la validación suele venir vacía)
             if (result.bResult && string.IsNullOrWhiteSpace(result.vchMessage) && Handy.UltimoResultado is { } r)
             {
                 ShowSnake(new SeverityMessage(true, r.vchMessage, SeverityTag.Info));
             }
 
-            // Refresca conteos y última sync aun si hubo errores parciales
             await Handy.PostGetEstado();
+            AplicarEstado();
 
-            if (result.bResult)
+            // La API encola y responde al instante; el worker sigue en background.
+            if (result.bResult || Handy.Estado?.bSyncEnCurso == true)
             {
-                await OnSincronizado.InvokeAsync();
+                StartPollingEstado();
             }
         }
         finally
         {
             _sincronizando = false;
             _fullBackfillEnCurso = false;
+        }
+    }
+
+    private async Task RefrescarEstadoAsync()
+    {
+        _cargandoEstado = true;
+        try
+        {
+            await Handy.PostGetEstado();
+            AplicarEstado();
+            StateHasChanged();
+        }
+        finally
+        {
+            _cargandoEstado = false;
+        }
+    }
+
+    private void StartPollingEstado()
+    {
+        if (_pollActivo)
+        {
+            return;
+        }
+
+        _pollActivo = true;
+        _pollCts = new CancellationTokenSource();
+        var ct = _pollCts.Token;
+        _ = PollEstadoLoopAsync(ct);
+    }
+
+    private void StopPollingEstado()
+    {
+        _pollActivo = false;
+        try
+        {
+            _pollCts?.Cancel();
+        }
+        catch
+        {
+            // ignore
+        }
+
+        _pollCts?.Dispose();
+        _pollCts = null;
+    }
+
+    private async Task PollEstadoLoopAsync(CancellationToken ct)
+    {
+        var prevPedidos = Handy.Estado?.iPedidos ?? 0;
+        try
+        {
+            // Hasta ~40 min de polling (backfill largo)
+            for (var i = 0; i < 80 && !ct.IsCancellationRequested; i++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(30), ct);
+                await Handy.PostGetEstado();
+                AplicarEstado();
+                await InvokeAsync(StateHasChanged);
+
+                var enCurso = Handy.Estado?.bSyncEnCurso == true;
+                var pedidos = Handy.Estado?.iPedidos ?? 0;
+                if (!enCurso)
+                {
+                    if (pedidos > prevPedidos)
+                    {
+                        ShowSnake(new SeverityMessage(true,
+                            $"Sync terminada. Pedidos en TAIMA: {pedidos}.",
+                            SeverityTag.Success));
+                        await OnSincronizado.InvokeAsync();
+                    }
+                    else
+                    {
+                        ShowSnake(new SeverityMessage(true,
+                            $"Sync terminada. Pedidos: {pedidos}, clientes: {Handy.Estado?.iClientes ?? 0}.",
+                            SeverityTag.Info));
+                        await OnSincronizado.InvokeAsync();
+                    }
+
+                    break;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // dispose / navegación
+        }
+        finally
+        {
+            _pollActivo = false;
         }
     }
 }

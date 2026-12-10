@@ -1,7 +1,7 @@
 namespace AguasMirador.Share.Objects.DashboardInteligencia
 {
 	/// <summary>
-	/// Fila tipada de <c>AMIA.spGetDashboardEstadoGeneral</c>
+	/// Fila tipada de <c>TAIMA.spGetDashboardEstadoGeneral</c>
 	/// (<c>vchTipoRegistro</c>: KPI | SERIE | RUTA | ALERTA).
 	/// </summary>
 	public class DashboardEstadoGeneralRow

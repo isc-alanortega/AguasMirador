@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for AMIA.spGetCfgParametro — lee vchValor de una clave (bResult = 0 si la clave no existe).
+	/// Entity for TAIMA.spGetCfgParametro — lee vchValor de una clave (bResult = 0 si la clave no existe).
 	/// </summary>
 	public class spGetCfgParametro
 	{

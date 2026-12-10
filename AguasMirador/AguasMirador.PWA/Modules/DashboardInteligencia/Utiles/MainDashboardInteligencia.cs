@@ -8,7 +8,7 @@ using AguasMirador.Share.Objects.DashboardInteligencia;
 namespace AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
 {
     /// <summary>
-    /// Main* del dashboard AMIA: llama a <c>api/DashboardInteligencia/Post*</c> y conserva
+    /// Main* del dashboard TAIMA: llama a <c>api/DashboardInteligencia/Post*</c> y conserva
     /// el último resultado y el último <see cref="SeverityMessage"/> por consulta.
     /// </summary>
     public class MainDashboardInteligencia

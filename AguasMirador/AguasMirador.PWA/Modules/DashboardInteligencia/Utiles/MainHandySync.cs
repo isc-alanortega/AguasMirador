@@ -41,6 +41,17 @@ namespace AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
             var model = new DtoGetHandySyncEstado { iIdEmpresa = iIdEmpresa };
 
             var response = await _httpService.Post<DtoGetHandySyncEstado, Response<HandySyncEstado>>(apiUrl, model);
+
+            // Evita snackbar ilegible (HttpResponseMessage.ToString) cuando no hay envelope Engrama.
+            if (!response.Success)
+            {
+                var msg = !string.IsNullOrWhiteSpace(response.Response?.Message)
+                    ? response.Response.Message
+                    : "No se pudo contactar la API (¿está corriendo en http://localhost:5320?).";
+                UltimoMensaje = new SeverityMessage(false, msg, SeverityTag.Error);
+                return UltimoMensaje;
+            }
+
             var validacion = _validaServicioService.ValidadionServicio(response,
                 onSuccess: data => Estado = data);
 
@@ -54,6 +65,16 @@ namespace AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
             var apiUrl = url + "/PostSaveApiKey";
 
             var response = await _httpService.Post<DtoSaveHandyApiKey, Response<HandyApiKeyInfo>>(apiUrl, model);
+
+            // Si HTTP 400, ValidadionServicio muestra HttpResponseMessage.ToString() (ilegible).
+            // Preferir el Message del envelope Engrama cuando exista.
+            if (!response.Success && response.Response is not null
+                && !string.IsNullOrWhiteSpace(response.Response.Message))
+            {
+                UltimoMensaje = new SeverityMessage(false, response.Response.Message, SeverityTag.Error);
+                return UltimoMensaje;
+            }
+
             var validacion = _validaServicioService.ValidadionServicio(response,
                 onSuccess: data =>
                 {
@@ -70,8 +91,8 @@ namespace AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
         }
 
         /// <summary>
-        /// api/HandySync/PostSyncNow — dispara sync inmediata.
-        /// <paramref name="bFullBackfill"/> = true fuerza re-sync completo desde la ventana de backfill.
+        /// api/HandySync/PostSyncNow — encola sync en segundo plano (la API responde al instante).
+        /// <paramref name="bFullBackfill"/> = true pide backfill (reanuda desde cursor si ya avanzó).
         /// </summary>
         public async Task<SeverityMessage> PostSyncNow(bool bFullBackfill, int iIdEmpresa = 1)
         {
@@ -79,8 +100,25 @@ namespace AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
             var model = new DtoSyncHandyNow { iIdEmpresa = iIdEmpresa, bFullBackfill = bFullBackfill };
 
             var response = await _httpService.Post<DtoSyncHandyNow, Response<HandySyncResultado>>(apiUrl, model);
+
+            if (!response.Success)
+            {
+                var msg = !string.IsNullOrWhiteSpace(response.Response?.Message)
+                    ? response.Response.Message
+                    : "No se pudo encolar la sincronización Handy.";
+                UltimoMensaje = new SeverityMessage(false, msg, SeverityTag.Error);
+                return UltimoMensaje;
+            }
+
             var validacion = _validaServicioService.ValidadionServicio(response,
                 onSuccess: data => UltimoResultado = data);
+
+            // Preferir el Message del envelope (texto de "encolada en segundo plano")
+            if (validacion.bResult && !string.IsNullOrWhiteSpace(response.Response?.Message))
+            {
+                UltimoMensaje = new SeverityMessage(true, response.Response.Message, SeverityTag.Info);
+                return UltimoMensaje;
+            }
 
             UltimoMensaje = validacion;
             return validacion;

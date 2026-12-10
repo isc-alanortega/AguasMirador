@@ -3,7 +3,7 @@ using AguasMirador.API.EngramaLevels.Infrastructure.Entity;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Interfaces
 {
 	/// <summary>
-	/// Contrato de acceso a SPs del esquema AMIA para Dashboard / IA / Sync.
+	/// Contrato de acceso a SPs del esquema TAIMA para Dashboard / IA / Sync.
 	/// </summary>
 	public interface IDashboardInteligenciaRepository
 	{

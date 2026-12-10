@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for AMIA.spSaveSyncEjecucionStart — abre un registro de ejecución de sync por recurso.
+	/// Entity for TAIMA.spSaveSyncEjecucionStart — abre un registro de ejecución de sync por recurso.
 	/// </summary>
 	public class spSaveSyncEjecucionStart
 	{

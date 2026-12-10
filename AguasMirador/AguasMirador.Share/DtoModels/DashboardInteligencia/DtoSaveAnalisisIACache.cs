@@ -1,7 +1,7 @@
 namespace AguasMirador.Share.DtoModels.DashboardInteligencia
 {
 	/// <summary>
-	/// Persistencia de análisis LLM + hallazgos TVP (<c>AMIA.spSaveAnalisisIACache</c>).
+	/// Persistencia de análisis LLM + hallazgos TVP (<c>TAIMA.spSaveAnalisisIACache</c>).
 	/// </summary>
 	public class DtoSaveAnalisisIACache
 	{
@@ -24,13 +24,13 @@ namespace AguasMirador.Share.DtoModels.DashboardInteligencia
 		public DateTime dtExpiracionUtc { get; set; }
 
 		/// <summary>
-		/// Filas para TVP <c>AMIA.DTIaHallazgo</c> (@Hallazgos). Nunca null en Domain.
+		/// Filas para TVP <c>TAIMA.DTIaHallazgo</c> (@Hallazgos). Nunca null en Domain.
 		/// </summary>
 		public IEnumerable<DTIaHallazgo> Hallazgos { get; set; } = new List<DTIaHallazgo>();
 	}
 
 	/// <summary>
-	/// Espejo Share de <c>AMIA.DTIaHallazgo</c> (mismas columnas que Infrastructure).
+	/// Espejo Share de <c>TAIMA.DTIaHallazgo</c> (mismas columnas que Infrastructure).
 	/// </summary>
 	public class DTIaHallazgo
 	{

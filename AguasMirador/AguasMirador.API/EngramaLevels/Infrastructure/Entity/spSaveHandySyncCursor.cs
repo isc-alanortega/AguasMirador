@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for AMIA.spSaveHandySyncCursor — upsert checkpoint del Worker Handy.
+	/// Entity for TAIMA.spSaveHandySyncCursor — upsert checkpoint del Worker Handy.
 	/// </summary>
 	public class spSaveHandySyncCursor
 	{

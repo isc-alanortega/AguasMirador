@@ -7,12 +7,12 @@ using AguasMirador.API.EngramaLevels.Infrastructure.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Repository
 {
 	/// <summary>
-	/// Repositorio Engrama para SPs del esquema AMIA (Dashboard, IA, Sync Handy).
+	/// Repositorio Engrama para SPs del esquema TAIMA (Dashboard, IA, Sync Handy).
 	/// </summary>
 	public class DashboardInteligenciaRepository : IDashboardInteligenciaRepository
 	{
-		/// <summary>Esquema SQL Server donde viven tablas/SPs/UDTTs AMIA.</summary>
-		private const string SchemaAmia = "AMIA";
+		/// <summary>Esquema SQL Server donde viven tablas/SPs/UDTTs TAIMA.</summary>
+		private const string SchemaTaima = "TAIMA";
 
 		private readonly IDapperManagerHelper _managerHelper;
 
@@ -30,7 +30,7 @@ namespace AguasMirador.API.EngramaLevels.Infrastructure.Repository
 		{
 			var respuesta = await _managerHelper
 				.GetAllAsync<spGetDashboardEstadoGeneral.Result, spGetDashboardEstadoGeneral.Request>(
-					model, connectionString: null, shema: SchemaAmia);
+					model, connectionString: null, shema: SchemaTaima);
 
 			if (respuesta.Ok)
 			{
@@ -49,7 +49,7 @@ namespace AguasMirador.API.EngramaLevels.Infrastructure.Repository
 		{
 			var respuesta = await _managerHelper
 				.GetAllAsync<spGetMetricasMercadoYMerma.Result, spGetMetricasMercadoYMerma.Request>(
-					model, connectionString: null, shema: SchemaAmia);
+					model, connectionString: null, shema: SchemaTaima);
 
 			if (respuesta.Ok)
 			{
@@ -68,7 +68,7 @@ namespace AguasMirador.API.EngramaLevels.Infrastructure.Repository
 		{
 			var respuesta = await _managerHelper
 				.GetAllAsync<spGetDesempenoVendedoresRutas.Result, spGetDesempenoVendedoresRutas.Request>(
-					model, connectionString: null, shema: SchemaAmia);
+					model, connectionString: null, shema: SchemaTaima);
 
 			if (respuesta.Ok)
 			{
@@ -87,7 +87,7 @@ namespace AguasMirador.API.EngramaLevels.Infrastructure.Repository
 		{
 			var respuesta = await _managerHelper
 				.GetAllAsync<spGetResumenOperativoMedioDia.Result, spGetResumenOperativoMedioDia.Request>(
-					model, connectionString: null, shema: SchemaAmia);
+					model, connectionString: null, shema: SchemaTaima);
 
 			if (respuesta.Ok)
 			{
@@ -106,7 +106,7 @@ namespace AguasMirador.API.EngramaLevels.Infrastructure.Repository
 		{
 			var respuesta = await _managerHelper
 				.GetAllAsync<spGetAnalisisIACache.Result, spGetAnalisisIACache.Request>(
-					model, connectionString: null, shema: SchemaAmia);
+					model, connectionString: null, shema: SchemaTaima);
 
 			if (respuesta.Ok)
 			{
@@ -125,7 +125,7 @@ namespace AguasMirador.API.EngramaLevels.Infrastructure.Repository
 			// TVP @Hallazgos → GetWithListAsync (1 fila con iIdAnalisisIACache)
 			var result = await _managerHelper
 				.GetWithListAsync<spSaveAnalisisIACache.Result, spSaveAnalisisIACache.Request>(
-					model, connectionString: null, shema: SchemaAmia);
+					model, connectionString: null, shema: SchemaTaima);
 
 			if (result.Ok)
 			{
@@ -144,7 +144,7 @@ namespace AguasMirador.API.EngramaLevels.Infrastructure.Repository
 		{
 			var result = await _managerHelper
 				.GetAsync<spSaveHandySyncCursor.Result, spSaveHandySyncCursor.Request>(
-					model, connectionString: null, shema: SchemaAmia);
+					model, connectionString: null, shema: SchemaTaima);
 
 			if (result.Ok)
 			{

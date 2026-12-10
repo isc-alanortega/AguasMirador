@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for AMIA.spSaveRuta — upsert de Ruta (jornada) espejo Handy; resuelve usuario por id Handy.
+	/// Entity for TAIMA.spSaveRuta — upsert de Ruta (jornada) espejo Handy; resuelve usuario por id Handy.
 	/// </summary>
 	public class spSaveRuta
 	{

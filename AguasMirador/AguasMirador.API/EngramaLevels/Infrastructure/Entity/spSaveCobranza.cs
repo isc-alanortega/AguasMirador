@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for AMIA.spSaveCobranza — upsert de Cobranza espejo Handy; resuelve cliente/usuario.
+	/// Entity for TAIMA.spSaveCobranza — upsert de Cobranza espejo Handy; resuelve cliente/usuario.
 	/// </summary>
 	public class spSaveCobranza
 	{

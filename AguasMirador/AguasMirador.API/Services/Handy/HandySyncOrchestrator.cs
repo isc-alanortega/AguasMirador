@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 using EngramaCoreStandar.Results;
 
@@ -12,7 +13,7 @@ using AguasMirador.Share.Objects.HandySync;
 namespace AguasMirador.API.Services.Handy;
 
 /// <summary>
-/// Orquesta polling Handy v2 → upserts AMIA (maestros + pedidos + cobranza + visitas + rutas).
+/// Orquesta polling Handy v2 → upserts TAIMA (maestros + pedidos/merma + cobranza + visitas + rutas).
 /// </summary>
 public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 {
@@ -52,7 +53,7 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 		try
 		{
 			var empresa = request.iIdEmpresa <= 0 ? 1 : request.iIdEmpresa;
-			var token = await GetCfgAsync(empresa, "HANDY_BEARER_TOKEN");
+			var token = HandyApiClient.NormalizeBearerToken(await GetCfgAsync(empresa, "HANDY_BEARER_TOKEN"));
 			if (string.IsNullOrWhiteSpace(token))
 			{
 				return Response<HandySyncResultado>.BadResult(
@@ -66,23 +67,108 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 				baseUrl = "https://hub.handy.la/api/v2";
 			}
 
-			var backfillDays = 90;
+			var backfillDays = 365;
 			var rawDays = await GetCfgAsync(empresa, "HANDY_BACKFILL_DAYS");
 			if (int.TryParse(rawDays, out var parsed) && parsed > 0)
 			{
-				backfillDays = parsed;
+				backfillDays = Math.Min(parsed, 730);
 			}
 
 			var detalle = new StringBuilder();
 			var counters = new SyncCounters();
 
-			// 1) Catálogos maestros (ventana amplia = backfill de altas/actualizaciones)
-			var masterStart = DateTime.UtcNow.AddYears(-10);
-			var masterEnd = DateTime.UtcNow.AddMinutes(5);
-			await RunResourceAsync(empresa, "user", async () =>
+			// 1) Catálogos (sin filtro de fecha: el inventario completo)
+			var mastersOk = true;
+			mastersOk &= await RunResourceAsync(empresa, "zone", async () =>
 			{
-				var list = await _handy.FetchAllAsync(baseUrl, token, "user", "users",
-					MasterQuery(masterStart, masterEnd), ct);
+				var list = await _handy.FetchAllAsync(baseUrl, token, "zone", "zones", CatalogQuery(), ct);
+				var upserts = 0;
+				foreach (var z in list)
+				{
+					var id = GetLong(z, "id");
+					if (id <= 0) continue;
+					var r = await _repo.spSaveZona(new spSaveZona.Request
+					{
+						iIdEmpresa = empresa,
+						biIdHandy = id,
+						vchDescripcion = FirstNonEmpty(GetString(z, "description"), GetString(z, "name")),
+						bEnabled = GetBool(z, "enabled", true)
+					});
+					if (r.bResult) upserts++;
+				}
+
+				return (list.Count, upserts, 0, $"{list.Count} leídos / {upserts} upsert");
+			}, detalle, counters, ct);
+
+			mastersOk &= await RunResourceAsync(empresa, "category", async () =>
+			{
+				// /category en Handy = categorías de cliente (Restaurantes, Hotel…)
+				var list = await _handy.FetchAllAsync(baseUrl, token, "category", "categories", CatalogQuery(), ct);
+				var upserts = 0;
+				foreach (var c in list)
+				{
+					var id = GetLong(c, "id");
+					if (id <= 0) continue;
+					var r = await _repo.spSaveCategoriaCliente(new spSaveCategoriaCliente.Request
+					{
+						iIdEmpresa = empresa,
+						biIdHandy = id,
+						vchDescripcion = GetString(c, "description"),
+						bEnabled = GetBool(c, "enabled", true)
+					});
+					if (r.bResult) upserts++;
+				}
+
+				return (list.Count, upserts, 0, $"{list.Count} leídos / {upserts} upsert");
+			}, detalle, counters, ct);
+
+			mastersOk &= await RunResourceAsync(empresa, "productCategory", async () =>
+			{
+				var list = await _handy.FetchAllAsync(baseUrl, token, "productCategory", "productCategories", CatalogQuery(), ct);
+				var upserts = 0;
+				foreach (var c in list)
+				{
+					var id = GetLong(c, "id");
+					if (id <= 0) continue;
+					var r = await _repo.spSaveCategoriaProducto(new spSaveCategoriaProducto.Request
+					{
+						iIdEmpresa = empresa,
+						biIdHandy = id,
+						vchDescripcion = GetString(c, "description"),
+						bEnabled = GetBool(c, "enabled", true)
+					});
+					if (r.bResult) upserts++;
+				}
+
+				return (list.Count, upserts, 0, $"{list.Count} leídos / {upserts} upsert");
+			}, detalle, counters, ct);
+
+			mastersOk &= await RunResourceAsync(empresa, "returnReason", async () =>
+			{
+				var list = await _handy.FetchAllAsync(baseUrl, token, "returnReason", "returnReasons", CatalogQuery(), ct);
+				var upserts = 0;
+				foreach (var m in list)
+				{
+					var id = GetLong(m, "id");
+					if (id <= 0) continue;
+					var desc = GetString(m, "description");
+					var r = await _repo.spSaveMotivoDevolucion(new spSaveMotivoDevolucion.Request
+					{
+						iIdEmpresa = empresa,
+						biIdHandy = id,
+						vchDescripcion = desc,
+						vchTipo = InferReturnType(desc),
+						bEnabled = GetBool(m, "enabled", true)
+					});
+					if (r.bResult) upserts++;
+				}
+
+				return (list.Count, upserts, 0, $"{list.Count} leídos / {upserts} upsert");
+			}, detalle, counters, ct);
+
+			mastersOk &= await RunResourceAsync(empresa, "user", async () =>
+			{
+				var list = await _handy.FetchAllAsync(baseUrl, token, "user", "users", CatalogQuery(), ct);
 				var upserts = 0;
 				foreach (var u in list)
 				{
@@ -104,43 +190,71 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 				return (list.Count, upserts, 0, $"{list.Count} leídos / {upserts} upsert");
 			}, detalle, counters, ct);
 
-			await RunResourceAsync(empresa, "product", async () =>
+			mastersOk &= await RunResourceAsync(empresa, "product", async () =>
 			{
-				var list = await _handy.FetchAllAsync(baseUrl, token, "product", "products",
-					MasterQuery(masterStart, masterEnd), ct);
+				var list = await _handy.FetchAllAsync(baseUrl, token, "product", "products", CatalogQuery(), ct);
 				var upserts = 0;
 				foreach (var p in list)
 				{
 					var id = GetLong(p, "id");
 					if (id <= 0) continue;
+
+					var famId = GetNestedLong(p, "family", "id");
+					if (famId > 0)
+					{
+						await _repo.spSaveFamiliaProducto(new spSaveFamiliaProducto.Request
+						{
+							iIdEmpresa = empresa,
+							biIdHandy = famId,
+							vchDescripcion = GetNestedString(p, "family", "description"),
+							bEnabled = true
+						});
+					}
+
+					var catId = GetNestedLong(p, "category", "id");
+					if (catId > 0)
+					{
+						await _repo.spSaveCategoriaProducto(new spSaveCategoriaProducto.Request
+						{
+							iIdEmpresa = empresa,
+							biIdHandy = catId,
+							vchDescripcion = GetNestedString(p, "category", "description"),
+							bEnabled = true
+						});
+					}
+
+					var codigo = GetString(p, "code");
+					var desc = GetString(p, "description");
 					var r = await _repo.spSaveProducto(new spSaveProducto.Request
 					{
 						iIdEmpresa = empresa,
 						biIdHandy = id,
-						vchCodigo = GetString(p, "code"),
-						vchDescripcion = GetString(p, "description"),
-						biIdHandyCat = GetNestedLong(p, "category", "id"),
-						biIdHandyFam = GetNestedLong(p, "family", "id"),
+						vchCodigo = codigo,
+						vchDescripcion = desc,
+						biIdHandyCat = catId,
+						biIdHandyFam = famId,
 						bEnabled = GetBool(p, "enabled", true),
 						bDeleted = GetBool(p, "deleted", false)
 					});
-					if (r.bResult) upserts++;
+					if (r.bResult)
+					{
+						upserts++;
+						await TrySaveProductoAtributoAsync(empresa, r.iIdProducto, codigo, desc);
+					}
 				}
 
 				return (list.Count, upserts, 0, $"{list.Count} leídos / {upserts} upsert");
 			}, detalle, counters, ct);
 
-			await RunResourceAsync(empresa, "customer", async () =>
+			mastersOk &= await RunResourceAsync(empresa, "customer", async () =>
 			{
-				var list = await _handy.FetchAllAsync(baseUrl, token, "customer", "customers",
-					MasterQuery(masterStart, masterEnd), ct);
+				var list = await _handy.FetchAllAsync(baseUrl, token, "customer", "customers", CatalogQuery(), ct);
 				var upserts = 0;
 				foreach (var c in list)
 				{
 					var id = GetLong(c, "id");
 					if (id <= 0) continue;
 
-					// Zona / categoría embebidas: upsert rápido antes del cliente
 					var zonaId = GetNestedLong(c, "zone", "id");
 					if (zonaId > 0)
 					{
@@ -180,7 +294,7 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 						dcLongitud = GetDecimal(c, "longitude"),
 						biIdHandyZona = zonaId,
 						biIdHandyCategoria = catId,
-						mLimiteCredito = GetDecimal(c, "creditLimit"),
+						mLimiteCredito = GetDecimal(c, "creditLimit") != 0 ? GetDecimal(c, "creditLimit") : GetDecimal(c, "credit"),
 						iDiasCredito = GetInt(c, "creditDays"),
 						bProspecto = GetBool(c, "isProspect", false) || GetBool(c, "prospect", false),
 						bEnabled = GetBool(c, "enabled", true),
@@ -193,13 +307,27 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 				return (list.Count, upserts, 0, $"{list.Count} leídos / {upserts} upsert");
 			}, detalle, counters, ct);
 
-			// 2) Ventana operativa (pedidos / cobranza / visitas / rutas)
-			var (winStart, winEnd) = await ResolveWindowAsync(empresa, "salesOrder", backfillDays, request.bFullBackfill);
-			await SyncSalesOrdersAsync(empresa, baseUrl, token, winStart, winEnd, detalle, counters, ct);
-			await AdvanceCursorAsync(empresa, "salesOrder", winEnd);
+			if (!mastersOk)
+			{
+				detalle.AppendLine("Abortado: falló un catálogo maestro (revisar format=json / token).");
+				return Response<HandySyncResultado>.BadResult(
+					"Sincronización abortada: error en catálogos Handy.",
+					new HandySyncResultado
+					{
+						iRecursosOk = counters.Ok,
+						iRecursosError = counters.Err,
+						dtFinUtc = DateTime.UtcNow,
+						vchMessage = "Error en maestros",
+						vchDetalle = detalle.ToString()
+					});
+			}
+
+			// 2) Operativos (ventanas; full backfill en trozos de 7 días para no perder cursor)
+			var salesOk = await SyncSalesOrdersWindowedAsync(
+				empresa, baseUrl, token, backfillDays, request.bFullBackfill, detalle, counters, ct);
 
 			var (payStart, payEnd) = await ResolveWindowAsync(empresa, "paymentLog", backfillDays, request.bFullBackfill);
-			await RunResourceAsync(empresa, "paymentLog", async () =>
+			var payOk = await RunResourceAsync(empresa, "paymentLog", async () =>
 			{
 				var list = await _handy.FetchAllAsync(baseUrl, token, "paymentLog", "paymentLogs",
 					DateQuery(payStart, payEnd, "dateCreated"), ct);
@@ -229,10 +357,10 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 
 				return (list.Count, upserts, 0, $"{list.Count} leídos / {upserts} upsert");
 			}, detalle, counters, ct);
-			await AdvanceCursorAsync(empresa, "paymentLog", payEnd);
+			if (payOk) await AdvanceCursorAsync(empresa, "paymentLog", payEnd);
 
 			var (visStart, visEnd) = await ResolveWindowAsync(empresa, "visit", backfillDays, request.bFullBackfill);
-			await RunResourceAsync(empresa, "visit", async () =>
+			var visOk = await RunResourceAsync(empresa, "visit", async () =>
 			{
 				var list = await _handy.FetchAllAsync(baseUrl, token, "visit", "visits",
 					DateQuery(visStart, visEnd, "start"), ct);
@@ -285,10 +413,10 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 
 				return (list.Count, upserts, 0, $"{list.Count} leídos / {upserts} upsert");
 			}, detalle, counters, ct);
-			await AdvanceCursorAsync(empresa, "visit", visEnd);
+			if (visOk) await AdvanceCursorAsync(empresa, "visit", visEnd);
 
 			var (routeStart, routeEnd) = await ResolveWindowAsync(empresa, "route", backfillDays, request.bFullBackfill);
-			await RunResourceAsync(empresa, "route", async () =>
+			var routeOk = await RunResourceAsync(empresa, "route", async () =>
 			{
 				var list = await _handy.FetchAllAsync(baseUrl, token, "route", "routes",
 					DateQuery(routeStart, routeEnd, "dateCreated"), ct);
@@ -297,20 +425,36 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 				{
 					var id = GetLong(rt, "id");
 					if (id <= 0) continue;
+
+					var userId = GetNestedLong(rt, "user", "id");
+					if (userId <= 0) userId = GetNestedLong(rt, "createdBy", "id");
+					if (userId > 0)
+					{
+						// Asegura repartidor/vendedor antes de la ruta
+						await _repo.spSaveUsuario(new spSaveUsuario.Request
+						{
+							iIdEmpresa = empresa,
+							biIdHandy = userId,
+							vchNombre = FirstNonEmpty(
+								GetNestedString(rt, "user", "name"),
+								GetNestedString(rt, "createdBy", "name")),
+							vchRol = "Usuario móvil",
+							bEnabled = true
+						});
+					}
+
 					var apertura = GetDate(rt, "mobileDateCreated") ?? GetDate(rt, "dateCreated");
 					var r = await _repo.spSaveRuta(new spSaveRuta.Request
 					{
 						iIdEmpresa = empresa,
 						biIdHandy = id,
-						biIdHandyUsuario = GetNestedLong(rt, "user", "id") != 0
-							? GetNestedLong(rt, "user", "id")
-							: GetNestedLong(rt, "createdBy", "id"),
+						biIdHandyUsuario = userId,
 						dtFechaNegocio = apertura?.Date,
 						dtAperturaUtc = apertura,
 						dtTerminadaUsuarioUtc = GetDate(rt, "dateFinishedByUser"),
 						dtCierreUtc = GetDate(rt, "dateClosed"),
-						bCerrada = GetBool(rt, "closed", false),
-						bCancelada = GetBool(rt, "cancelled", false) || GetBool(rt, "canceled", false),
+						bCerrada = GetBool(rt, "closed", false) || GetDate(rt, "dateClosed").HasValue,
+						bCancelada = GetBool(rt, "canceled", false) || GetBool(rt, "cancelled", false),
 						bDeleted = GetBool(rt, "deleted", false)
 					});
 					if (r.bResult) upserts++;
@@ -318,7 +462,7 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 
 				return (list.Count, upserts, 0, $"{list.Count} leídos / {upserts} upsert");
 			}, detalle, counters, ct);
-			await AdvanceCursorAsync(empresa, "route", routeEnd);
+			if (routeOk) await AdvanceCursorAsync(empresa, "route", routeEnd);
 
 			var resultado = new HandySyncResultado
 			{
@@ -329,7 +473,7 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 				vchDetalle = detalle.ToString()
 			};
 
-			if (counters.Ok == 0 && counters.Err > 0)
+			if (!salesOk || counters.Err > 0 && counters.Ok == 0)
 			{
 				return Response<HandySyncResultado>.BadResult(resultado.vchMessage, resultado);
 			}
@@ -356,116 +500,198 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 		}
 	}
 
-	private async Task SyncSalesOrdersAsync(
+	/// <summary>
+	/// Sincroniza pedidos por ventanas de 7 días en backfill (avanza cursor por tramo) o una sola ventana incremental.
+	/// </summary>
+	private async Task<bool> SyncSalesOrdersWindowedAsync(
 		int empresa,
 		string baseUrl,
 		string token,
-		DateTime winStart,
-		DateTime winEnd,
+		int backfillDays,
+		bool forceFull,
 		StringBuilder detalle,
 		SyncCounters counters,
 		CancellationToken ct)
 	{
-		await RunResourceAsync(empresa, "salesOrder", async () =>
+		var (winStart, winEnd) = await ResolveWindowAsync(empresa, "salesOrder", backfillDays, forceFull);
+		// Siempre trocea ventanas largas (evita timeout/cancelación a mitad de un año de pedidos).
+		var totalDays = Math.Max(1, (int)Math.Ceiling((winEnd - winStart).TotalDays));
+		var sliceDays = totalDays > 7 ? 7 : totalDays;
+		var cursor = winStart;
+		var allOk = true;
+
+		while (cursor < winEnd)
 		{
-			var list = await _handy.FetchAllAsync(baseUrl, token, "salesOrder", "salesOrders",
-				DateQuery(winStart, winEnd, "dateCreated"), ct);
-			var upserts = 0;
-			var errors = 0;
-			foreach (var so in list)
+			var sliceEnd = cursor.AddDays(sliceDays);
+			if (sliceEnd > winEnd) sliceEnd = winEnd;
+
+			var sliceLabel = $"{cursor:yyyy-MM-dd}..{sliceEnd:yyyy-MM-dd}";
+			var ok = await RunResourceAsync(empresa, "salesOrder", async () =>
 			{
-				var id = GetLong(so, "id");
-				if (id <= 0) continue;
-
-				var items = new List<DTPedidoDetalle>();
-				if (so.TryGetProperty("items", out var itemsEl) && itemsEl.ValueKind == JsonValueKind.Array)
+				var list = await _handy.FetchAllAsync(baseUrl, token, "salesOrder", "salesOrders",
+					DateQuery(cursor, sliceEnd, "dateCreated"), ct);
+				var upserts = 0;
+				var errors = 0;
+				foreach (var so in list)
 				{
-					foreach (var it in itemsEl.EnumerateArray())
+					if (await UpsertSalesOrderAsync(empresa, so)) upserts++;
+					else errors++;
+				}
+
+				return (list.Count, upserts, errors, $"[{sliceLabel}] {list.Count} leídos / {upserts} upsert / {errors} err");
+			}, detalle, counters, ct);
+
+			if (!ok)
+			{
+				allOk = false;
+				break;
+			}
+
+			await AdvanceCursorAsync(empresa, "salesOrder", sliceEnd);
+			cursor = sliceEnd;
+		}
+
+		return allOk;
+	}
+
+	/// <summary>Persiste un pedido Handy + detalle (motivos merma/devolución y productos embebidos).</summary>
+	private async Task<bool> UpsertSalesOrderAsync(int empresa, JsonElement so)
+	{
+		var id = GetLong(so, "id");
+		if (id <= 0) return false;
+
+		var items = new List<DTPedidoDetalle>();
+		if (so.TryGetProperty("items", out var itemsEl) && itemsEl.ValueKind == JsonValueKind.Array)
+		{
+			foreach (var it in itemsEl.EnumerateArray())
+			{
+				var isReturn = GetBool(it, "isReturn", false);
+				var motivoHandyId = GetNestedLong(it, "returnReason", "id");
+				var motivoLocalId = 0;
+				if (motivoHandyId > 0)
+				{
+					var tipo = InferReturnType(GetNestedString(it, "returnReason", "description"));
+					var mr = await _repo.spSaveMotivoDevolucion(new spSaveMotivoDevolucion.Request
 					{
-						var isReturn = GetBool(it, "isReturn", false);
-						var motivoId = GetNestedLong(it, "returnReason", "id");
-						if (motivoId > 0)
-						{
-							var tipo = InferReturnType(GetNestedString(it, "returnReason", "description"));
-							await _repo.spSaveMotivoDevolucion(new spSaveMotivoDevolucion.Request
-							{
-								iIdEmpresa = empresa,
-								biIdHandy = motivoId,
-								vchDescripcion = GetNestedString(it, "returnReason", "description"),
-								vchTipo = tipo,
-								bEnabled = true
-							});
-						}
+						iIdEmpresa = empresa,
+						biIdHandy = motivoHandyId,
+						vchDescripcion = GetNestedString(it, "returnReason", "description"),
+						vchTipo = tipo,
+						bEnabled = true
+					});
+					if (mr.bResult) motivoLocalId = mr.iIdMotivoDevolucion;
+				}
 
-						items.Add(new DTPedidoDetalle
+				var prodId = GetNestedLong(it, "product", "id");
+				if (prodId > 0)
+				{
+					var famId = GetNestedLong(GetNested(it, "product"), "family", "id");
+					if (famId > 0)
+					{
+						await _repo.spSaveFamiliaProducto(new spSaveFamiliaProducto.Request
 						{
-							biIdHandyItem = GetLong(it, "id"),
-							iIdProducto = 0,
-							vchProductoCodigo = GetNestedString(it, "product", "code"),
-							dcCantidad = GetDecimal(it, "quantity"),
-							dcCantidadEntregada = GetDecimal(it, "delivered"),
-							mPrecio = GetDecimal(it, "price"),
-							mDescuento = GetDecimal(it, "discount"),
-							mTotal = GetDecimal(it, "total"),
-							bDevolucion = isReturn,
-							iIdMotivoDevolucion = 0 // SP resuelve por biIdHandy del motivo vía iId si ya mapeamos; dejamos 0 y descripción local
+							iIdEmpresa = empresa,
+							biIdHandy = famId,
+							vchDescripcion = GetNestedString(GetNested(it, "product"), "family", "description"),
+							bEnabled = true
 						});
+					}
 
-						// Asegurar producto embebido
-						var prodId = GetNestedLong(it, "product", "id");
-						if (prodId > 0)
-						{
-							await _repo.spSaveProducto(new spSaveProducto.Request
-							{
-								iIdEmpresa = empresa,
-								biIdHandy = prodId,
-								vchCodigo = GetNestedString(it, "product", "code"),
-								vchDescripcion = GetNestedString(it, "product", "description"),
-								biIdHandyCat = GetNestedLong(GetNested(it, "product"), "category", "id"),
-								biIdHandyFam = GetNestedLong(GetNested(it, "product"), "family", "id"),
-								bEnabled = true
-							});
-						}
+					var codigo = GetNestedString(it, "product", "code");
+					var desc = GetNestedString(it, "product", "description");
+					var pr = await _repo.spSaveProducto(new spSaveProducto.Request
+					{
+						iIdEmpresa = empresa,
+						biIdHandy = prodId,
+						vchCodigo = codigo,
+						vchDescripcion = desc,
+						biIdHandyCat = GetNestedLong(GetNested(it, "product"), "category", "id"),
+						biIdHandyFam = famId,
+						bEnabled = true
+					});
+					if (pr.bResult)
+					{
+						await TrySaveProductoAtributoAsync(empresa, pr.iIdProducto, codigo, desc);
 					}
 				}
 
-				var salesType = FirstNonEmpty(
-					GetString(so, "salesType"),
-					GetNestedString(so, "salesType", "name"),
-					InferSalesType(so, items));
-
-				var r = await _repo.spSavePedido(new spSavePedido.Request
+				items.Add(new DTPedidoDetalle
 				{
-					iIdEmpresa = empresa,
-					biIdHandy = id,
-					vchExternalId = GetString(so, "externalId"),
-					biIdHandyCliente = GetNestedLong(so, "customer", "id"),
-					vchClienteCodigo = GetNestedString(so, "customer", "code"),
-					biIdHandyUsuario = GetNestedLong(so, "createdBy", "id"),
-					biIdHandyRuta = GetNestedLong(so, "route", "id"),
-					vchTipoVenta = salesType,
-					vchEstatusOperativo = FirstNonEmpty(GetString(so, "prettyOperativeStatus"), GetString(so, "operativeStatus")),
-					vchTipoPagoRuta = GetString(so, "routeSalePaymentType"),
-					mTotal = GetDecimal(so, "totalSales") != 0 ? GetDecimal(so, "totalSales") : items.Sum(x => x.mTotal),
-					dcLatitud = GetDecimal(so, "latitude"),
-					dcLongitud = GetDecimal(so, "longitude"),
-					bCapturadoEnSitio = GetBool(so, "tookInPlace", false),
-					dtCapturaUtc = GetDate(so, "mobileDateCreated") ?? GetDate(so, "dateCreated"),
-					dtServidorUtc = GetDate(so, "dateCreated"),
-					dtEntregaProgramada = GetDate(so, "scheduledDateForDelivery")?.Date,
-					bDeleted = GetBool(so, "deleted", false),
-					Detalle = items
+					biIdHandyItem = GetLong(it, "id"),
+					iIdProducto = 0,
+					vchProductoCodigo = GetNestedString(it, "product", "code"),
+					dcCantidad = GetDecimal(it, "quantity"),
+					dcCantidadEntregada = GetDecimal(it, "delivered"),
+					mPrecio = GetDecimal(it, "price"),
+					mDescuento = GetDecimal(it, "discount"),
+					mTotal = GetDecimal(it, "total"),
+					bDevolucion = isReturn,
+					iIdMotivoDevolucion = motivoLocalId
 				});
-
-				if (r.bResult) upserts++;
-				else errors++;
 			}
+		}
 
-			return (list.Count, upserts, errors, $"{list.Count} leídos / {upserts} upsert / {errors} err");
-		}, detalle, counters, ct);
+		var salesType = FirstNonEmpty(
+			GetString(so, "salesType"),
+			GetNestedString(so, "salesType", "name"),
+			InferSalesType(so, items));
+
+		var r = await _repo.spSavePedido(new spSavePedido.Request
+		{
+			iIdEmpresa = empresa,
+			biIdHandy = id,
+			vchExternalId = GetString(so, "externalId"),
+			biIdHandyCliente = GetNestedLong(so, "customer", "id"),
+			vchClienteCodigo = GetNestedString(so, "customer", "code"),
+			biIdHandyUsuario = GetNestedLong(so, "createdBy", "id"),
+			biIdHandyRuta = GetNestedLong(so, "route", "id"),
+			vchTipoVenta = salesType,
+			vchEstatusOperativo = FirstNonEmpty(GetString(so, "prettyOperativeStatus"), GetString(so, "operativeStatus")),
+			vchTipoPagoRuta = GetString(so, "routeSalePaymentType"),
+			mTotal = GetDecimal(so, "totalSales") != 0 ? GetDecimal(so, "totalSales") : items.Sum(x => x.mTotal),
+			dcLatitud = GetDecimal(so, "latitude"),
+			dcLongitud = GetDecimal(so, "longitude"),
+			bCapturadoEnSitio = GetBool(so, "tookInPlace", false),
+			dtCapturaUtc = GetDate(so, "mobileDateCreated") ?? GetDate(so, "dateCreated"),
+			dtServidorUtc = GetDate(so, "dateCreated"),
+			dtEntregaProgramada = GetDate(so, "scheduledDateForDelivery")?.Date,
+			bDeleted = GetBool(so, "deleted", false),
+			Detalle = items
+		});
+
+		return r.bResult;
 	}
 
-	private async Task RunResourceAsync(
+	/// <summary>
+	/// Infere litros/sabor desde código/descripción Handy (Handy no expone litros) y los guarda en ProductoAtributo.
+	/// </summary>
+	private async Task TrySaveProductoAtributoAsync(int empresa, int iIdProducto, string codigo, string descripcion)
+	{
+		if (iIdProducto <= 0) return;
+		var (litros, presentacion, sabor) = InferProductoAtributos(codigo, descripcion);
+		if (litros <= 0 && string.IsNullOrWhiteSpace(sabor)) return;
+
+		try
+		{
+			await _repo.spSaveProductoAtributo(new spSaveProductoAtributo.Request
+			{
+				iIdEmpresa = empresa,
+				iIdProducto = iIdProducto,
+				vchSabor = sabor,
+				vchPresentacion = presentacion,
+				dcLitrosPorUnidad = litros,
+				bTemporada = false
+			});
+		}
+		catch (Exception ex)
+		{
+			// SP puede no existir aún si no se aplicó 06_*; no tumba el sync.
+			_logger.LogWarning(ex, "No se pudo guardar ProductoAtributo para iIdProducto={Id}", iIdProducto);
+		}
+	}
+
+	/// <summary>Ejecuta un recurso y registra SyncEjecucion; retorna false si hubo excepción o errores de upsert.</summary>
+	private async Task<bool> RunResourceAsync(
 		int empresa,
 		string recurso,
 		Func<Task<(int leidos, int upserts, int errores, string msg)>> work,
@@ -493,8 +719,14 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 				bOk = errores == 0
 			});
 			detalle.AppendLine($"{recurso}: {msg}");
-			if (errores == 0) counters.Ok++;
-			else counters.Err++;
+			if (errores == 0)
+			{
+				counters.Ok++;
+				return true;
+			}
+
+			counters.Err++;
+			return false;
 		}
 		catch (Exception ex)
 		{
@@ -510,6 +742,7 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 			});
 			detalle.AppendLine($"{recurso}: ERROR {ex.Message}");
 			counters.Err++;
+			return false;
 		}
 	}
 
@@ -524,23 +757,29 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 		int empresa, string recurso, int backfillDays, bool forceFull)
 	{
 		var end = DateTime.UtcNow.AddMinutes(2);
-		if (forceFull)
-		{
-			return (end.AddDays(-backfillDays), end);
-		}
-
-		// Cursor: reutiliza SyncCursor vía spSaveHandySyncCursor solo al avanzar;
-		// para leer, consultamos estado Cfg + heurística: si no hay cursor, backfill.
+		var intendedStart = end.AddDays(-backfillDays);
 		var cursorKey = $"HANDY_CURSOR_{recurso.ToUpperInvariant()}";
 		var raw = await GetCfgAsync(empresa, cursorKey);
-		if (DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var cursor)
-			&& cursor > DateTime.Parse("2000-01-01"))
+		var hasCursor = DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var cursor)
+			&& cursor > DateTime.Parse("2000-01-01");
+
+		if (forceFull)
 		{
-			// Solape de 15 min para no perder bordes
+			// Reanuda backfill a medias (p. ej. cancelación previa) si el cursor ya avanzó dentro de la ventana.
+			if (hasCursor && cursor > intendedStart && cursor < end.AddMinutes(-5))
+			{
+				return (cursor, end);
+			}
+
+			return (intendedStart, end);
+		}
+
+		if (hasCursor)
+		{
 			return (cursor.AddMinutes(-15), end);
 		}
 
-		return (end.AddDays(-backfillDays), end);
+		return (intendedStart, end);
 	}
 
 	private async Task AdvanceCursorAsync(int empresa, string recurso, DateTime endUtc)
@@ -576,16 +815,13 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 		return r.bResult ? (r.vchValor ?? string.Empty) : string.Empty;
 	}
 
-	private static Dictionary<string, string?> MasterQuery(DateTime start, DateTime end) => new()
+	/// <summary>Query de catálogo completo (sin filtro de fechas).</summary>
+	private static Dictionary<string, string?> CatalogQuery() => new()
 	{
-		["start"] = HandyApiClient.FormatHandyDate(start),
-		["end"] = HandyApiClient.FormatHandyDate(end),
 		["page"] = "1",
 		["max"] = "100",
 		["order"] = "asc",
-		["sort"] = "dateCreated",
-		["filterWithDate"] = "lastUpdated",
-		["enabled"] = "true"
+		["sort"] = "id"
 	};
 
 	private static Dictionary<string, string?> DateQuery(DateTime start, DateTime end, string filterWithDate) => new()
@@ -618,12 +854,47 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 	private static string InferReturnType(string description)
 	{
 		var d = (description ?? string.Empty).ToLowerInvariant();
-		if (d.Contains("merma") || d.Contains("ullage") || d.Contains("caduc") || d.Contains("descomp"))
+		if (d.Contains("merma") || d.Contains("ullage") || d.Contains("caduc")
+			|| d.Contains("descomp") || d.Contains("roto") || d.Contains("dañ") || d.Contains("danad")
+			|| d.Contains("derram") || d.Contains("quebr"))
 		{
 			return "ullage";
 		}
 
 		return "return";
+	}
+
+	/// <summary>Extrae litros, presentación y sabor desde textos Handy (ej. "Agua Jamaica 1L").</summary>
+	internal static (decimal litros, string presentacion, string sabor) InferProductoAtributos(string codigo, string descripcion)
+	{
+		var text = $"{codigo} {descripcion}";
+		decimal litros = 0;
+		var presentacion = string.Empty;
+
+		var ml = Regex.Match(text, @"(\d+(?:[.,]\d+)?)\s*ml\b", RegexOptions.IgnoreCase);
+		if (ml.Success
+			&& decimal.TryParse(ml.Groups[1].Value.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out var mlVal))
+		{
+			litros = mlVal / 1000m;
+			presentacion = $"{ml.Groups[1].Value} ml";
+		}
+		else
+		{
+			var lt = Regex.Match(text, @"(\d+(?:[.,]\d+)?)\s*l(?:itro)?s?\b", RegexOptions.IgnoreCase);
+			if (lt.Success
+				&& decimal.TryParse(lt.Groups[1].Value.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out var ltVal))
+			{
+				litros = ltVal;
+				presentacion = $"{lt.Groups[1].Value} L";
+			}
+		}
+
+		var sabor = descripcion ?? string.Empty;
+		sabor = Regex.Replace(sabor, @"^\s*agua\s+", "", RegexOptions.IgnoreCase).Trim();
+		sabor = Regex.Replace(sabor, @"\b\d+(?:[.,]\d+)?\s*(?:ml|l(?:itro)?s?)\b", "", RegexOptions.IgnoreCase).Trim();
+		if (sabor.Length > 80) sabor = sabor[..80];
+
+		return (litros, presentacion, sabor);
 	}
 
 	private static string NormalizePaymentType(string raw, string nested)

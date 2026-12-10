@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for AMIA.spSaveResultadoVisita — upsert de resultado de visita espejo Handy (bEfectivo = visita con venta).
+	/// Entity for TAIMA.spSaveResultadoVisita — upsert de resultado de visita espejo Handy (bEfectivo = visita con venta).
 	/// </summary>
 	public class spSaveResultadoVisita
 	{

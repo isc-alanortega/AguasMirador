@@ -15,7 +15,8 @@ builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
 
-var url = "https://localhost:7196/";
+// Misma URL que AguasMirador.API launchSettings (http://localhost:5320).
+var url = "http://localhost:5320/";
 
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(url) });
 

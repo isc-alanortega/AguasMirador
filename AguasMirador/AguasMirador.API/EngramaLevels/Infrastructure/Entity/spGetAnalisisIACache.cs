@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for AMIA.spGetAnalisisIACache — caché LLM vigente no expirada.
+	/// Entity for TAIMA.spGetAnalisisIACache — caché LLM vigente no expirada.
 	/// </summary>
 	public class spGetAnalisisIACache
 	{

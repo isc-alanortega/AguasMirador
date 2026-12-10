@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for AMIA.spGetDesempenoVendedoresRutas — ranking vendedor y motivos sin venta.
+	/// Entity for TAIMA.spGetDesempenoVendedoresRutas — ranking vendedor y motivos sin venta.
 	/// </summary>
 	public class spGetDesempenoVendedoresRutas
 	{

@@ -3,8 +3,8 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for AMIA.spGetDashboardEstadoGeneral — KPIs, serie, rutas y alertas.
-	/// Repository: GetAllAsync con schema AMIA.
+	/// Entity for TAIMA.spGetDashboardEstadoGeneral — KPIs, serie, rutas y alertas.
+	/// Repository: GetAllAsync con schema TAIMA.
 	/// </summary>
 	public class spGetDashboardEstadoGeneral
 	{

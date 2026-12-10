@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for AMIA.spGetResumenOperativoMedioDia — lectura rápida Copiloto MCP.
+	/// Entity for TAIMA.spGetResumenOperativoMedioDia — lectura rápida Copiloto MCP.
 	/// </summary>
 	public class spGetResumenOperativoMedioDia
 	{

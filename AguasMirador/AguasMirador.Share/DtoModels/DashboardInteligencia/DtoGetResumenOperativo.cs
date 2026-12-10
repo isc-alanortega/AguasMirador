@@ -1,7 +1,7 @@
 namespace AguasMirador.Share.DtoModels.DashboardInteligencia
 {
 	/// <summary>
-	/// Entrada para <c>AMIA.spGetResumenOperativoMedioDia</c> (Copiloto MCP).
+	/// Entrada para <c>TAIMA.spGetResumenOperativoMedioDia</c> (Copiloto MCP).
 	/// </summary>
 	public class DtoGetResumenOperativo
 	{

@@ -1,7 +1,7 @@
 namespace AguasMirador.Share.Objects.DashboardInteligencia
 {
 	/// <summary>
-	/// Fila tipada de <c>AMIA.spGetMetricasMercadoYMerma</c>
+	/// Fila tipada de <c>TAIMA.spGetMetricasMercadoYMerma</c>
 	/// (<c>vchTipoRegistro</c>: SABOR | GIRO).
 	/// </summary>
 	public class MetricasMercadoMermaRow

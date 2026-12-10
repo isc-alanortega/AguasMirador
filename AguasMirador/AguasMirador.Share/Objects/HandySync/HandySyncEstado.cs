@@ -1,8 +1,8 @@
 namespace AguasMirador.Share.Objects.HandySync
 {
 	/// <summary>
-	/// Estado de la sincronización Handy (config + última ejecución + conteos del espejo AMIA).
-	/// Origen: <c>AMIA.spGetHandySyncEstado</c>.
+	/// Estado de la sincronización Handy (config + última ejecución + conteos del espejo TAIMA).
+	/// Origen: <c>TAIMA.spGetHandySyncEstado</c>.
 	/// </summary>
 	public class HandySyncEstado
 	{
@@ -44,5 +44,10 @@ namespace AguasMirador.Share.Objects.HandySync
 
 		/// <summary>Token enmascarado (primeros 4 + **** + últimos 4); vacío si no hay token.</summary>
 		public string? vchApiKeyMasked { get; set; }
+
+		/// <summary>
+		/// True si el worker de la API tiene una sync encolada o en ejecución (no viene del SP; lo pone el controller).
+		/// </summary>
+		public bool bSyncEnCurso { get; set; }
 	}
 }

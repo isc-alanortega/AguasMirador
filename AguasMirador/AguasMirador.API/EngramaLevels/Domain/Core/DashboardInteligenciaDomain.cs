@@ -10,7 +10,7 @@ using AguasMirador.Share.Objects.DashboardInteligencia;
 namespace AguasMirador.API.EngramaLevels.Domain.Core
 {
 	/// <summary>
-	/// Dominio Engrama: mapea DTOs ↔ Requests AMIA y valida respuestas SP.
+	/// Dominio Engrama: mapea DTOs ↔ Requests TAIMA y valida respuestas SP.
 	/// Mapeo explícito (sin AutoMapper) porque hay TVP Share≠Infra y fechas SQL-safe.
 	/// </summary>
 	public class DashboardInteligenciaDomain : IDashboardInteligenciaDomain

@@ -1,4 +1,4 @@
-# Base de datos AguasMirador (`AMIA`)
+# Base de datos AguasMirador (`TAIMA`)
 
 Scripts iniciales Engrama para el **Dashboard Administrativo con IA** (Fase 1) y el espejo de lectura Handy (Fase 0).
 
@@ -19,13 +19,19 @@ En SSMS o `sqlcmd`, sobre la base destino (misma cadena `EngramaCloudConnection`
 
 Sin `sqlcmd`: abrir y ejecutar **en orden** `01` → `02` → `03`.
 
+Si ya creaste objetos en `AMIA` o `TAMIA` (nombre incorrecto), ejecuta antes `05_migrate_to_TAIMA.sql` y luego vuelve a correr `02` → `03` para alinear el cuerpo de los SPs a `TAIMA.*`.
+
+Tras corregir el cliente Handy (`format=json`), ejecuta `06_handy_reset_cursors_y_atributo.sql` (limpia cursores falsos, normaliza token, crea `spSaveProductoAtributo`) y dispara **Sincronización inicial** con ≥400 días.
+
 Copia Engrama del repo: [`AguasMirador/BaseDatos/`](../AguasMirador/BaseDatos/) apunta a estos mismos scripts (`ScritpCompleto.sql` es el índice de ejecución).
+
+**Catálogo:** base `Engrama` (`EngramaCloudConnection`). **Esquema de pruebas:** `TAIMA` (todo el espejo Handy / dashboard / IA).
 
 ## Decisiones de modelado
 
 | Decisión | Motivo |
 |----------|--------|
-| Esquema único **`AMIA`** | Alineado al handoff del proyecto; aísla del `dbo` de plantillas Engrama (`Test_Table`). |
+| Esquema único **`TAIMA`** | Alineado al handoff del proyecto; aísla del `dbo` de plantillas Engrama (`Test_Table`). |
 | Prefijos húngaros Engrama | `iId`, `vch`, `dt`, `b`, `m`, `dc`, `bi` (bigint Handy), `nvch` (JSON). |
 | `biIdHandy` + `iId*` local | Upsert idempotente desde API Handy sin colisionar con IDENTITY local. |
 | Columnas `NOT NULL` + defaults | Estándar MetodologiaEngrama `1- Base de Datos.md` (vacío / `1900-01-01` / `0`). |
@@ -41,13 +47,13 @@ Copia Engrama del repo: [`AguasMirador/BaseDatos/`](../AguasMirador/BaseDatos/) 
 
 | SP | Uso |
 |----|-----|
-| `AMIA.spGetDashboardEstadoGeneral` | Tab 1: KPI / SERIE / RUTA / ALERTA |
-| `AMIA.spGetMetricasMercadoYMerma` | Tab 2: SABOR / GIRO |
-| `AMIA.spGetDesempenoVendedoresRutas` | Tab 3: VENDEDOR / MOTIVO |
-| `AMIA.spGetResumenOperativoMedioDia` | Copiloto MCP (venta, check-in, ruta abierta) |
-| `AMIA.spSaveAnalisisIACache` | Guarda análisis + `DTIaHallazgo` |
-| `AMIA.spGetAnalisisIACache` | Lee caché vigente no expirada |
-| `AMIA.spSaveHandySyncCursor` | Checkpoint del Worker |
+| `TAIMA.spGetDashboardEstadoGeneral` | Tab 1: KPI / SERIE / RUTA / ALERTA |
+| `TAIMA.spGetMetricasMercadoYMerma` | Tab 2: SABOR / GIRO |
+| `TAIMA.spGetDesempenoVendedoresRutas` | Tab 3: VENDEDOR / MOTIVO |
+| `TAIMA.spGetResumenOperativoMedioDia` | Copiloto MCP (venta, check-in, ruta abierta) |
+| `TAIMA.spSaveAnalisisIACache` | Guarda análisis + `DTIaHallazgo` |
+| `TAIMA.spGetAnalisisIACache` | Lee caché vigente no expirada |
+| `TAIMA.spSaveHandySyncCursor` | Checkpoint del Worker |
 
 Parámetros de filtro estándar dashboard: `@iIdEmpresa`, `@dtFechaInicio`, `@dtFechaFin`, `@iIdRuta`, `@iIdVendedor` (`0` = todos).
 
@@ -75,7 +81,7 @@ Tablas / SPs recomendados cuando se atacan liquidación y app móvil:
 
 ## API Engrama (capa .NET)
 
-Controlador: `api/DashboardInteligencia/…` (schema SQL `AMIA` vía `shema: "AMIA"` en `IDapperManagerHelper`).
+Controlador: `api/DashboardInteligencia/…` (schema SQL `TAIMA` vía `shema: "TAIMA"` en `IDapperManagerHelper`).
 
 | Endpoint | SP | Body |
 |----------|----|------|

@@ -4,6 +4,7 @@ using EngramaCoreStandar.Results;
 using AguasMirador.API.EngramaLevels.Domain.Interfaces;
 using AguasMirador.API.EngramaLevels.Infrastructure.Entity;
 using AguasMirador.API.EngramaLevels.Infrastructure.Interfaces;
+using AguasMirador.API.Services.Handy;
 using AguasMirador.Share.DtoModels.HandySync;
 using AguasMirador.Share.Objects.HandySync;
 
@@ -75,7 +76,8 @@ namespace AguasMirador.API.EngramaLevels.Domain.Core
 		{
 			try
 			{
-				var apiKey = (postModel.vchApiKey ?? string.Empty).Trim();
+				// Guardar solo el token crudo (sin "Bearer ") para no duplicar el esquema Authorization.
+				var apiKey = HandyApiClient.NormalizeBearerToken(postModel.vchApiKey);
 				if (apiKey.Length == 0)
 				{
 					return Response<HandyApiKeyInfo>.BadResult("La API key de Handy es requerida.", new());
@@ -98,15 +100,27 @@ namespace AguasMirador.API.EngramaLevels.Domain.Core
 				}
 
 				var backfillResult = await SaveParametro(iIdEmpresa, KeyBackfillDays, backfillDias.ToString());
-				var validation = responseHelper.Validacion<spSaveCfgParametro.Result, HandyApiKeyInfo>(backfillResult);
-				if (validation.IsSuccess)
+				if (!backfillResult.bResult)
 				{
-					validation.Data.bGuardado = true;
-					validation.Data.vchApiKeyMasked = MaskApiKey(apiKey);
-					validation.Data.bAutoSync = postModel.bAutoSync;
+					return Response<HandyApiKeyInfo>.BadResult(
+						string.IsNullOrWhiteSpace(backfillResult.vchMessage)
+							? "No se pudo guardar HANDY_BACKFILL_DAYS."
+							: backfillResult.vchMessage,
+						new());
 				}
 
-				return validation;
+				// No mapear spSaveCfgParametro.Result → HandyApiKeyInfo (propiedades distintas; AutoMapper falla o deja Data vacío).
+				return new Response<HandyApiKeyInfo>
+				{
+					IsSuccess = true,
+					Message = "API Key de Handy guardada correctamente.",
+					Data = new HandyApiKeyInfo
+					{
+						bGuardado = true,
+						vchApiKeyMasked = MaskApiKey(apiKey),
+						bAutoSync = postModel.bAutoSync
+					}
+				};
 			}
 			catch (Exception ex)
 			{

@@ -2,7 +2,7 @@
 ================================================================================
   AguasMirador — Continuación script inicial
   Archivo: database/02_indices_tvp_y_sps.sql
-  Requiere: 01_schema_y_sps_iniciales.sql (esquema AMIA + tablas)
+  Requiere: 01_schema_y_sps_iniciales.sql (esquema TAIMA + tablas)
   Secciones: 3. Índices/FKs  4. DT*  5. SPs  6. Seed
 ================================================================================
 */
@@ -17,81 +17,81 @@ GO
 /* FKs lógicas (soft) — se documentan; Engrama a menudo evita FK rígidas en espejo.
    Aquí se agregan FK solo donde el destino es local y estable. */
 
-IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_AMIA_ProductoAtributo_Producto')
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_TAIMA_ProductoAtributo_Producto')
 BEGIN
-    ALTER TABLE AMIA.ProductoAtributo
-    ADD CONSTRAINT FK_AMIA_ProductoAtributo_Producto
-        FOREIGN KEY (iIdProducto) REFERENCES AMIA.Producto(iIdProducto);
+    ALTER TABLE TAIMA.ProductoAtributo
+    ADD CONSTRAINT FK_TAIMA_ProductoAtributo_Producto
+        FOREIGN KEY (iIdProducto) REFERENCES TAIMA.Producto(iIdProducto);
 END
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_AMIA_PedidoDetalle_Pedido')
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_TAIMA_PedidoDetalle_Pedido')
 BEGIN
-    ALTER TABLE AMIA.PedidoDetalle
-    ADD CONSTRAINT FK_AMIA_PedidoDetalle_Pedido
-        FOREIGN KEY (iIdPedido) REFERENCES AMIA.Pedido(iIdPedido);
+    ALTER TABLE TAIMA.PedidoDetalle
+    ADD CONSTRAINT FK_TAIMA_PedidoDetalle_Pedido
+        FOREIGN KEY (iIdPedido) REFERENCES TAIMA.Pedido(iIdPedido);
 END
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_AMIA_IaHallazgo_Analisis')
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_TAIMA_IaHallazgo_Analisis')
 BEGIN
-    ALTER TABLE AMIA.IaHallazgo
-    ADD CONSTRAINT FK_AMIA_IaHallazgo_Analisis
-        FOREIGN KEY (iIdAnalisisIACache) REFERENCES AMIA.AnalisisIACache(iIdAnalisisIACache);
+    ALTER TABLE TAIMA.IaHallazgo
+    ADD CONSTRAINT FK_TAIMA_IaHallazgo_Analisis
+        FOREIGN KEY (iIdAnalisisIACache) REFERENCES TAIMA.AnalisisIACache(iIdAnalisisIACache);
 END
 GO
 
 /* Índices analíticos */
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AMIA_Pedido_FechaNegocio' AND object_id = OBJECT_ID(N'AMIA.Pedido'))
-    CREATE INDEX IX_AMIA_Pedido_FechaNegocio ON AMIA.Pedido (iIdEmpresa, dtFechaNegocio, bDeleted)
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_TAIMA_Pedido_FechaNegocio' AND object_id = OBJECT_ID(N'TAIMA.Pedido'))
+    CREATE INDEX IX_TAIMA_Pedido_FechaNegocio ON TAIMA.Pedido (iIdEmpresa, dtFechaNegocio, bDeleted)
     INCLUDE (iIdUsuario, iIdRuta, iIdCliente, vchTipoVenta, mTotal, iHoraNegocio);
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AMIA_Pedido_UsuarioFecha' AND object_id = OBJECT_ID(N'AMIA.Pedido'))
-    CREATE INDEX IX_AMIA_Pedido_UsuarioFecha ON AMIA.Pedido (iIdEmpresa, iIdUsuario, dtFechaNegocio)
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_TAIMA_Pedido_UsuarioFecha' AND object_id = OBJECT_ID(N'TAIMA.Pedido'))
+    CREATE INDEX IX_TAIMA_Pedido_UsuarioFecha ON TAIMA.Pedido (iIdEmpresa, iIdUsuario, dtFechaNegocio)
     INCLUDE (mTotal, vchTipoVenta, bDeleted, iIdRuta);
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AMIA_PedidoDetalle_Pedido' AND object_id = OBJECT_ID(N'AMIA.PedidoDetalle'))
-    CREATE INDEX IX_AMIA_PedidoDetalle_Pedido ON AMIA.PedidoDetalle (iIdPedido)
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_TAIMA_PedidoDetalle_Pedido' AND object_id = OBJECT_ID(N'TAIMA.PedidoDetalle'))
+    CREATE INDEX IX_TAIMA_PedidoDetalle_Pedido ON TAIMA.PedidoDetalle (iIdPedido)
     INCLUDE (iIdProducto, dcCantidad, mTotal, bDevolucion, iIdMotivoDevolucion, mPrecio, dcCantidadEntregada);
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AMIA_Cobranza_Fecha' AND object_id = OBJECT_ID(N'AMIA.Cobranza'))
-    CREATE INDEX IX_AMIA_Cobranza_Fecha ON AMIA.Cobranza (iIdEmpresa, dtFechaNegocio, bEnabled, bDeleted)
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_TAIMA_Cobranza_Fecha' AND object_id = OBJECT_ID(N'TAIMA.Cobranza'))
+    CREATE INDEX IX_TAIMA_Cobranza_Fecha ON TAIMA.Cobranza (iIdEmpresa, dtFechaNegocio, bEnabled, bDeleted)
     INCLUDE (iIdUsuario, iIdCliente, vchTipoPago, mMonto);
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AMIA_Visita_FechaUsuario' AND object_id = OBJECT_ID(N'AMIA.Visita'))
-    CREATE INDEX IX_AMIA_Visita_FechaUsuario ON AMIA.Visita (iIdEmpresa, dtFechaNegocio, iIdUsuario, bDeleted)
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_TAIMA_Visita_FechaUsuario' AND object_id = OBJECT_ID(N'TAIMA.Visita'))
+    CREATE INDEX IX_TAIMA_Visita_FechaUsuario ON TAIMA.Visita (iIdEmpresa, dtFechaNegocio, iIdUsuario, bDeleted)
     INCLUDE (iIdResultadoVisita, bDentroGeocerca, iMinutosDuracion, iIdCliente);
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AMIA_Ruta_FechaUsuario' AND object_id = OBJECT_ID(N'AMIA.Ruta'))
-    CREATE INDEX IX_AMIA_Ruta_FechaUsuario ON AMIA.Ruta (iIdEmpresa, dtFechaNegocio, iIdUsuario, bDeleted)
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_TAIMA_Ruta_FechaUsuario' AND object_id = OBJECT_ID(N'TAIMA.Ruta'))
+    CREATE INDEX IX_TAIMA_Ruta_FechaUsuario ON TAIMA.Ruta (iIdEmpresa, dtFechaNegocio, iIdUsuario, bDeleted)
     INCLUDE (bCerrada, bCancelada);
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AMIA_ResVentaDiaria_Fecha' AND object_id = OBJECT_ID(N'AMIA.ResVentaDiaria'))
-    CREATE INDEX IX_AMIA_ResVentaDiaria_Fecha ON AMIA.ResVentaDiaria (iIdEmpresa, dtFecha, iIdUsuario, iIdRuta);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_TAIMA_ResVentaDiaria_Fecha' AND object_id = OBJECT_ID(N'TAIMA.ResVentaDiaria'))
+    CREATE INDEX IX_TAIMA_ResVentaDiaria_Fecha ON TAIMA.ResVentaDiaria (iIdEmpresa, dtFecha, iIdUsuario, iIdRuta);
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AMIA_ResVentaHora_Fecha' AND object_id = OBJECT_ID(N'AMIA.ResVentaHora'))
-    CREATE INDEX IX_AMIA_ResVentaHora_Fecha ON AMIA.ResVentaHora (iIdEmpresa, dtFecha, iHora, iIdRuta);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_TAIMA_ResVentaHora_Fecha' AND object_id = OBJECT_ID(N'TAIMA.ResVentaHora'))
+    CREATE INDEX IX_TAIMA_ResVentaHora_Fecha ON TAIMA.ResVentaHora (iIdEmpresa, dtFecha, iHora, iIdRuta);
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AMIA_AnalisisIACache_Clave' AND object_id = OBJECT_ID(N'AMIA.AnalisisIACache'))
-    CREATE INDEX IX_AMIA_AnalisisIACache_Clave ON AMIA.AnalisisIACache (iIdEmpresa, vchClaveCache, vchHashEntrada, bVigente)
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_TAIMA_AnalisisIACache_Clave' AND object_id = OBJECT_ID(N'TAIMA.AnalisisIACache'))
+    CREATE INDEX IX_TAIMA_AnalisisIACache_Clave ON TAIMA.AnalisisIACache (iIdEmpresa, vchClaveCache, vchHashEntrada, bVigente)
     INCLUDE (dtExpiracionUtc, dtGeneradoUtc, vchTipo);
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AMIA_Alerta_EstadoFecha' AND object_id = OBJECT_ID(N'AMIA.Alerta'))
-    CREATE INDEX IX_AMIA_Alerta_EstadoFecha ON AMIA.Alerta (iIdEmpresa, vchEstado, dtFechaNegocio)
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_TAIMA_Alerta_EstadoFecha' AND object_id = OBJECT_ID(N'TAIMA.Alerta'))
+    CREATE INDEX IX_TAIMA_Alerta_EstadoFecha ON TAIMA.Alerta (iIdEmpresa, vchEstado, dtFechaNegocio)
     INCLUDE (vchSeveridad, vchCategoria, vchDescripcion);
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AMIA_SyncPayload_RecursoHandy' AND object_id = OBJECT_ID(N'AMIA.SyncPayload'))
-    CREATE INDEX IX_AMIA_SyncPayload_RecursoHandy ON AMIA.SyncPayload (iIdEmpresa, vchRecurso, biIdHandy, vchHashJson);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_TAIMA_SyncPayload_RecursoHandy' AND object_id = OBJECT_ID(N'TAIMA.SyncPayload'))
+    CREATE INDEX IX_TAIMA_SyncPayload_RecursoHandy ON TAIMA.SyncPayload (iIdEmpresa, vchRecurso, biIdHandy, vchHashJson);
 GO
 
 PRINT 'Sección 3: índices y FKs listos.';
@@ -101,9 +101,9 @@ GO
    4. TIPOS DE TABLA (DT*)
 ============================================================================ */
 
-IF NOT EXISTS (SELECT 1 FROM sys.types t INNER JOIN sys.schemas s ON t.schema_id = s.schema_id WHERE s.name = N'AMIA' AND t.name = N'DTPedidoDetalle' AND t.is_table_type = 1)
+IF NOT EXISTS (SELECT 1 FROM sys.types t INNER JOIN sys.schemas s ON t.schema_id = s.schema_id WHERE s.name = N'TAIMA' AND t.name = N'DTPedidoDetalle' AND t.is_table_type = 1)
 BEGIN
-    CREATE TYPE AMIA.DTPedidoDetalle AS TABLE
+    CREATE TYPE TAIMA.DTPedidoDetalle AS TABLE
     (
         biIdHandyItem       BIGINT NOT NULL,
         iIdProducto         INT NOT NULL,
@@ -119,9 +119,9 @@ BEGIN
 END
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.types t INNER JOIN sys.schemas s ON t.schema_id = s.schema_id WHERE s.name = N'AMIA' AND t.name = N'DTIaHallazgo' AND t.is_table_type = 1)
+IF NOT EXISTS (SELECT 1 FROM sys.types t INNER JOIN sys.schemas s ON t.schema_id = s.schema_id WHERE s.name = N'TAIMA' AND t.name = N'DTIaHallazgo' AND t.is_table_type = 1)
 BEGIN
-    CREATE TYPE AMIA.DTIaHallazgo AS TABLE
+    CREATE TYPE TAIMA.DTIaHallazgo AS TABLE
     (
         iOrden              INT NOT NULL,
         vchSeccion          VARCHAR(80) NOT NULL,
@@ -146,11 +146,11 @@ GO
    Tab 1: KPIs + serie (hora/día) + barras ruta + alertas
    vchTipoRegistro: KPI | SERIE | RUTA | ALERTA
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'AMIA.spGetDashboardEstadoGeneral') IS NULL
-    EXEC(N'CREATE PROCEDURE AMIA.spGetDashboardEstadoGeneral AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAIMA.spGetDashboardEstadoGeneral') IS NULL
+    EXEC(N'CREATE PROCEDURE TAIMA.spGetDashboardEstadoGeneral AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE AMIA.spGetDashboardEstadoGeneral
+ALTER PROCEDURE TAIMA.spGetDashboardEstadoGeneral
 (
     @iIdEmpresa     INT,
     @dtFechaInicio  DATE,
@@ -197,7 +197,7 @@ BEGIN
         DECLARE @dtUltimaSync DATETIME2(0) =
         (
             SELECT ISNULL(MAX(dtUltimaSyncUtc), '1900-01-01')
-            FROM AMIA.SyncCursor WITH (NOLOCK)
+            FROM TAIMA.SyncCursor WITH (NOLOCK)
             WHERE iIdEmpresa = @iIdEmpresa
         );
 
@@ -212,7 +212,7 @@ BEGIN
             @mVentaBruta = ISNULL(SUM(CASE WHEN P.vchTipoVenta IN ('PRESALE','ROUTESALE') THEN P.mTotal ELSE 0 END), 0),
             @iPedidos = ISNULL(SUM(CASE WHEN P.vchTipoVenta IN ('PRESALE','ROUTESALE') THEN 1 ELSE 0 END), 0),
             @iPedidosEf = ISNULL(SUM(CASE WHEN P.vchTipoVenta IN ('PRESALE','ROUTESALE') AND P.mTotal > 0 THEN 1 ELSE 0 END), 0)
-        FROM AMIA.Pedido P WITH (NOLOCK)
+        FROM TAIMA.Pedido P WITH (NOLOCK)
         WHERE P.iIdEmpresa = @iIdEmpresa
           AND P.bDeleted = 0
           AND P.vchEstatusOperativo <> 'CANCELLED'
@@ -225,10 +225,10 @@ BEGIN
             @mMerma = ISNULL(SUM(CASE WHEN MD.vchTipo = 'ullage' THEN PD.mTotal ELSE 0 END), 0),
             @dcLitros = ISNULL(SUM(CASE WHEN P.vchTipoVenta IN ('PRESALE','ROUTESALE') AND PD.bDevolucion = 0 THEN PD.dcCantidad * ISNULL(PA.dcLitrosPorUnidad, 0) ELSE 0 END), 0),
             @mVentaEntregada = ISNULL(SUM(CASE WHEN P.vchTipoVenta = 'PRESALE' THEN PD.dcCantidadEntregada * PD.mPrecio ELSE 0 END), 0)
-        FROM AMIA.Pedido P WITH (NOLOCK)
-        INNER JOIN AMIA.PedidoDetalle PD WITH (NOLOCK) ON PD.iIdPedido = P.iIdPedido
-        LEFT JOIN AMIA.MotivoDevolucion MD WITH (NOLOCK) ON MD.iIdMotivoDevolucion = PD.iIdMotivoDevolucion
-        LEFT JOIN AMIA.ProductoAtributo PA WITH (NOLOCK) ON PA.iIdProducto = PD.iIdProducto
+        FROM TAIMA.Pedido P WITH (NOLOCK)
+        INNER JOIN TAIMA.PedidoDetalle PD WITH (NOLOCK) ON PD.iIdPedido = P.iIdPedido
+        LEFT JOIN TAIMA.MotivoDevolucion MD WITH (NOLOCK) ON MD.iIdMotivoDevolucion = PD.iIdMotivoDevolucion
+        LEFT JOIN TAIMA.ProductoAtributo PA WITH (NOLOCK) ON PA.iIdProducto = PD.iIdProducto
         WHERE P.iIdEmpresa = @iIdEmpresa
           AND P.bDeleted = 0
           AND P.dtFechaNegocio BETWEEN @dtFechaInicio AND @dtFechaFin
@@ -239,7 +239,7 @@ BEGIN
         IF @mDevolucion = 0
         BEGIN
             SELECT @mDevolucion = ISNULL(SUM(P.mTotal), 0)
-            FROM AMIA.Pedido P WITH (NOLOCK)
+            FROM TAIMA.Pedido P WITH (NOLOCK)
             WHERE P.iIdEmpresa = @iIdEmpresa AND P.bDeleted = 0 AND P.vchTipoVenta = 'RETURNSALE'
               AND P.dtFechaNegocio BETWEEN @dtFechaInicio AND @dtFechaFin
               AND (@iIdRuta = 0 OR P.iIdRuta = @iIdRuta)
@@ -252,7 +252,7 @@ BEGIN
             @mCobranza = ISNULL(SUM(C.mMonto), 0),
             @mCobEf = ISNULL(SUM(CASE WHEN C.vchTipoPago = 'cash' THEN C.mMonto ELSE 0 END), 0),
             @mCobTr = ISNULL(SUM(CASE WHEN C.vchTipoPago IN ('wire_transfer','debit_card','credit_card','check') THEN C.mMonto ELSE 0 END), 0)
-        FROM AMIA.Cobranza C WITH (NOLOCK)
+        FROM TAIMA.Cobranza C WITH (NOLOCK)
         WHERE C.iIdEmpresa = @iIdEmpresa AND C.bEnabled = 1 AND C.bDeleted = 0
           AND C.dtFechaNegocio BETWEEN @dtFechaInicio AND @dtFechaFin
           AND (@iIdVendedor = 0 OR C.iIdUsuario = @iIdVendedor);
@@ -260,15 +260,15 @@ BEGIN
         SELECT
             @iVisitas = COUNT(1),
             @iVisitasEf = SUM(CASE WHEN RV.bEfectivo = 1 THEN 1 ELSE 0 END)
-        FROM AMIA.Visita V WITH (NOLOCK)
-        LEFT JOIN AMIA.ResultadoVisita RV WITH (NOLOCK) ON RV.iIdResultadoVisita = V.iIdResultadoVisita
+        FROM TAIMA.Visita V WITH (NOLOCK)
+        LEFT JOIN TAIMA.ResultadoVisita RV WITH (NOLOCK) ON RV.iIdResultadoVisita = V.iIdResultadoVisita
         WHERE V.iIdEmpresa = @iIdEmpresa AND V.bDeleted = 0
           AND V.dtFechaNegocio BETWEEN @dtFechaInicio AND @dtFechaFin
           AND (@iIdRuta = 0 OR V.iIdRuta = @iIdRuta)
           AND (@iIdVendedor = 0 OR V.iIdUsuario = @iIdVendedor);
 
         SELECT @mMeta = ISNULL(SUM(M.mMeta), 0)
-        FROM AMIA.MetaVenta M WITH (NOLOCK)
+        FROM TAIMA.MetaVenta M WITH (NOLOCK)
         WHERE M.iIdEmpresa = @iIdEmpresa AND M.bDeleted = 0
           AND M.dtInicio <= @dtFechaFin
           AND (@iIdVendedor = 0 OR M.iIdUsuario = @iIdVendedor);
@@ -276,7 +276,7 @@ BEGIN
         /* Periodo anterior (bruta simplificada para variación) */
         DECLARE @mVentaBrutaPrev MONEY = 0;
         SELECT @mVentaBrutaPrev = ISNULL(SUM(P.mTotal), 0)
-        FROM AMIA.Pedido P WITH (NOLOCK)
+        FROM TAIMA.Pedido P WITH (NOLOCK)
         WHERE P.iIdEmpresa = @iIdEmpresa AND P.bDeleted = 0
           AND P.vchTipoVenta IN ('PRESALE','ROUTESALE')
           AND P.dtFechaNegocio BETWEEN @dtPrevIni AND @dtPrevFin
@@ -313,7 +313,7 @@ BEGIN
                 ISNULL(SUM(CASE WHEN P.vchTipoVenta IN ('PRESALE','ROUTESALE') THEN P.mTotal ELSE 0 END), 0),
                 0, 0, H.iHora, 1, @dtUltimaSync
             FROM (SELECT TOP (24) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) - 1 AS iHora FROM sys.all_objects) H
-            LEFT JOIN AMIA.Pedido P WITH (NOLOCK)
+            LEFT JOIN TAIMA.Pedido P WITH (NOLOCK)
                 ON P.iIdEmpresa = @iIdEmpresa AND P.bDeleted = 0
                AND P.dtFechaNegocio = @dtFechaInicio AND P.iHoraNegocio = H.iHora
                AND (@iIdRuta = 0 OR P.iIdRuta = @iIdRuta)
@@ -331,9 +331,9 @@ BEGIN
                 SELECT
                     SUM(CASE WHEN MD.vchTipo = 'return' OR P.vchTipoVenta = 'RETURNSALE' THEN PD.mTotal ELSE 0 END) AS mDev,
                     SUM(CASE WHEN MD.vchTipo = 'ullage' THEN PD.mTotal ELSE 0 END) AS mMerma
-                FROM AMIA.Pedido P WITH (NOLOCK)
-                INNER JOIN AMIA.PedidoDetalle PD WITH (NOLOCK) ON PD.iIdPedido = P.iIdPedido
-                LEFT JOIN AMIA.MotivoDevolucion MD WITH (NOLOCK) ON MD.iIdMotivoDevolucion = PD.iIdMotivoDevolucion
+                FROM TAIMA.Pedido P WITH (NOLOCK)
+                INNER JOIN TAIMA.PedidoDetalle PD WITH (NOLOCK) ON PD.iIdPedido = P.iIdPedido
+                LEFT JOIN TAIMA.MotivoDevolucion MD WITH (NOLOCK) ON MD.iIdMotivoDevolucion = PD.iIdMotivoDevolucion
                 WHERE P.iIdEmpresa = @iIdEmpresa AND P.bDeleted = 0
                   AND P.dtFechaNegocio = @dtFechaInicio AND P.iHoraNegocio = S.iEntero
                   AND (@iIdRuta = 0 OR P.iIdRuta = @iIdRuta)
@@ -354,7 +354,7 @@ BEGIN
                 FROM (SELECT TOP (366) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) - 1 AS iNum FROM sys.all_objects) n
                 WHERE DATEADD(DAY, n.iNum, @dtFechaInicio) <= @dtFechaFin
             ) D
-            LEFT JOIN AMIA.Pedido P WITH (NOLOCK)
+            LEFT JOIN TAIMA.Pedido P WITH (NOLOCK)
                 ON P.iIdEmpresa = @iIdEmpresa AND P.bDeleted = 0 AND P.dtFechaNegocio = D.dtFecha
                AND (@iIdRuta = 0 OR P.iIdRuta = @iIdRuta)
                AND (@iIdVendedor = 0 OR P.iIdUsuario = @iIdVendedor)
@@ -368,17 +368,17 @@ BEGIN
             SUM(CASE WHEN P.vchTipoVenta IN ('PRESALE','ROUTESALE') THEN P.mTotal ELSE 0 END),
             ISNULL((
                 SELECT SUM(PD.mTotal)
-                FROM AMIA.Pedido P2 WITH (NOLOCK)
-                INNER JOIN AMIA.PedidoDetalle PD WITH (NOLOCK) ON PD.iIdPedido = P2.iIdPedido
-                LEFT JOIN AMIA.MotivoDevolucion MD WITH (NOLOCK) ON MD.iIdMotivoDevolucion = PD.iIdMotivoDevolucion
+                FROM TAIMA.Pedido P2 WITH (NOLOCK)
+                INNER JOIN TAIMA.PedidoDetalle PD WITH (NOLOCK) ON PD.iIdPedido = P2.iIdPedido
+                LEFT JOIN TAIMA.MotivoDevolucion MD WITH (NOLOCK) ON MD.iIdMotivoDevolucion = PD.iIdMotivoDevolucion
                 WHERE P2.iIdEmpresa = @iIdEmpresa AND P2.bDeleted = 0 AND P2.iIdRuta = P.iIdRuta
                   AND P2.dtFechaNegocio BETWEEN @dtFechaInicio AND @dtFechaFin
                   AND MD.vchTipo = 'ullage'
             ), 0),
             ISNULL(U.vchNombre, ''),
             @dtUltimaSync, @bUnDia
-        FROM AMIA.Pedido P WITH (NOLOCK)
-        LEFT JOIN AMIA.Usuario U WITH (NOLOCK) ON U.iIdUsuario = P.iIdUsuario
+        FROM TAIMA.Pedido P WITH (NOLOCK)
+        LEFT JOIN TAIMA.Usuario U WITH (NOLOCK) ON U.iIdUsuario = P.iIdUsuario
         WHERE P.iIdEmpresa = @iIdEmpresa AND P.bDeleted = 0
           AND P.dtFechaNegocio BETWEEN @dtFechaInicio AND @dtFechaFin
           AND (@iIdRuta = 0 OR P.iIdRuta = @iIdRuta)
@@ -390,7 +390,7 @@ BEGIN
         SELECT
             'ALERTA', 'ALERTA', A.vchCategoria, A.vchSeveridad, A.vchCategoria, A.vchDescripcion,
             A.iIdAlerta, A.vchEstado, @dtUltimaSync, @bUnDia
-        FROM AMIA.Alerta A WITH (NOLOCK)
+        FROM TAIMA.Alerta A WITH (NOLOCK)
         WHERE A.iIdEmpresa = @iIdEmpresa
           AND A.dtFechaNegocio BETWEEN @dtFechaInicio AND @dtFechaFin
           AND A.vchEstado = 'Abierta';
@@ -413,11 +413,11 @@ GO
 /* --------------------------------------------------------------------------
    spGetMetricasMercadoYMerma — Tab 2
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'AMIA.spGetMetricasMercadoYMerma') IS NULL
-    EXEC(N'CREATE PROCEDURE AMIA.spGetMetricasMercadoYMerma AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAIMA.spGetMetricasMercadoYMerma') IS NULL
+    EXEC(N'CREATE PROCEDURE TAIMA.spGetMetricasMercadoYMerma AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE AMIA.spGetMetricasMercadoYMerma
+ALTER PROCEDURE TAIMA.spGetMetricasMercadoYMerma
 (
     @iIdEmpresa     INT,
     @dtFechaInicio  DATE,
@@ -460,10 +460,10 @@ BEGIN
             SUM(CASE WHEN MD.vchTipo = 'return' OR (PD.bDevolucion = 1 AND ISNULL(MD.vchTipo, '') = '') THEN PD.mTotal ELSE 0 END),
             SUM(CASE WHEN MD.vchTipo = 'ullage' THEN PD.mTotal ELSE 0 END),
             0, 0
-        FROM AMIA.Pedido P WITH (NOLOCK)
-        INNER JOIN AMIA.PedidoDetalle PD WITH (NOLOCK) ON PD.iIdPedido = P.iIdPedido
-        LEFT JOIN AMIA.ProductoAtributo PA WITH (NOLOCK) ON PA.iIdProducto = PD.iIdProducto
-        LEFT JOIN AMIA.MotivoDevolucion MD WITH (NOLOCK) ON MD.iIdMotivoDevolucion = PD.iIdMotivoDevolucion
+        FROM TAIMA.Pedido P WITH (NOLOCK)
+        INNER JOIN TAIMA.PedidoDetalle PD WITH (NOLOCK) ON PD.iIdPedido = P.iIdPedido
+        LEFT JOIN TAIMA.ProductoAtributo PA WITH (NOLOCK) ON PA.iIdProducto = PD.iIdProducto
+        LEFT JOIN TAIMA.MotivoDevolucion MD WITH (NOLOCK) ON MD.iIdMotivoDevolucion = PD.iIdMotivoDevolucion
         WHERE P.iIdEmpresa = @iIdEmpresa AND P.bDeleted = 0
           AND P.dtFechaNegocio BETWEEN @dtFechaInicio AND @dtFechaFin
           AND (@iIdRuta = 0 OR P.iIdRuta = @iIdRuta)
@@ -485,10 +485,10 @@ BEGIN
             ISNULL(NULLIF(CS.vchGiro, ''), ISNULL(CC.vchDescripcion, 'Sin giro')),
             SUM(CASE WHEN P.vchTipoVenta IN ('PRESALE','ROUTESALE') THEN P.mTotal ELSE 0 END),
             0
-        FROM AMIA.Pedido P WITH (NOLOCK)
-        INNER JOIN AMIA.Cliente C WITH (NOLOCK) ON C.iIdCliente = P.iIdCliente
-        LEFT JOIN AMIA.ClienteSegmento CS WITH (NOLOCK) ON CS.iIdCliente = C.iIdCliente
-        LEFT JOIN AMIA.CategoriaCliente CC WITH (NOLOCK) ON CC.iIdCategoriaCliente = C.iIdCategoriaCliente
+        FROM TAIMA.Pedido P WITH (NOLOCK)
+        INNER JOIN TAIMA.Cliente C WITH (NOLOCK) ON C.iIdCliente = P.iIdCliente
+        LEFT JOIN TAIMA.ClienteSegmento CS WITH (NOLOCK) ON CS.iIdCliente = C.iIdCliente
+        LEFT JOIN TAIMA.CategoriaCliente CC WITH (NOLOCK) ON CC.iIdCategoriaCliente = C.iIdCategoriaCliente
         WHERE P.iIdEmpresa = @iIdEmpresa AND P.bDeleted = 0
           AND P.dtFechaNegocio BETWEEN @dtFechaInicio AND @dtFechaFin
           AND (@iIdRuta = 0 OR P.iIdRuta = @iIdRuta)
@@ -511,11 +511,11 @@ GO
 /* --------------------------------------------------------------------------
    spGetDesempenoVendedoresRutas — Tab 3
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'AMIA.spGetDesempenoVendedoresRutas') IS NULL
-    EXEC(N'CREATE PROCEDURE AMIA.spGetDesempenoVendedoresRutas AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAIMA.spGetDesempenoVendedoresRutas') IS NULL
+    EXEC(N'CREATE PROCEDURE TAIMA.spGetDesempenoVendedoresRutas AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE AMIA.spGetDesempenoVendedoresRutas
+ALTER PROCEDURE TAIMA.spGetDesempenoVendedoresRutas
 (
     @iIdEmpresa     INT,
     @dtFechaInicio  DATE,
@@ -566,8 +566,8 @@ BEGIN
                 COUNT(DISTINCT V.iIdCliente) AS iClientesVisitados,
                 AVG(CAST(V.iMinutosDuracion AS DECIMAL(18,4))) AS dcMinProm,
                 AVG(CASE WHEN V.bDentroGeocerca = 1 THEN 1.0 ELSE 0.0 END) * 100.0 AS dcGeo
-            FROM AMIA.Visita V WITH (NOLOCK)
-            LEFT JOIN AMIA.ResultadoVisita RV WITH (NOLOCK) ON RV.iIdResultadoVisita = V.iIdResultadoVisita
+            FROM TAIMA.Visita V WITH (NOLOCK)
+            LEFT JOIN TAIMA.ResultadoVisita RV WITH (NOLOCK) ON RV.iIdResultadoVisita = V.iIdResultadoVisita
             WHERE V.iIdEmpresa = @iIdEmpresa AND V.bDeleted = 0
               AND V.dtFechaNegocio BETWEEN @dtFechaInicio AND @dtFechaFin
               AND (@iIdVendedor = 0 OR V.iIdUsuario = @iIdVendedor)
@@ -577,7 +577,7 @@ BEGIN
         Prog AS
         (
             SELECT VP.iIdUsuario, COUNT(DISTINCT VP.iIdCliente) AS iAsignados
-            FROM AMIA.VisitaProgramada VP WITH (NOLOCK)
+            FROM TAIMA.VisitaProgramada VP WITH (NOLOCK)
             WHERE VP.iIdEmpresa = @iIdEmpresa AND VP.bDeleted = 0
               AND VP.dtFechaNegocio BETWEEN @dtFechaInicio AND @dtFechaFin
               AND (@iIdVendedor = 0 OR VP.iIdUsuario = @iIdVendedor)
@@ -590,7 +590,7 @@ BEGIN
                 MAX(P.iIdRuta) AS iIdRuta,
                 COUNT(1) AS iPedidos,
                 SUM(P.mTotal) AS mVenta
-            FROM AMIA.Pedido P WITH (NOLOCK)
+            FROM TAIMA.Pedido P WITH (NOLOCK)
             WHERE P.iIdEmpresa = @iIdEmpresa AND P.bDeleted = 0
               AND P.vchTipoVenta IN ('PRESALE','ROUTESALE')
               AND P.dtFechaNegocio BETWEEN @dtFechaInicio AND @dtFechaFin
@@ -601,7 +601,7 @@ BEGIN
         Cob AS
         (
             SELECT C.iIdUsuario, SUM(C.mMonto) AS mCobranza
-            FROM AMIA.Cobranza C WITH (NOLOCK)
+            FROM TAIMA.Cobranza C WITH (NOLOCK)
             WHERE C.iIdEmpresa = @iIdEmpresa AND C.bEnabled = 1 AND C.bDeleted = 0
               AND C.dtFechaNegocio BETWEEN @dtFechaInicio AND @dtFechaFin
               AND (@iIdVendedor = 0 OR C.iIdUsuario = @iIdVendedor)
@@ -612,9 +612,9 @@ BEGIN
             SELECT P.iIdUsuario,
                    SUM(CASE WHEN MD.vchTipo = 'ullage' THEN PD.mTotal ELSE 0 END) AS mMerma,
                    SUM(CASE WHEN MD.vchTipo = 'return' OR P.vchTipoVenta = 'RETURNSALE' THEN PD.mTotal ELSE 0 END) AS mDev
-            FROM AMIA.Pedido P WITH (NOLOCK)
-            INNER JOIN AMIA.PedidoDetalle PD WITH (NOLOCK) ON PD.iIdPedido = P.iIdPedido
-            LEFT JOIN AMIA.MotivoDevolucion MD WITH (NOLOCK) ON MD.iIdMotivoDevolucion = PD.iIdMotivoDevolucion
+            FROM TAIMA.Pedido P WITH (NOLOCK)
+            INNER JOIN TAIMA.PedidoDetalle PD WITH (NOLOCK) ON PD.iIdPedido = P.iIdPedido
+            LEFT JOIN TAIMA.MotivoDevolucion MD WITH (NOLOCK) ON MD.iIdMotivoDevolucion = PD.iIdMotivoDevolucion
             WHERE P.iIdEmpresa = @iIdEmpresa AND P.bDeleted = 0
               AND P.dtFechaNegocio BETWEEN @dtFechaInicio AND @dtFechaFin
               AND (@iIdVendedor = 0 OR P.iIdUsuario = @iIdVendedor)
@@ -623,7 +623,7 @@ BEGIN
         Dist AS
         (
             SELECT D.iIdUsuario, SUM(D.dcKmRecorridos) AS dcKm
-            FROM AMIA.UsuarioDistanciaDiaria D WITH (NOLOCK)
+            FROM TAIMA.UsuarioDistanciaDiaria D WITH (NOLOCK)
             WHERE D.iIdEmpresa = @iIdEmpresa
               AND D.dtFecha BETWEEN @dtFechaInicio AND @dtFechaFin
               AND (@iIdVendedor = 0 OR D.iIdUsuario = @iIdVendedor)
@@ -632,7 +632,7 @@ BEGIN
         Meta AS
         (
             SELECT M.iIdUsuario, SUM(M.mMeta) AS mMeta
-            FROM AMIA.MetaVenta M WITH (NOLOCK)
+            FROM TAIMA.MetaVenta M WITH (NOLOCK)
             WHERE M.iIdEmpresa = @iIdEmpresa AND M.bDeleted = 0
               AND M.dtInicio <= @dtFechaFin
               AND (@iIdVendedor = 0 OR M.iIdUsuario = @iIdVendedor)
@@ -673,7 +673,7 @@ BEGIN
                      OR ISNULL(Mer.mMerma, 0) > ISNULL(Ped.mVenta, 0) * 0.05 THEN 'Requiere atención'
                 ELSE 'En ritmo'
             END
-        FROM AMIA.Usuario U WITH (NOLOCK)
+        FROM TAIMA.Usuario U WITH (NOLOCK)
         LEFT JOIN Vis ON Vis.iIdUsuario = U.iIdUsuario
         LEFT JOIN Prog ON Prog.iIdUsuario = U.iIdUsuario
         LEFT JOIN Ped ON Ped.iIdUsuario = U.iIdUsuario
@@ -691,8 +691,8 @@ BEGIN
             'MOTIVO',
             ISNULL(RV.vchDescripcion, 'Sin resultado'),
             COUNT(1)
-        FROM AMIA.Visita V WITH (NOLOCK)
-        LEFT JOIN AMIA.ResultadoVisita RV WITH (NOLOCK) ON RV.iIdResultadoVisita = V.iIdResultadoVisita
+        FROM TAIMA.Visita V WITH (NOLOCK)
+        LEFT JOIN TAIMA.ResultadoVisita RV WITH (NOLOCK) ON RV.iIdResultadoVisita = V.iIdResultadoVisita
         WHERE V.iIdEmpresa = @iIdEmpresa AND V.bDeleted = 0
           AND V.dtFechaNegocio BETWEEN @dtFechaInicio AND @dtFechaFin
           AND (@iIdVendedor = 0 OR V.iIdUsuario = @iIdVendedor)
@@ -716,11 +716,11 @@ GO
 /* --------------------------------------------------------------------------
    spGetResumenOperativoMedioDia — Copiloto MCP
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'AMIA.spGetResumenOperativoMedioDia') IS NULL
-    EXEC(N'CREATE PROCEDURE AMIA.spGetResumenOperativoMedioDia AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAIMA.spGetResumenOperativoMedioDia') IS NULL
+    EXEC(N'CREATE PROCEDURE TAIMA.spGetResumenOperativoMedioDia AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE AMIA.spGetResumenOperativoMedioDia
+ALTER PROCEDURE TAIMA.spGetResumenOperativoMedioDia
 (
     @iIdEmpresa INT,
     @dtFecha    DATE = NULL,
@@ -758,36 +758,36 @@ BEGIN
         SELECT
             U.iIdUsuario,
             U.vchNombre,
-            ISNULL((SELECT SUM(P.mTotal) FROM AMIA.Pedido P WITH (NOLOCK)
+            ISNULL((SELECT SUM(P.mTotal) FROM TAIMA.Pedido P WITH (NOLOCK)
                     WHERE P.iIdEmpresa = @iIdEmpresa AND P.iIdUsuario = U.iIdUsuario AND P.bDeleted = 0
                       AND P.vchTipoVenta IN ('PRESALE','ROUTESALE') AND P.dtFechaNegocio = @dtFecha), 0),
-            ISNULL((SELECT COUNT(1) FROM AMIA.Pedido P WITH (NOLOCK)
+            ISNULL((SELECT COUNT(1) FROM TAIMA.Pedido P WITH (NOLOCK)
                     WHERE P.iIdEmpresa = @iIdEmpresa AND P.iIdUsuario = U.iIdUsuario AND P.bDeleted = 0
                       AND P.vchTipoVenta IN ('PRESALE','ROUTESALE') AND P.dtFechaNegocio = @dtFecha), 0),
-            ISNULL((SELECT SUM(C.mMonto) FROM AMIA.Cobranza C WITH (NOLOCK)
+            ISNULL((SELECT SUM(C.mMonto) FROM TAIMA.Cobranza C WITH (NOLOCK)
                     WHERE C.iIdEmpresa = @iIdEmpresa AND C.iIdUsuario = U.iIdUsuario AND C.bEnabled = 1 AND C.bDeleted = 0
                       AND C.dtFechaNegocio = @dtFecha), 0),
-            ISNULL((SELECT COUNT(1) FROM AMIA.Visita V WITH (NOLOCK)
+            ISNULL((SELECT COUNT(1) FROM TAIMA.Visita V WITH (NOLOCK)
                     WHERE V.iIdEmpresa = @iIdEmpresa AND V.iIdUsuario = U.iIdUsuario AND V.bDeleted = 0
                       AND V.dtFechaNegocio = @dtFecha), 0),
-            ISNULL((SELECT TOP 1 V.dtInicioUtc FROM AMIA.Visita V WITH (NOLOCK)
+            ISNULL((SELECT TOP 1 V.dtInicioUtc FROM TAIMA.Visita V WITH (NOLOCK)
                     WHERE V.iIdEmpresa = @iIdEmpresa AND V.iIdUsuario = U.iIdUsuario AND V.bDeleted = 0
                       AND V.dtFechaNegocio = @dtFecha ORDER BY V.dtInicioUtc DESC), '1900-01-01'),
-            ISNULL((SELECT TOP 1 V.dcLatitud FROM AMIA.Visita V WITH (NOLOCK)
+            ISNULL((SELECT TOP 1 V.dcLatitud FROM TAIMA.Visita V WITH (NOLOCK)
                     WHERE V.iIdEmpresa = @iIdEmpresa AND V.iIdUsuario = U.iIdUsuario AND V.bDeleted = 0
                       AND V.dtFechaNegocio = @dtFecha ORDER BY V.dtInicioUtc DESC), 0),
-            ISNULL((SELECT TOP 1 V.dcLongitud FROM AMIA.Visita V WITH (NOLOCK)
+            ISNULL((SELECT TOP 1 V.dcLongitud FROM TAIMA.Visita V WITH (NOLOCK)
                     WHERE V.iIdEmpresa = @iIdEmpresa AND V.iIdUsuario = U.iIdUsuario AND V.bDeleted = 0
                       AND V.dtFechaNegocio = @dtFecha ORDER BY V.dtInicioUtc DESC), 0),
             ISNULL((SELECT TOP 1 CASE WHEN R.bCerrada = 0 AND R.bCancelada = 0 THEN 1 ELSE 0 END
-                    FROM AMIA.Ruta R WITH (NOLOCK)
+                    FROM TAIMA.Ruta R WITH (NOLOCK)
                     WHERE R.iIdEmpresa = @iIdEmpresa AND R.iIdUsuario = U.iIdUsuario AND R.bDeleted = 0
                       AND R.dtFechaNegocio = @dtFecha ORDER BY R.iIdRuta DESC), 0),
-            ISNULL((SELECT TOP 1 R.iIdRuta FROM AMIA.Ruta R WITH (NOLOCK)
+            ISNULL((SELECT TOP 1 R.iIdRuta FROM TAIMA.Ruta R WITH (NOLOCK)
                     WHERE R.iIdEmpresa = @iIdEmpresa AND R.iIdUsuario = U.iIdUsuario AND R.bDeleted = 0
                       AND R.dtFechaNegocio = @dtFecha ORDER BY R.iIdRuta DESC), 0),
             ''
-        FROM AMIA.Usuario U WITH (NOLOCK)
+        FROM TAIMA.Usuario U WITH (NOLOCK)
         WHERE U.iIdEmpresa = @iIdEmpresa AND U.bEnabled = 1 AND U.bDeleted = 0
           AND (@iIdVendedor = 0 OR U.iIdUsuario = @iIdVendedor);
 
@@ -814,11 +814,11 @@ GO
 /* --------------------------------------------------------------------------
    spSaveAnalisisIACache
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'AMIA.spSaveAnalisisIACache') IS NULL
-    EXEC(N'CREATE PROCEDURE AMIA.spSaveAnalisisIACache AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAIMA.spSaveAnalisisIACache') IS NULL
+    EXEC(N'CREATE PROCEDURE TAIMA.spSaveAnalisisIACache AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE AMIA.spSaveAnalisisIACache
+ALTER PROCEDURE TAIMA.spSaveAnalisisIACache
 (
     @iIdEmpresa         INT,
     @vchTipo            VARCHAR(40),
@@ -837,7 +837,7 @@ ALTER PROCEDURE AMIA.spSaveAnalisisIACache
     @nvchJsonSalida     NVARCHAR(MAX),
     @vchResumenCorto    VARCHAR(500),
     @dtExpiracionUtc    DATETIME2(0),
-    @Hallazgos          AMIA.DTIaHallazgo READONLY
+    @Hallazgos          TAIMA.DTIaHallazgo READONLY
 )
 AS
 BEGIN
@@ -859,13 +859,13 @@ BEGIN
         IF @trancount > 0 SAVE TRANSACTION spSaveAnalisisIACache; ELSE BEGIN TRANSACTION;
 
         /* Invalidar caché previa misma clave/hash vigente */
-        UPDATE AMIA.AnalisisIACache WITH (ROWLOCK)
+        UPDATE TAIMA.AnalisisIACache WITH (ROWLOCK)
         SET bVigente = 0
         WHERE iIdEmpresa = @iIdEmpresa
           AND vchClaveCache = @vchClaveCache
           AND bVigente = 1;
 
-        INSERT INTO AMIA.AnalisisIACache
+        INSERT INTO TAIMA.AnalisisIACache
         (
             iIdEmpresa, vchTipo, vchClaveCache, vchHashEntrada, dtFechaInicio, dtFechaFin,
             iIdRuta, iIdVendedor, vchProveedor, vchModelo, iTokensEntrada, iTokensSalida,
@@ -882,7 +882,7 @@ BEGIN
 
         SET @iIdAnalisisIACache = SCOPE_IDENTITY();
 
-        INSERT INTO AMIA.IaHallazgo
+        INSERT INTO TAIMA.IaHallazgo
         (
             iIdAnalisisIACache, iOrden, vchSeccion, vchSeveridad, vchCategoria,
             vchTexto, vchEntidadTipo, iIdEntidad
@@ -912,11 +912,11 @@ GO
 /* --------------------------------------------------------------------------
    spGetAnalisisIACache
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'AMIA.spGetAnalisisIACache') IS NULL
-    EXEC(N'CREATE PROCEDURE AMIA.spGetAnalisisIACache AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAIMA.spGetAnalisisIACache') IS NULL
+    EXEC(N'CREATE PROCEDURE TAIMA.spGetAnalisisIACache AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE AMIA.spGetAnalisisIACache
+ALTER PROCEDURE TAIMA.spGetAnalisisIACache
 (
     @iIdEmpresa     INT,
     @vchClaveCache  VARCHAR(200),
@@ -958,7 +958,7 @@ BEGIN
             A.vchResumenCorto, A.vchProveedor, A.vchModelo, A.mCostoEstimado,
             A.dtGeneradoUtc, A.dtExpiracionUtc, A.bVigente,
             CASE WHEN A.dtExpiracionUtc < SYSUTCDATETIME() THEN 1 ELSE 0 END
-        FROM AMIA.AnalisisIACache A WITH (NOLOCK)
+        FROM TAIMA.AnalisisIACache A WITH (NOLOCK)
         WHERE A.iIdEmpresa = @iIdEmpresa
           AND A.vchClaveCache = @vchClaveCache
           AND A.bVigente = 1
@@ -984,11 +984,11 @@ GO
 /* --------------------------------------------------------------------------
    spSaveHandySyncCursor — control Worker
 --------------------------------------------------------------------------- */
-IF OBJECT_ID(N'AMIA.spSaveHandySyncCursor') IS NULL
-    EXEC(N'CREATE PROCEDURE AMIA.spSaveHandySyncCursor AS SET NOCOUNT ON;');
+IF OBJECT_ID(N'TAIMA.spSaveHandySyncCursor') IS NULL
+    EXEC(N'CREATE PROCEDURE TAIMA.spSaveHandySyncCursor AS SET NOCOUNT ON;');
 GO
 
-ALTER PROCEDURE AMIA.spSaveHandySyncCursor
+ALTER PROCEDURE TAIMA.spSaveHandySyncCursor
 (
     @iIdEmpresa         INT,
     @vchRecurso         VARCHAR(50),
@@ -1008,9 +1008,9 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        IF EXISTS (SELECT 1 FROM AMIA.SyncCursor WHERE iIdEmpresa = @iIdEmpresa AND vchRecurso = @vchRecurso)
+        IF EXISTS (SELECT 1 FROM TAIMA.SyncCursor WHERE iIdEmpresa = @iIdEmpresa AND vchRecurso = @vchRecurso)
         BEGIN
-            UPDATE AMIA.SyncCursor WITH (ROWLOCK)
+            UPDATE TAIMA.SyncCursor WITH (ROWLOCK)
             SET vchFiltroFecha = @vchFiltroFecha,
                 dtCursorUtc = @dtCursorUtc,
                 iPagina = @iPagina,
@@ -1020,11 +1020,11 @@ BEGIN
             WHERE iIdEmpresa = @iIdEmpresa AND vchRecurso = @vchRecurso;
 
             SELECT @iIdSyncCursor = iIdSyncCursor
-            FROM AMIA.SyncCursor WHERE iIdEmpresa = @iIdEmpresa AND vchRecurso = @vchRecurso;
+            FROM TAIMA.SyncCursor WHERE iIdEmpresa = @iIdEmpresa AND vchRecurso = @vchRecurso;
         END
         ELSE
         BEGIN
-            INSERT INTO AMIA.SyncCursor
+            INSERT INTO TAIMA.SyncCursor
             (iIdEmpresa, vchRecurso, vchFiltroFecha, dtCursorUtc, iPagina, bBackfillCompleto, dtUltimaSyncUtc, vchHashEstado)
             VALUES
             (@iIdEmpresa, @vchRecurso, @vchFiltroFecha, @dtCursorUtc, @iPagina, @bBackfillCompleto, SYSUTCDATETIME(), @vchHashEstado);
@@ -1054,16 +1054,16 @@ GO
    6. SEED MÍNIMO
 ============================================================================ */
 
-IF NOT EXISTS (SELECT 1 FROM AMIA.Empresa WHERE iIdEmpresa = 1)
+IF NOT EXISTS (SELECT 1 FROM TAIMA.Empresa WHERE iIdEmpresa = 1)
 BEGIN
-    SET IDENTITY_INSERT AMIA.Empresa ON;
-    INSERT INTO AMIA.Empresa (iIdEmpresa, vchNombre, vchRfc, bActivo)
+    SET IDENTITY_INSERT TAIMA.Empresa ON;
+    INSERT INTO TAIMA.Empresa (iIdEmpresa, vchNombre, vchRfc, bActivo)
     VALUES (1, 'Aguas Frescas El Mirador', '', 1);
-    SET IDENTITY_INSERT AMIA.Empresa OFF;
+    SET IDENTITY_INSERT TAIMA.Empresa OFF;
 END
 GO
 
-MERGE AMIA.CfgParametro AS T
+MERGE TAIMA.CfgParametro AS T
 USING (VALUES
     (1, 'UMBRAL_MERMA_PCT', '3.5', 'Meta máxima de merma % sobre venta bruta'),
     (1, 'RADIO_GEOCERCA_M', '150', 'Radio metros check-in válido'),
@@ -1079,7 +1079,7 @@ WHEN NOT MATCHED THEN
     VALUES (S.iIdEmpresa, S.vchClave, S.vchValor, S.vchDescripcion);
 GO
 
-MERGE AMIA.AlertaRegla AS T
+MERGE TAIMA.AlertaRegla AS T
 USING (VALUES
     (1, 'MERMA_ALTA', 'Merma ullage por encima del umbral', 'Merma', 'Alta', 3.5, 1),
     (1, 'PRECIO_CERO', 'Pedidos con precio unitario 0', 'Datos', 'Media', 0, 1),
@@ -1094,5 +1094,5 @@ WHEN NOT MATCHED THEN
 GO
 
 PRINT 'Sección 6: seed mínimo aplicado.';
-PRINT '=== AguasMirador AMIA script completo ===';
+PRINT '=== AguasMirador TAIMA script completo ===';
 GO

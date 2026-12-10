@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for AMIA.spSaveUsuario — upsert de Usuario (vendedor/repartidor) espejo Handy.
+	/// Entity for TAIMA.spSaveUsuario — upsert de Usuario (vendedor/repartidor) espejo Handy.
 	/// </summary>
 	public class spSaveUsuario
 	{

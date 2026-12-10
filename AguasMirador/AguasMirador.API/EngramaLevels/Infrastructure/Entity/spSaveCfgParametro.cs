@@ -3,7 +3,7 @@ using EngramaCoreStandar.Dapper.Interfaces;
 namespace AguasMirador.API.EngramaLevels.Infrastructure.Entity
 {
 	/// <summary>
-	/// Entity for AMIA.spSaveCfgParametro — upsert de un parámetro de configuración por (iIdEmpresa, vchClave).
+	/// Entity for TAIMA.spSaveCfgParametro — upsert de un parámetro de configuración por (iIdEmpresa, vchClave).
 	/// </summary>
 	public class spSaveCfgParametro
 	{

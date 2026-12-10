@@ -1,6 +1,6 @@
 # Handoff UI — AguasMirador
 
-- **Esquema SQL Oficial:** `AMIA`
+- **Esquema SQL Oficial:** `TAIMA` (pruebas; catálogo Engrama)
 - **Arquitectura:** `PlantillaPWA` (`.Share` + `.API` + `.PWA` Admin)
 - **Puertos Locales:** API `5320` | Admin PWA `5321`
 - **Regla Frontend:** Todo cambio de pantalla cliente/móvil se realiza en `AguasMirador.SharedUI` a través de `agente-aguasmirador-front` / `agente-frontend-maui` siguiendo `FRONTEND_SHAREDUI_MAUI.md`.
@@ -42,7 +42,7 @@ Servicio: `MockDashboardService` (estado en memoria para alertas, acciones y fee
 
 ### Pendientes para el coordinador
 
-- Documentación técnica de contratos `spGet*` / tablas `[AMIA]` (plan Handy AMIA).
+- Documentación técnica de contratos `spGet*` / tablas `[TAIMA]` (plan Handy).
 - Manual de usuario del dashboard.
 - Pruebas E2E cuando deje de ser mock.
 - **No avanzar backend** hasta orden del Proyecto tras `ui-lista`.
