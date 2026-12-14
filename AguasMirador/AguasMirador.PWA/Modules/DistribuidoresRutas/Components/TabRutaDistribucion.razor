@@ -1,0 +1,262 @@
+@using AguasMirador.Share.Objects.DistribuidoresRutas
+
+<MudStack Spacing="3">
+    @* Selector de Rutas Habituales (Zona x Día) y Modo Corrida por Fecha *@
+    <MudPaper Class="pa-4 glass-card" Elevation="0">
+        <div class="d-flex align-center justify-space-between flex-wrap gap-3 mb-3">
+            <div class="d-flex align-center gap-2">
+                <span class="icon-orb-sm orb-limon">
+                    <MudIcon Icon="@Icons.Material.Rounded.AltRoute" Size="Size.Small" />
+                </span>
+                <div>
+                    <MudText Typo="Typo.h6" Class="mb-0" Style="font-weight: 800;">
+                        Rutas de distribución e itinerario GPS
+                    </MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @(_modoReplay
+                            ? "Modo Corrida Real: secuencia cronológica exacta registrada ese día en Handy"
+                            : $"{RutasHabituales.Count} rutas habituales detectadas por Zona × Día (orden sugerido por hora habitual)")
+                    </MudText>
+                </div>
+            </div>
+
+            <MudButtonGroup Class="mirador-scroll-group">
+                <MudButton Size="Size.Small"
+                           Variant="@(!_modoReplay ? Variant.Filled : Variant.Outlined)"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Rounded.EventRepeat"
+                           OnClick="@(() => CambiarModoRutaAsync(false))">
+                    Rutas habituales (@RutasHabituales.Count)
+                </MudButton>
+                <MudButton Size="Size.Small"
+                           Variant="@(_modoReplay ? Variant.Filled : Variant.Outlined)"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Rounded.History"
+                           Disabled="@(JornadasReales.Count == 0)"
+                           OnClick="@(() => CambiarModoRutaAsync(true))">
+                    Corrida por fecha
+                </MudButton>
+            </MudButtonGroup>
+        </div>
+
+        @if (!_modoReplay)
+        {
+            @if (RutasHabituales.Count == 0)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true">
+                    Este distribuidor aún no registra rutas habituales suficientes; mostrando su cartera general.
+                </MudAlert>
+            }
+            else
+            {
+                <div class="ruta-pills-strip">
+                    <button type="button"
+                            class="ruta-selector-pill @(_rutaSeleccionadaKey == "TODAS" ? "is-active" : "")"
+                            @onclick="@(() => SeleccionarRutaHabitualAsync(0, 0, "Todas las rutas"))">
+                        <span class="ruta-selector-dot" style="background:#F27A1A;"></span>
+                        <span>Todas</span>
+                        <span class="ruta-selector-count">@ClientesAsignadosTotal</span>
+                    </button>
+
+                    @foreach (var r in RutasHabituales)
+                    {
+                        var key = $"{r.iIdZona}_{r.iDiaSemana}";
+                        <button type="button"
+                                class="ruta-selector-pill @(_rutaSeleccionadaKey == key ? "is-active" : "")"
+                                @onclick="@(() => SeleccionarRutaHabitualAsync(r.iIdZona, r.iDiaSemana, r.vchNombre))">
+                            <span class="ruta-selector-dot" style="@($"background:{r.vchColorZona};")"></span>
+                            <span>@r.vchNombre</span>
+                            <span class="ruta-selector-count">@r.iClientesAsignados cli</span>
+                        </button>
+                    }
+                </div>
+            }
+        }
+        else
+        {
+            <MudGrid Spacing="2" Class="align-center">
+                <MudItem xs="12" md="7">
+                    <MudSelect T="DateTime"
+                               Label="Selecciona una corrida real ejecutada en campo"
+                               Value="_fechaJornadaReplay"
+                               ValueChanged="OnCambiarFechaReplayAsync"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Dense="true">
+                        @foreach (var j in JornadasReales)
+                        {
+                            <MudSelectItem T="DateTime" Value="j.dtFecha.Date">
+                                @($"{j.dtFecha:dd/MM/yyyy} ({j.vchDiaSemana}) · {j.vchZona} · {j.iVisitas} paradas · ${j.mVentaNeta:N0} · {j.vchHorario}")
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                @if (JornadaReplayActual is { } ja)
+                {
+                    <MudItem xs="12" md="5" Class="d-flex flex-wrap gap-2">
+                        <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined" Icon="@Icons.Material.Rounded.Schedule" Class="ma-0">
+                            Horario: @ja.vchHorario
+                        </MudChip>
+                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined" Icon="@Icons.Material.Rounded.Payments" Class="ma-0">
+                            Venta día: $@ja.mVentaNeta.ToString("N0") (@ja.iPedidos ped.)
+                        </MudChip>
+                    </MudItem>
+                }
+            </MudGrid>
+        }
+    </MudPaper>
+
+    @* Vista dividida: Itinerario Ordenado (#1..#N) + Mapa Interactivo Leaflet *@
+    <MudGrid Spacing="3">
+        <MudItem xs="12" lg="5">
+            <MudPaper Class="pa-4 glass-card" Elevation="0" Style="height: 100%;">
+                <div class="d-flex align-center justify-space-between gap-2 mb-3">
+                    <div class="d-flex align-center gap-2">
+                        <span class="icon-orb-sm orb-orange">
+                            <MudIcon Icon="@Icons.Material.Rounded.FormatListNumbered" Size="Size.Small" />
+                        </span>
+                        <div>
+                            <MudText Typo="Typo.subtitle1" Class="mb-0" Style="font-weight: 800;">
+                                Itinerario ordenado (@ParadasFiltradas.Count)
+                            </MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                @_tituloRutaActiva
+                            </MudText>
+                        </div>
+                    </div>
+                </div>
+
+                <MudTextField T="string"
+                              @bind-Value="_filtroItinerario"
+                              @bind-Value:after="StateHasChanged"
+                              Placeholder="Filtrar parada por nombre, encargado o giro..."
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Rounded.Search"
+                              Clearable="true"
+                              Class="mb-3" />
+
+                @if (_cargandoItinerario)
+                {
+                    <div class="d-flex justify-center pa-8">
+                        <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                    </div>
+                }
+                else if (ParadasFiltradas.Count == 0)
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true">
+                        No hay paradas registradas para el filtro actual.
+                    </MudAlert>
+                }
+                else
+                {
+                    <div class="itinerario-scroll">
+                        <MudStack Spacing="2">
+                            @foreach (var stop in ParadasFiltradas)
+                            {
+                                var isSelected = stop.iIdCliente == _clienteSeleccionadoId;
+                                <div id="@($"mirador-stop-{stop.iIdCliente}")"
+                                     class="mirador-stop-card @(isSelected ? "is-selected" : "")"
+                                     @onclick="@(() => SeleccionarParadaEnListaAsync(stop))">
+                                    <div class="d-flex align-start justify-space-between gap-2">
+                                        <div class="d-flex align-start gap-2" style="min-width: 0; flex: 1;">
+                                            <span class="mirador-stop-num">#@stop.iOrden</span>
+                                            <div style="min-width: 0; flex: 1;">
+                                                <div class="d-flex align-center gap-1 flex-wrap">
+                                                    <MudText Typo="Typo.subtitle2" Class="mb-0" Style="font-weight: 800;">
+                                                        @stop.vchCliente
+                                                    </MudText>
+                                                    @if (!stop.bTieneGps)
+                                                    {
+                                                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0">
+                                                            Sin coordenadas GPS
+                                                        </MudChip>
+                                                    }
+                                                </div>
+                                                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                                                    @stop.vchGiro · @stop.vchZona
+                                                </MudText>
+                                                @if (!string.IsNullOrWhiteSpace(stop.vchEncargado))
+                                                {
+                                                    <MudText Typo="Typo.caption" Class="d-block">
+                                                        <strong>Encargado:</strong> @stop.vchEncargado
+                                                        @if (EsTelefonoValido(stop.vchTelefono))
+                                                        {
+                                                            <span> · @stop.vchTelefono</span>
+                                                        }
+                                                    </MudText>
+                                                }
+                                                @if (!string.IsNullOrWhiteSpace(stop.vchDireccion))
+                                                {
+                                                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                                                        @stop.vchDireccion
+                                                    </MudText>
+                                                }
+                                            </div>
+                                        </div>
+
+                                        <div class="d-flex flex-column align-end gap-1">
+                                            <MudTooltip Text="@DescripcionEstadoCliente(stop.vchEstadoCliente)">
+                                                <MudChip T="string"
+                                                         Size="Size.Small"
+                                                         Color="@ColorEstadoCliente(stop.vchEstadoCliente)"
+                                                         Class="ma-0">
+                                                    @stop.vchEstadoCliente
+                                                </MudChip>
+                                            </MudTooltip>
+                                            <span @onclick:stopPropagation="true" class="d-flex gap-1">
+                                                @if (ObtenerLinkWhatsApp(stop.vchTelefono) is { } waLink)
+                                                {
+                                                    <MudTooltip Text="Contactar por WhatsApp">
+                                                        <MudIconButton Icon="@Icons.Material.Rounded.Chat"
+                                                                       Size="Size.Small"
+                                                                       Class="mirador-circle-btn"
+                                                                       Href="@waLink"
+                                                                       Target="_blank" />
+                                                    </MudTooltip>
+                                                }
+                                                <MudTooltip Text="Ver historial de pedidos">
+                                                    <MudIconButton Icon="@Icons.Material.Rounded.ReceiptLong"
+                                                                   Size="Size.Small"
+                                                                   Class="mirador-circle-btn"
+                                                                   OnClick="@(() => AbrirHistorialClienteAsync(stop.iIdCliente, stop.vchCliente))" />
+                                                </MudTooltip>
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div class="d-flex align-center justify-space-between flex-wrap gap-2 mt-2 pt-2"
+                                         style="border-top: 1px dashed rgba(18,18,18,0.08);">
+                                        <MudText Typo="Typo.caption" Class="mono-font">
+                                            🕒 @stop.vchHorarioHabitual · @stop.vchFrecuencia
+                                        </MudText>
+                                        <MudText Typo="Typo.caption" Class="mono-font mud-text-secondary">
+                                            @if (stop.dtUltimoPedido.Year <= 1900)
+                                            {
+                                                <text>Sin pedidos previos</text>
+                                            }
+                                            else
+                                            {
+                                                <text>Últ. $@stop.mUltimoPedido.ToString("N0") (@stop.dtUltimoPedido.ToString("dd/MM/yy"))</text>
+                                            }
+                                        </MudText>
+                                    </div>
+                                </div>
+                            }
+                        </MudStack>
+                    </div>
+                }
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" lg="7">
+            <RutaMapaLeaflet @ref="_mapaRef"
+                             Paradas="@_itinerario"
+                             TituloRuta="@_tituloRutaActiva"
+                             ClienteSeleccionadoId="@_clienteSeleccionadoId"
+                             OnClienteSeleccionado="OnPinSeleccionadoEnMapa"
+                             OnVerHistorialCliente="OnAbrirHistorialDesdeMapaAsync" />
+        </MudItem>
+    </MudGrid>
+</MudStack>

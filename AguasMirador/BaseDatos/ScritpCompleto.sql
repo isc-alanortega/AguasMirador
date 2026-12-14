@@ -21,6 +21,9 @@
   KPIs unidades / sin ceros estructurales:
     13. ../../database/13_dashboard_unidades_y_kpis.sql
 
+  Módulo Distribuidores y Rutas (saneamiento litros 1/2L + 4 SPs operativos):
+    21. ../../database/21_distribuidores_y_rutas.sql
+
   Documentación: ../../database/README_BD.md
 ================================================================================
 */

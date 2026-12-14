@@ -5,10 +5,19 @@
 @implements IDisposable
 @inherits LayoutComponentBase
 @using AguasMirador.PWA.Helpers
+@using AguasMirador.PWA.Modules.DashboardInteligencia
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Services
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
+@using AguasMirador.PWA.Modules.DistribuidoresRutas
+@using AguasMirador.PWA.Modules.DistribuidoresRutas.Utiles
 @using AguasMirador.PWA.Shared.Workspace
 @using AguasMirador.PWA.Shared.Common
+@using EngramaCoreStandar.Servicios
 @using Microsoft.AspNetCore.Components
 @using Microsoft.AspNetCore.Components.Routing
+@inject IHttpService HttpService
+@inject IValidaServicioService ValidaServicioService
+@inject MockDashboardService MockDashboardService
 
 <MudThemeProvider Theme="@_customTheme" />
 <MudDialogProvider />
@@ -20,7 +29,7 @@
 
 <MudLayout>
     <MudAppBar Elevation="0" Fixed="true" Class="mirador-appbar">
-        <MudContainer MaxWidth="MaxWidth.ExtraLarge">
+        <MudContainer MaxWidth="MaxWidth.False" Class="px-3 px-sm-4 px-md-6">
             <div class="d-flex align-center justify-space-between py-1">
                 @* Marca oficial El Mirador® con logotipo circular *@
                 <a class="mirador-brand" href="/" @onclick="GoHome">
@@ -31,82 +40,48 @@
                          class="mirador-brand-logo" />
                     <span class="mirador-brand-text">
                         <span class="mirador-brand-name">El Mirador<sup class="mirador-brand-reg">®</sup></span>
-                        <span class="mirador-brand-sub">Aguas Frescas · Backoffice</span>
+                        <span class="mirador-brand-sub">Aguas Frescas · Santiago Papasquiaro</span>
                     </span>
                 </a>
 
-                @* Navegación Desktop con píldoras e iconos redondos *@
-                <div class="d-none d-md-flex align-center gap-2">
+                @* Navegación limpia tipo Santiago Conecta: solo Inicio y Espacio activo (los módulos viven en el botón flotante) *@
+                <div class="d-flex align-center gap-2">
                     <a href="/"
                        @onclick="GoHome"
+                       title="Portada de Inicio"
                        class="nav-pill @(IsHomeActive ? "is-active" : "")">
                         <span class="nav-pill-icon">
                             <MudIcon Icon="@Icons.Material.Rounded.Home" Size="Size.Small" />
                         </span>
-                        <span>Inicio</span>
+                        <span class="d-none d-sm-inline">Inicio</span>
                     </a>
 
                     @if (tabsList.Count > 0)
                     {
                         <button type="button"
+                                title="Volver a pestañas abiertas"
                                 class="nav-pill @(ShowWorkspaceTabs ? "is-active" : "")"
                                 @onclick="FocusWorkspace">
                             <span class="nav-pill-icon">
                                 <MudIcon Icon="@Icons.Material.Rounded.Layers" Size="Size.Small" />
                             </span>
-                            <span>Espacio activo (@tabsList.Count)</span>
+                            <span class="d-none d-sm-inline">Espacio activo (@tabsList.Count)</span>
+                            <span class="d-inline d-sm-none mono-font" style="font-size: 0.75rem; font-weight: 700;">@tabsList.Count</span>
                         </button>
                     }
-
-                    <a href="/guia-engrama-core"
-                       class="nav-pill @(IsDocsRoute ? "is-active" : "")">
-                        <span class="nav-pill-icon">
-                            <MudIcon Icon="@Icons.Material.Rounded.MenuBook" Size="Size.Small" />
-                        </span>
-                        <span>Guía EngramaCore</span>
-                    </a>
-                </div>
-
-                @* Botón circular de menú móvil *@
-                <div class="d-md-none">
-                    <MudIconButton Icon="@(_mobileMenuOpen ? Icons.Material.Rounded.Close : Icons.Material.Rounded.Menu)"
-                                   Class="mirador-circle-btn"
-                                   aria-label="Abrir menú"
-                                   OnClick="@ToggleMobileMenu" />
                 </div>
             </div>
         </MudContainer>
     </MudAppBar>
 
-    <MudCollapse Expanded="@_mobileMenuOpen" Class="mobile-menu">
-        <div class="mobile-menu-panel">
-            <MudContainer MaxWidth="MaxWidth.ExtraLarge">
-                <MudStack Spacing="2">
-                    <a href="/" @onclick="GoHomeFromMobile" class="nav-pill @(IsHomeActive ? "is-active" : "")">
-                        <span class="nav-pill-icon">
-                            <MudIcon Icon="@Icons.Material.Rounded.Home" Size="Size.Small" />
-                        </span>
-                        <span>Inicio</span>
-                    </a>
-                    @if (tabsList.Count > 0)
-                    {
-                        <button type="button" class="nav-pill @(ShowWorkspaceTabs ? "is-active" : "")" @onclick="FocusWorkspaceFromMobile">
-                            <span class="nav-pill-icon">
-                                <MudIcon Icon="@Icons.Material.Rounded.Layers" Size="Size.Small" />
-                            </span>
-                            <span>Espacio activo (@tabsList.Count)</span>
-                        </button>
-                    }
-                    <a href="/guia-engrama-core" @onclick="CloseMobileMenu" class="nav-pill @(IsDocsRoute ? "is-active" : "")">
-                        <span class="nav-pill-icon">
-                            <MudIcon Icon="@Icons.Material.Rounded.MenuBook" Size="Size.Small" />
-                        </span>
-                        <span>Guía EngramaCore</span>
-                    </a>
-                </MudStack>
-            </MudContainer>
-        </div>
-    </MudCollapse>
+    @* Botón Flotante Fijo de Módulos en Esquina Inferior Derecha (patrón Santiago Conecta PWA) *@
+    <MudButton Variant="Variant.Filled"
+               Class="mirador-floating-fab d-flex align-center gap-2"
+               aria-label="Abrir módulos del sistema"
+               OnClick="@AbrirMenuHubAsync">
+        <MudIcon Icon="@Icons.Material.Rounded.Apps" Size="Size.Medium" />
+        <span class="d-none d-sm-inline mirador-fab-label">Módulos</span>
+    </MudButton>
 
     <MudMainContent Style="padding-top: 84px; min-height: calc(100vh - 84px); background-color: transparent;">
         @if (ShowWorkspaceTabs)
@@ -116,33 +91,46 @@
             <MudTabs Elevation="0"
                      Rounded="true"
                      ApplyEffectsToContainer="true"
-                     Class="glass-effect mirador-workspace-tabs mx-4 mt-2 mb-6"
+                     Class="glass-effect mirador-workspace-tabs mx-2 mx-sm-4 mx-md-6 mt-2 mb-6"
                      Style="border-radius: 24px; overflow: hidden;"
                      ActivePanelIndex="tabsSelectedIndex"
                      ActivePanelIndexChanged="OnTabChanged">
-                @foreach (var tab in tabsList)
+                @for (var idx = 0; idx < tabsList.Count; idx++)
                 {
+                    var tab = tabsList[idx];
+                    var isActiveTab = idx == tabsSelectedIndex;
                     <MudTabPanel ID="@tab.Id.ToString()">
                         <ChildContent>
-                            <div class="pa-4 pa-md-6">
+                            <div class="pa-2 pa-sm-4 pa-md-5">
                                 <DynamicComponent Type="tab.TipoControl" Parameters="tab.Parameters" />
                             </div>
                         </ChildContent>
                         <TabContent>
                             <MudMenu ActivationEvent="@MouseEvent.RightClick" PositionAtCursor="true" AnchorOrigin="Origin.BottomCenter">
                                 <ActivatorContent>
-                                    <div class="mirador-tab-chip">
-                                        <span class="icon-orb-sm">
-                                            <MudIcon Icon="@tab.Icono" Size="Size.Small" />
-                                        </span>
-                                        <MudText Typo="Typo.body2" Style="white-space: nowrap; font-weight: 700;">@tab.Text</MudText>
-                                        <span @onclick:stopPropagation="true">
-                                            <MudIconButton Icon="@Icons.Material.Rounded.Close"
-                                                           Size="Size.Small"
-                                                           Class="mirador-tab-close ml-1"
-                                                           OnClick="@(() => CloseTabAsync(tab))" />
-                                        </span>
-                                    </div>
+                                    <MudTooltip Text="@tab.Text">
+                                        <div class="mirador-tab-chip @(isActiveTab ? "is-active-wtab" : "")">
+                                            @if (!string.IsNullOrWhiteSpace(tab.InicialesMovil))
+                                            {
+                                                <span class="icon-orb-sm mirador-initials-orb">
+                                                    @tab.InicialesMovil
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="icon-orb-sm">
+                                                    <MudIcon Icon="@tab.Icono" Size="Size.Small" />
+                                                </span>
+                                            }
+                                            <span class="mirador-wtab-title">@tab.Text</span>
+                                            <span class="mirador-wtab-close-wrap @(isActiveTab ? "is-active" : "")" @onclick:stopPropagation="true">
+                                                <MudIconButton Icon="@Icons.Material.Rounded.Close"
+                                                               Size="Size.Small"
+                                                               Class="mirador-tab-close ml-1"
+                                                               OnClick="@(() => CloseTabAsync(tab))" />
+                                            </span>
+                                        </div>
+                                    </MudTooltip>
                                 </ActivatorContent>
                                 <ChildContent>
                                     <MudMenuItem Icon="@Icons.Material.Rounded.Close" OnClick="@(() => CloseTabAsync(tab))">Cerrar pestaña</MudMenuItem>
@@ -163,7 +151,6 @@
 </MudLayout>
 
 @code {
-    private bool _mobileMenuOpen;
     private bool _forceHomeView;
     private List<WorkspaceTab> tabsList = new();
     private int tabsSelectedIndex;
@@ -180,7 +167,70 @@
     /// </summary>
     private bool ShowWorkspaceTabs => tabsList.Count != 0 && !IsDocsRoute && !_forceHomeView;
 
-    private bool IsHomeActive => !IsDocsRoute && !ShowWorkspaceTabs;
+    private bool IsHomeActive => !IsDocsRoute && !ShowWorkspaceTabs
+        && !Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("distribuidores-rutas", StringComparison.OrdinalIgnoreCase);
+
+    private async Task AbrirMenuHubAsync()
+    {
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            NoHeader = true,
+            MaxWidth = MaxWidth.Medium,
+            FullWidth = true,
+            BackgroundClass = "mirador-hub-backdrop"
+        };
+        await DialogService.ShowAsync<ModalMenuHub>(string.Empty, options);
+    }
+
+    private void OnOpenMenuHubRequested() => _ = InvokeAsync(AbrirMenuHubAsync);
+
+    private void OpenInteligenciaComercialTab()
+    {
+        var tab = new WorkspaceTab
+        {
+            Icono = Icons.Material.Rounded.AutoGraph,
+            Text = "Inteligencia Comercial",
+            TipoControl = typeof(PageDashboardInteligencia),
+            EntityId = "dashboard-inteligencia",
+            Parameters = new Dictionary<string, object>
+            {
+                ["ApiService"] = new DashboardApiService(
+                    new MainDashboardInteligencia(HttpService, ValidaServicioService),
+                    MockDashboardService),
+                ["HandySync"] = new MainHandySync(HttpService, ValidaServicioService),
+                ["MockService"] = MockDashboardService
+            }
+        };
+        if (IsDocsRoute)
+        {
+            Navigation.NavigateTo("/");
+        }
+        WorkspaceService.AddComponenteTab(tab);
+    }
+
+    private void OpenDistribuidoresRutasTab()
+    {
+        var tab = new WorkspaceTab
+        {
+            Icono = Icons.Material.Rounded.LocalShipping,
+            Text = "Distribuidores y Rutas",
+            TipoControl = typeof(PageDistribuidoresRutas),
+            EntityId = "distribuidores-rutas",
+            Parameters = new Dictionary<string, object>
+            {
+                ["Main"] = new MainDistribuidoresRutas(HttpService, ValidaServicioService),
+                ["DashboardApi"] = new DashboardApiService(
+                    new MainDashboardInteligencia(HttpService, ValidaServicioService),
+                    MockDashboardService)
+            }
+        };
+        if (IsDocsRoute)
+        {
+            Navigation.NavigateTo("/");
+        }
+        WorkspaceService.AddComponenteTab(tab);
+    }
 
     protected override void OnInitialized()
     {
@@ -190,6 +240,10 @@
         WorkspaceService.TabNameChanged += RenameCurrentTab;
         WorkspaceService.TabStateChanged += SetTabState;
         WorkspaceService.CloseCurrentTab += OnCloseCurrentTabRequested;
+        WorkspaceService.OnInteligenciaComercialRequest += OpenInteligenciaComercialTab;
+        WorkspaceService.OnDistribuidoresRutasRequest += OpenDistribuidoresRutasTab;
+        WorkspaceService.OnHomeRequest += GoHome;
+        WorkspaceService.OnOpenMenuHubRequest += OnOpenMenuHubRequested;
     }
 
     public void Dispose()
@@ -200,19 +254,16 @@
         WorkspaceService.TabNameChanged -= RenameCurrentTab;
         WorkspaceService.TabStateChanged -= SetTabState;
         WorkspaceService.CloseCurrentTab -= OnCloseCurrentTabRequested;
+        WorkspaceService.OnInteligenciaComercialRequest -= OpenInteligenciaComercialTab;
+        WorkspaceService.OnDistribuidoresRutasRequest -= OpenDistribuidoresRutasTab;
+        WorkspaceService.OnHomeRequest -= GoHome;
+        WorkspaceService.OnOpenMenuHubRequest -= OnOpenMenuHubRequested;
     }
 
     private void GoHome()
     {
         // Permite volver al launchpad de Inicio conservando las pestañas abiertas en memoria
         _forceHomeView = true;
-        StateHasChanged();
-    }
-
-    private void GoHomeFromMobile()
-    {
-        _forceHomeView = true;
-        _mobileMenuOpen = false;
         StateHasChanged();
     }
 
@@ -225,12 +276,6 @@
         }
 
         StateHasChanged();
-    }
-
-    private void FocusWorkspaceFromMobile()
-    {
-        _mobileMenuOpen = false;
-        FocusWorkspace();
     }
 
     private void MinimizeWorkspaceToHome()
@@ -352,16 +397,6 @@
         _forceHomeView = false;
         WorkspaceService.SetMenuItems(new List<MenuItemModel>());
         StateHasChanged();
-    }
-
-    private void ToggleMobileMenu()
-    {
-        _mobileMenuOpen = !_mobileMenuOpen;
-    }
-
-    private void CloseMobileMenu()
-    {
-        _mobileMenuOpen = false;
     }
 
     // Tema MudBlazor alineado con landing-mirador-prod (Naranja Mirador #F27A1A + Tinta #121212)

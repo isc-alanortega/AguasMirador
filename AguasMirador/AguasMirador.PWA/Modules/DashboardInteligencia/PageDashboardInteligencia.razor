@@ -29,22 +29,81 @@
              Elevation="0"
              Rounded="true"
              ApplyEffectsToContainer="true"
-             PanelClass="pt-4"
-             Class="dashboard-inner-tabs">
-        <MudTabPanel Text="Estado General" Icon="@Icons.Material.Rounded.Speed">
-            <TabEstadoGeneral ApiService="ApiService" Filtro="_filtro" FiltroVersion="_filtroVersion" />
+             Class="dashboard-inner-tabs mirador-responsive-inner-tabs">
+        <MudTabPanel>
+            <TabContent>
+                <MudTooltip Text="Estado General">
+                    <div class="d-inline-flex align-center gap-2">
+                        <MudIcon Icon="@Icons.Material.Rounded.Speed" Size="Size.Small" />
+                        <span class="mirador-inner-tab-text">Estado General</span>
+                    </div>
+                </MudTooltip>
+            </TabContent>
+            <ChildContent>
+                <div class="pt-4">
+                    <TabEstadoGeneral ApiService="ApiService" Filtro="_filtro" FiltroVersion="_filtroVersion" />
+                </div>
+            </ChildContent>
         </MudTabPanel>
-        <MudTabPanel Text="Análisis de Mercado" Icon="@Icons.Material.Rounded.TravelExplore">
-            <TabAnalisisMercado ApiService="ApiService" Filtro="_filtro" FiltroVersion="_filtroVersion" />
+        <MudTabPanel>
+            <TabContent>
+                <MudTooltip Text="Análisis de Mercado">
+                    <div class="d-inline-flex align-center gap-2">
+                        <MudIcon Icon="@Icons.Material.Rounded.TravelExplore" Size="Size.Small" />
+                        <span class="mirador-inner-tab-text">Análisis de Mercado</span>
+                    </div>
+                </MudTooltip>
+            </TabContent>
+            <ChildContent>
+                <div class="pt-4">
+                    <TabAnalisisMercado ApiService="ApiService" Filtro="_filtro" FiltroVersion="_filtroVersion" />
+                </div>
+            </ChildContent>
         </MudTabPanel>
-        <MudTabPanel Text="Desempeño Rutas" Icon="@Icons.Material.Rounded.Groups">
-            <TabDesempenoRutas ApiService="ApiService" Filtro="_filtro" FiltroVersion="_filtroVersion" />
+        <MudTabPanel>
+            <TabContent>
+                <MudTooltip Text="Desempeño Rutas">
+                    <div class="d-inline-flex align-center gap-2">
+                        <MudIcon Icon="@Icons.Material.Rounded.Groups" Size="Size.Small" />
+                        <span class="mirador-inner-tab-text">Desempeño Rutas</span>
+                    </div>
+                </MudTooltip>
+            </TabContent>
+            <ChildContent>
+                <div class="pt-4">
+                    <TabDesempenoRutas ApiService="ApiService" Filtro="_filtro" FiltroVersion="_filtroVersion" />
+                </div>
+            </ChildContent>
         </MudTabPanel>
-        <MudTabPanel Text="Clientes y Crecimiento" Icon="@Icons.Material.Rounded.Storefront">
-            <TabClientesCrecimiento ApiService="ApiService" Filtro="_filtro" FiltroVersion="_filtroVersion" />
+        <MudTabPanel>
+            <TabContent>
+                <MudTooltip Text="Clientes y Crecimiento">
+                    <div class="d-inline-flex align-center gap-2">
+                        <MudIcon Icon="@Icons.Material.Rounded.Storefront" Size="Size.Small" />
+                        <span class="mirador-inner-tab-text">Clientes y Crecimiento</span>
+                    </div>
+                </MudTooltip>
+            </TabContent>
+            <ChildContent>
+                <div class="pt-4">
+                    <TabClientesCrecimiento ApiService="ApiService" Filtro="_filtro" FiltroVersion="_filtroVersion" />
+                </div>
+            </ChildContent>
         </MudTabPanel>
-        <MudTabPanel Text="Bitácora IA" Icon="@Icons.Material.Rounded.AutoAwesome">
-            <TabBitacoraIa ApiService="ApiService" />
+        <MudTabPanel>
+            <TabContent>
+                <MudTooltip Text="Bitácora IA">
+                    <div class="d-inline-flex align-center gap-2">
+                        <MudIcon Icon="@Icons.Material.Rounded.AutoAwesome" Size="Size.Small" />
+                        <span class="mirador-inner-tab-text">Bitácora IA</span>
+                    </div>
+                </MudTooltip>
+            </TabContent>
+            <ChildContent>
+                <div class="pt-4">
+                    <TabBitacoraIa ApiService="ApiService" />
+                </div>
+            </ChildContent>
         </MudTabPanel>
     </MudTabs>
 </div>

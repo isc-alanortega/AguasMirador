@@ -1,0 +1,188 @@
+@using AguasMirador.Share.Objects.DistribuidoresRutas
+
+<MudPaper Class="pa-4 glass-card" Elevation="0">
+    <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+        <div class="d-flex align-center gap-2">
+            <span class="icon-orb-sm orb-jamaica">
+                <MudIcon Icon="@Icons.Material.Rounded.Storefront" Size="Size.Small" />
+            </span>
+            <div>
+                <MudText Typo="Typo.h6" Class="mb-0" Style="font-weight: 800;">
+                    Cartera completa de clientes (@CarteraFiltrada.Count de @_cartera.Count)
+                </MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    Activo = compró hace ≤10 días · Por surtir = 11 a 21 días · En riesgo = más de 21 días sin comprar
+                </MudText>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <MudTooltip Text="Clientes con compra reciente (0 a 10 días desde su último pedido).">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success" Class="ma-0">
+                    @_cartera.Count(c => c.vchEstadoCliente == "Activo") activos (≤10d)
+                </MudChip>
+            </MudTooltip>
+            <MudTooltip Text="Clientes que llevan entre 11 y 21 días sin comprar: conviene visitarlos/surtirles pronto.">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" Class="ma-0">
+                    @_cartera.Count(c => c.vchEstadoCliente == "Por surtir") por surtir (11–21d)
+                </MudChip>
+            </MudTooltip>
+            <MudTooltip Text="Clientes que llevan más de 21 días sin comprar o nunca han comprado.">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" Class="ma-0">
+                    @_cartera.Count(c => c.vchEstadoCliente == "En riesgo" || c.vchEstadoCliente == "Sin compras") en riesgo (>21d)
+                </MudChip>
+            </MudTooltip>
+        </div>
+    </div>
+
+    <MudGrid Spacing="2" Class="mb-3 align-center">
+        <MudItem xs="12" md="5">
+            <MudTextField T="string"
+                          @bind-Value="_busquedaCartera"
+                          @bind-Value:after="StateHasChanged"
+                          Placeholder="Buscar por cliente, código, encargado o dirección..."
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Rounded.Search"
+                          Clearable="true" />
+        </MudItem>
+        <MudItem xs="6" md="3">
+            <MudSelect T="int"
+                       Label="Zona"
+                       @bind-Value="_filtroZonaCartera"
+                       @bind-Value:after="StateHasChanged"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense"
+                       Dense="true">
+                <MudSelectItem T="int" Value="0">Todas las zonas</MudSelectItem>
+                @foreach (var z in ZonasCartera)
+                {
+                    <MudSelectItem T="int" Value="z.Id">@z.Nombre</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" md="4">
+            <MudSelect T="string"
+                       Label="Estado del cliente"
+                       @bind-Value="_filtroEstadoCartera"
+                       @bind-Value:after="StateHasChanged"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense"
+                       Dense="true">
+                <MudSelectItem T="string" Value="@("TODOS")">Todos los estados</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Activo")">Activo (0 a 10 días sin compra)</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Por surtir")">Por surtir (11 a 21 días sin compra)</MudSelectItem>
+                <MudSelectItem T="string" Value="@("En riesgo")">En riesgo (> 21 días sin compra)</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Sin compras")">Sin compras</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+    </MudGrid>
+
+    @if (_cargandoCartera && _cartera.Count == 0)
+    {
+        <div class="d-flex justify-center pa-8">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+        </div>
+    }
+    else
+    {
+        <MudTable Items="CarteraFiltrada"
+                  Dense="true"
+                  Hover="true"
+                  RowsPerPage="15"
+                  Breakpoint="Breakpoint.Sm"
+                  Elevation="0"
+                  Class="mirador-table mirador-mobile-cards-table">
+            <HeaderContent>
+                <MudTh>Cliente / Encargado</MudTh>
+                <MudTh>Zona / Días ruta</MudTh>
+                <MudTh>Giro</MudTh>
+                <MudTh>Compra periodo</MudTh>
+                <MudTh>Pedidos</MudTh>
+                <MudTh>Última compra</MudTh>
+                <MudTh>Estado</MudTh>
+                <MudTh>GPS</MudTh>
+                <MudTh Style="text-align: right;">Acciones</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Cliente">
+                    <div class="d-flex align-center gap-1 flex-wrap">
+                        <MudText Typo="Typo.subtitle2" Class="mb-0" Style="font-weight: 800;">@context.vchCliente</MudText>
+                        @if (context.bCompartido)
+                        {
+                            <MudTooltip Text="Atendido por más de un vendedor en los últimos 45 días (ej. apoyo de administrador o relevo de ruta).">
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">Compartido</MudChip>
+                            </MudTooltip>
+                        }
+                    </div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @(string.IsNullOrWhiteSpace(context.vchEncargado) ? context.vchCodigo : $"{context.vchEncargado} · {context.vchCodigo}")
+                    </MudText>
+                </MudTd>
+                <MudTd DataLabel="Zona">
+                    <div class="d-flex align-center gap-1">
+                        <span class="ruta-selector-dot" style="@($"background:{context.vchColorZona};")"></span>
+                        <MudText Typo="Typo.body2" Class="mb-0">@context.vchZona</MudText>
+                    </div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@context.vchDiasHabituales</MudText>
+                </MudTd>
+                <MudTd DataLabel="Giro">@context.vchGiro</MudTd>
+                <MudTd DataLabel="Compra">
+                    <MudText Typo="Typo.subtitle2" Class="mb-0" Style="font-weight: 800;">
+                        $@context.mTotalCompradoPeriodo.ToString("N0")
+                    </MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @context.dcLitrosPeriodo.ToString("N1") L · @context.dcUnidadesPeriodo.ToString("N0") u
+                    </MudText>
+                </MudTd>
+                <MudTd DataLabel="Pedidos">@context.iPedidosPeriodo</MudTd>
+                <MudTd DataLabel="Última compra">
+                    @if (context.dtUltimaCompra.Year <= 1900)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Nunca</MudText>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Class="mb-0">@context.dtUltimaCompra.ToString("dd/MM/yyyy")</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            hace @context.iDiasSinCompra d · $@context.mUltimoPedido.ToString("N0")
+                        </MudText>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Estado">
+                    <MudTooltip Text="@DescripcionEstadoCliente(context.vchEstadoCliente)">
+                        <MudChip T="string" Size="Size.Small" Color="@ColorEstadoCliente(context.vchEstadoCliente)" Class="ma-0">
+                            @context.vchEstadoCliente
+                        </MudChip>
+                    </MudTooltip>
+                </MudTd>
+                <MudTd DataLabel="GPS">
+                    @if (context.bTieneGps)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined" Icon="@Icons.Material.Rounded.LocationOn" Class="ma-0">
+                            GPS OK
+                        </MudChip>
+                    }
+                    else
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Rounded.LocationOff" Class="ma-0">
+                            Sin GPS
+                        </MudChip>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Acciones" Style="text-align: right;">
+                    <MudTooltip Text="Ver historial y tickets de pedidos">
+                        <MudIconButton Icon="@Icons.Material.Rounded.ReceiptLong"
+                                       Size="Size.Small"
+                                       Class="mirador-circle-btn"
+                                       OnClick="@(() => AbrirHistorialClienteAsync(context.iIdCliente, context.vchCliente))" />
+                    </MudTooltip>
+                </MudTd>
+            </RowTemplate>
+            <PagerContent>
+                <MudTablePager RowsPerPageString="Clientes:" />
+            </PagerContent>
+        </MudTable>
+    }
+</MudPaper>

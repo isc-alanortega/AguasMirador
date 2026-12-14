@@ -31,6 +31,7 @@ Si los KPI de venta salen en 0 con pedidos ya migrados, ejecuta `07_fix_tipovent
 
 Tras sync Handy completo: aplica `13_dashboard_unidades_y_kpis.sql` (litros → unidades; KPIs sin Cobranza/FillRate/Merma tipada en 0).
 Drill-downs + `iIdEntidad` clientes + PROM_UNIDADES: aplica `17_dashboard_detalles_y_kpis.sql`.
+Módulo **Distribuidores y Rutas** + corrección de litros fraccionarios (`1/2L` → `500 ml` = `0.50 L`): aplica `21_distribuidores_y_rutas.sql`.
 
 Copia Engrama del repo: [`AguasMirador/BaseDatos/`](../AguasMirador/BaseDatos/) apunta a estos mismos scripts (`ScritpCompleto.sql` es el índice de ejecución).
 

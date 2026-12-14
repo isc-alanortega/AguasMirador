@@ -23,6 +23,9 @@ builder.Services.AddScoped<ITestRepository, TestRepository>();
 builder.Services.AddScoped<IDashboardInteligenciaDomain, DashboardInteligenciaDomain>();
 builder.Services.AddScoped<IDashboardInteligenciaRepository, DashboardInteligenciaRepository>();
 
+builder.Services.AddScoped<IDistribuidoresRutasDomain, DistribuidoresRutasDomain>();
+builder.Services.AddScoped<IDistribuidoresRutasRepository, DistribuidoresRutasRepository>();
+
 // Sincronización Handy: config, upserts SP, cliente HTTP, orquestador y job 10 min
 builder.Services.AddScoped<IHandySyncDomain, HandySyncDomain>();
 builder.Services.AddScoped<IHandySyncRepository, HandySyncRepository>();

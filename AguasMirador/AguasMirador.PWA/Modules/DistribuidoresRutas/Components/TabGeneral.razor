@@ -1,0 +1,192 @@
+@using AguasMirador.Share.Objects.DistribuidoresRutas
+
+@if (Perfil is null)
+{
+    <MudAlert Severity="Severity.Info" Dense="true">Sin información de perfil para el periodo seleccionado.</MudAlert>
+}
+else
+{
+    <MudStack Spacing="4">
+        @* 4 KPIs principales del distribuidor *@
+        <MudGrid Spacing="3">
+            <MudItem xs="12" sm="6" lg="3">
+                <MudPaper Class="pa-4 kpi-pulse-card" Elevation="0">
+                    <div class="d-flex justify-space-between align-center mb-2">
+                        <MudTooltip Text="Total vendido en el periodo seleccionado comparado contra la misma cantidad de días inmediatamente anteriores.">
+                            <MudText Typo="Typo.caption" Class="kpi-label">Venta neta</MudText>
+                        </MudTooltip>
+                        <span class="kpi-icon-orb orb-orange">
+                            <MudIcon Icon="@Icons.Material.Rounded.Payments" Size="Size.Small" />
+                        </span>
+                    </div>
+                    <MudText Typo="Typo.h4" Class="kpi-value mb-1">$@Perfil.mVentaNeta.ToString("N0")</MudText>
+                    <MudTooltip Text="@($"Venta acumulada en los {DiasPeriodo} días anteriores ({RangoAnteriorTexto}) para comparar el ritmo de venta.")">
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
+                            Periodo ant. (@RangoAnteriorTexto): $@Perfil.mVentaAnterior.ToString("N0")
+                        </MudText>
+                    </MudTooltip>
+                    <MudChip T="string" Size="Size.Small"
+                             Color="@(Perfil.dcVariacionPct >= 0 ? Color.Success : Color.Error)"
+                             Icon="@(Perfil.dcVariacionPct >= 0 ? Icons.Material.Rounded.TrendingUp : Icons.Material.Rounded.TrendingDown)"
+                             Class="ma-0">
+                        @(Perfil.dcVariacionPct >= 0 ? "+" : "")@Perfil.dcVariacionPct.ToString("0.0")% vs. periodo ant.
+                    </MudChip>
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" lg="3">
+                <MudPaper Class="pa-4 kpi-pulse-card" Elevation="0">
+                    <div class="d-flex justify-space-between align-center mb-2">
+                        <MudTooltip Text="Suma total de litros entregados (botellas de 1 L = 1.0 L, botellas de 500 ml = 0.5 L).">
+                            <MudText Typo="Typo.caption" Class="kpi-label">Volumen vendido</MudText>
+                        </MudTooltip>
+                        <span class="kpi-icon-orb orb-water">
+                            <MudIcon Icon="@Icons.Material.Rounded.WaterDrop" Size="Size.Small" />
+                        </span>
+                    </div>
+                    <MudText Typo="Typo.h4" Class="kpi-value mb-1">@Perfil.dcLitros.ToString("N1") L</MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
+                        @Perfil.dcUnidades.ToString("N0") botellas / presentaciones
+                    </MudText>
+                    <MudTooltip Text="@($"{SaboresDistintosCount} sabores distintos distribuidos en {Productos.Count} tamaños/presentaciones (1 L y 500 ml).")">
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Class="ma-0">
+                            @SaboresDistintosCount @(SaboresDistintosCount == 1 ? "sabor vendido" : "sabores vendidos")
+                        </MudChip>
+                    </MudTooltip>
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" lg="3">
+                <MudPaper Class="pa-4 kpi-pulse-card" Elevation="0">
+                    <div class="d-flex justify-space-between align-center mb-2">
+                        <MudTooltip Text="Cantidad de pedidos entregados y cuánto dinero compra un cliente en promedio cada vez que se le surte (Venta neta ÷ Pedidos).">
+                            <MudText Typo="Typo.caption" Class="kpi-label">Pedidos realizados</MudText>
+                        </MudTooltip>
+                        <span class="kpi-icon-orb orb-rompope">
+                            <MudIcon Icon="@Icons.Material.Rounded.ReceiptLong" Size="Size.Small" />
+                        </span>
+                    </div>
+                    <MudText Typo="Typo.h4" Class="kpi-value mb-1">@Perfil.iPedidos.ToString("N0")</MudText>
+                    <MudTooltip Text="Monto promedio en pesos de cada pedido cerrado (Venta neta dividida entre el total de pedidos).">
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
+                            Compra prom. por pedido: <strong>$@Perfil.mTicketPromedio.ToString("N0")</strong>
+                        </MudText>
+                    </MudTooltip>
+                    @if (Perfil.mMetaSemanal > 0)
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="ma-0">
+                            Meta semanal: $@Perfil.mMetaSemanal.ToString("N0")
+                        </MudChip>
+                    }
+                    else
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">
+                            Pedidos entregados
+                        </MudChip>
+                    }
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" lg="3">
+                <MudPaper Class="pa-4 kpi-pulse-card" Elevation="0">
+                    <div class="d-flex justify-space-between align-center mb-2">
+                        <MudTooltip Text="Porcentaje de clientes de su cartera asignada que fueron visitados al menos una vez en este periodo.">
+                            <MudText Typo="Typo.caption" Class="kpi-label">Cobertura y visitas</MudText>
+                        </MudTooltip>
+                        <span class="kpi-icon-orb orb-limon">
+                            <MudIcon Icon="@Icons.Material.Rounded.WhereToVote" Size="Size.Small" />
+                        </span>
+                    </div>
+                    <MudText Typo="Typo.h4" Class="kpi-value mb-1">@Perfil.dcCoberturaPct.ToString("0.0")%</MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
+                        @Perfil.iClientesAtendidos de @Perfil.iClientesAsignados clientes · @Perfil.iVisitas visitas
+                    </MudText>
+                    <div class="d-flex align-center gap-1 flex-wrap">
+                        <MudTooltip Text="De las visitas registradas en la app Handy, porcentaje en las que sí se concretó venta.">
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success" Class="ma-0">
+                                Efectividad @Perfil.dcEfectividadPct.ToString("0.0")%
+                            </MudChip>
+                        </MudTooltip>
+                        @if (Perfil.iClientesEnRiesgo > 0)
+                        {
+                            <MudTooltip Text="Clientes de su cartera que llevan más de 21 días sin realizar compra.">
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="Color.Warning" Class="ma-0">
+                                    @Perfil.iClientesEnRiesgo en riesgo (>21d)
+                                </MudChip>
+                            </MudTooltip>
+                        }
+                    </div>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        @* Desglose de sabores y presentaciones vendidas *@
+        <MudPaper Class="pa-4 glass-card" Elevation="0">
+            <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+                <div class="d-flex align-center gap-2">
+                    <span class="icon-orb-sm orb-orange">
+                        <MudIcon Icon="@Icons.Material.Rounded.LocalDrink" Size="Size.Small" />
+                    </span>
+                    <div>
+                        <MudText Typo="Typo.h6" Class="mb-0" Style="font-weight: 800;">
+                            Sabores y presentaciones vendidas
+                        </MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            Cada sabor separado por tamaño (1 L vs. 500 ml) con unidades, litros e importe
+                        </MudText>
+                    </div>
+                </div>
+                @if (ProductosOrdenados.Count > 6)
+                {
+                    <MudButton Variant="Variant.Text"
+                               Color="Color.Primary"
+                               Size="Size.Small"
+                               OnClick="AlternarVerTodos">
+                        @(_verTodosProductos ? "Ver top 6" : $"Ver todos los sabores ({ProductosOrdenados.Count})")
+                    </MudButton>
+                }
+            </div>
+
+            @if (ProductosOrdenados.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">Sin ventas registradas en el rango seleccionado.</MudText>
+            }
+            else
+            {
+                <MudGrid Spacing="2">
+                    @foreach (var prod in (_verTodosProductos ? ProductosOrdenados : ProductosOrdenados.Take(6)))
+                    {
+                        <MudItem xs="12" sm="6" md="4">
+                            <div class="distribuidor-mini-stat">
+                                <div class="d-flex align-center justify-space-between gap-2 mb-1">
+                                    <MudText Typo="Typo.subtitle2" Class="mb-0" Style="font-weight: 800;">
+                                        @prod.vchSabor
+                                    </MudText>
+                                    <MudChip T="string"
+                                             Size="Size.Small"
+                                             Color="@(prod.vchPresentacion.Contains("500") ? Color.Tertiary : Color.Primary)"
+                                             Variant="Variant.Outlined"
+                                             Class="ma-0">
+                                        @prod.vchPresentacion
+                                    </MudChip>
+                                </div>
+                                <div class="d-flex justify-space-between align-center mb-1">
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                        @prod.dcUnidades.ToString("N0") uds · <strong>@prod.dcLitros.ToString("N1") L</strong>
+                                    </MudText>
+                                    <MudText Typo="Typo.subtitle2" Class="mb-0" Style="font-weight: 800;">
+                                        $@prod.mVentaNeta.ToString("N0")
+                                    </MudText>
+                                </div>
+                                <MudProgressLinear Color="Color.Primary"
+                                                   Value="@((double)prod.dcParticipacionPct)"
+                                                   Rounded="true"
+                                                   Size="Size.Small" />
+                            </div>
+                        </MudItem>
+                    }
+                </MudGrid>
+            }
+        </MudPaper>
+    </MudStack>
+}

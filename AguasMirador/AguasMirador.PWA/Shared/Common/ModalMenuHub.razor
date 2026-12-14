@@ -1,0 +1,113 @@
+@using AguasMirador.PWA.Shared.Workspace
+@inject WorkspaceService WorkspaceService
+
+<MudDialog DefaultFocus="DefaultFocus.None" Class="mirador-hub-dialog">
+    <DialogContent>
+        <div class="mirador-hub-body">
+            @* Encabezado del Hub de Módulos con separación amplia *@
+            <div class="mirador-hub-header">
+                <div class="d-flex align-center gap-4">
+                    <span class="icon-orb-lg orb-orange mirador-hub-header-orb">
+                        <MudIcon Icon="@Icons.Material.Rounded.Apps" Size="Size.Medium" />
+                    </span>
+                    <div>
+                        <MudText Typo="Typo.h6" Class="mirador-hub-heading">
+                            Módulos del Sistema
+                        </MudText>
+                        <MudText Typo="Typo.body2" Class="mirador-hub-subheading">
+                            Selecciona una sección para abrirla en tu espacio de trabajo
+                        </MudText>
+                    </div>
+                </div>
+                <MudIconButton Icon="@Icons.Material.Rounded.Close"
+                               Size="Size.Small"
+                               Class="mirador-circle-btn"
+                               aria-label="Cerrar menú de módulos"
+                               OnClick="Cerrar" />
+            </div>
+
+            @* Grid de Módulos estilo Frosted Glass con aire generoso *@
+            <MudGrid Spacing="4">
+                @foreach (var item in MenuItems)
+                {
+                    <MudItem xs="12" sm="6">
+                        <div role="button"
+                             tabindex="0"
+                             class="mirador-hub-card"
+                             @onclick="@(() => SeleccionarModulo(item.Accion))">
+                            <div class="mirador-hub-card-top">
+                                <span class="icon-orb-lg @item.OrbClass">
+                                    <MudIcon Icon="@item.Icono" Size="Size.Medium" />
+                                </span>
+                                <span class="mirador-hub-badge">@item.Etiqueta</span>
+                            </div>
+
+                            <div class="mirador-hub-title">@item.Titulo</div>
+                            <div class="mirador-hub-desc">@item.Descripcion</div>
+
+                            <div class="mirador-hub-cta">
+                                <span>Abrir módulo</span>
+                                <MudIcon Icon="@Icons.Material.Rounded.ArrowForward" Size="Size.Small" />
+                            </div>
+                        </div>
+                    </MudItem>
+                }
+            </MudGrid>
+
+            @* Acceso rápido a Portada de Inicio *@
+            <div class="mirador-hub-footer">
+                <div role="button"
+                     tabindex="0"
+                     class="mirador-hub-home-btn"
+                     @onclick="@(() => SeleccionarModulo(() => WorkspaceService.RequestHome()))">
+                    <span class="d-flex align-center gap-3">
+                        <span class="icon-orb-sm orb-limon">
+                            <MudIcon Icon="@Icons.Material.Rounded.Home" Size="Size.Small" />
+                        </span>
+                        <span class="mirador-hub-home-label">Ir a Portada de Inicio</span>
+                    </span>
+                    <MudIcon Icon="@Icons.Material.Rounded.ArrowForward" Size="Size.Small" />
+                </div>
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    /// <summary>Instancia del diálogo MudBlazor para cerrar al elegir un módulo.</summary>
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    private void Cerrar() => MudDialog.Close();
+
+    private void SeleccionarModulo(Action accion)
+    {
+        accion();
+        MudDialog.Close();
+    }
+
+    private sealed record ModuloHubItem(
+        string Titulo,
+        string Descripcion,
+        string Etiqueta,
+        string Icono,
+        string OrbClass,
+        Action Accion);
+
+    private List<ModuloHubItem> MenuItems =>
+    [
+        new(
+            "Inteligencia Comercial",
+            "Estado general, análisis de mercado, desempeño por ruta, clientes y bitácora IA.",
+            "Handy + IA",
+            Icons.Material.Rounded.AutoGraph,
+            "orb-orange",
+            () => WorkspaceService.RequestInteligenciaComercial()),
+        new(
+            "Distribuidores y Rutas",
+            "Catálogo de distribuidores, sabores vendidos, itinerario #1..#N y mapa GPS.",
+            "GPS + Rutas",
+            Icons.Material.Rounded.LocalShipping,
+            "orb-water",
+            () => WorkspaceService.RequestDistribuidoresRutas())
+    ];
+}

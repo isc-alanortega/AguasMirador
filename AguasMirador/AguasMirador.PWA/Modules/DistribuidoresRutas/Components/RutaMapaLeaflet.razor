@@ -1,0 +1,199 @@
+@using AguasMirador.Share.Objects.DistribuidoresRutas
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<MudPaper Class="pa-4 glass-card" Elevation="0">
+    <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+        <div class="d-flex align-center gap-2">
+            <span class="icon-orb-sm orb-orange">
+                <MudIcon Icon="@Icons.Material.Rounded.Map" Size="Size.Small" />
+            </span>
+            <div>
+                <MudText Typo="Typo.subtitle1" Class="mb-0" Style="font-weight: 800;">
+                    @(string.IsNullOrWhiteSpace(TituloRuta) ? "Mapa de recorrido" : TituloRuta)
+                </MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    @ConGpsCount con GPS · @(Paradas.Count - ConGpsCount) sin coordenadas
+                </MudText>
+            </div>
+        </div>
+
+        <div class="d-flex align-center gap-2 flex-wrap">
+            <MudSwitch T="bool"
+                       Value="_mostrarPolilinea"
+                       ValueChanged="OnTogglePolilineaAsync"
+                       Color="Color.Primary"
+                       Label="Trazo 1→N"
+                       Class="ma-0" />
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       Size="Size.Small"
+                       StartIcon="@Icons.Material.Rounded.CenterFocusStrong"
+                       OnClick="CentrarRutaAsync">
+                Ajustar ruta
+            </MudButton>
+        </div>
+    </div>
+
+    <div id="@_mapElementId" class="mirador-map-frame"></div>
+
+    @* Leyenda clara de pines *@
+    <div class="d-flex align-center justify-space-between flex-wrap gap-2 mt-3">
+        <div class="d-flex align-center flex-wrap gap-3">
+            <span class="d-inline-flex align-center gap-1">
+                <span class="ruta-selector-dot" style="background:#F27A1A;"></span>
+                <MudText Typo="Typo.caption">Activo / Con venta</MudText>
+            </span>
+            <span class="d-inline-flex align-center gap-1">
+                <span class="ruta-selector-dot" style="background:#D97706;"></span>
+                <MudText Typo="Typo.caption">Por surtir (11–21d)</MudText>
+            </span>
+            <span class="d-inline-flex align-center gap-1">
+                <span class="ruta-selector-dot" style="background:#C23B4A;"></span>
+                <MudText Typo="Typo.caption">En riesgo / Sin venta</MudText>
+            </span>
+            <span class="d-inline-flex align-center gap-1">
+                <span class="ruta-selector-dot" style="background:#121212;"></span>
+                <MudText Typo="Typo.caption">Parada seleccionada</MudText>
+            </span>
+        </div>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            Toca un pin o una fila del listado para sincronizar
+        </MudText>
+    </div>
+</MudPaper>
+
+@code {
+    private readonly string _mapElementId = $"mirador-leaflet-{Guid.NewGuid():N}";
+    private DotNetObjectReference<RutaMapaLeaflet>? _dotNetRef;
+    private bool _mostrarPolilinea = true;
+    private bool _renderedOnce;
+
+    /// <summary>Listado ordenado de paradas a representar sobre el mapa.</summary>
+    [Parameter]
+    public IReadOnlyList<DistribuidorParadaRow> Paradas { get; set; } = Array.Empty<DistribuidorParadaRow>();
+
+    /// <summary>Título descriptivo de la ruta o jornada actual.</summary>
+    [Parameter]
+    public string TituloRuta { get; set; } = string.Empty;
+
+    /// <summary>ID del cliente seleccionado actualmente.</summary>
+    [Parameter]
+    public int ClienteSeleccionadoId { get; set; }
+
+    /// <summary>Se dispara cuando el usuario selecciona un pin en el mapa.</summary>
+    [Parameter]
+    public EventCallback<int> OnClienteSeleccionado { get; set; }
+
+    /// <summary>Se dispara cuando el usuario pulsa "Ver historial de pedidos" dentro del popup del pin.</summary>
+    [Parameter]
+    public EventCallback<int> OnVerHistorialCliente { get; set; }
+
+    private int ConGpsCount => Paradas.Count(p => p.bTieneGps && p.dcLatitud != 0 && p.dcLongitud != 0);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _dotNetRef = DotNetObjectReference.Create(this);
+            _renderedOnce = true;
+            await RenderizarMapaAsync();
+        }
+    }
+
+    /// <summary>Re-pinta la colección de paradas y polilínea en Leaflet.</summary>
+    public async Task ActualizarMapaAsync()
+    {
+        if (!_renderedOnce) return;
+        await RenderizarMapaAsync();
+    }
+
+    /// <summary>Centra y abre el popup del cliente indicado.</summary>
+    public async Task EnfocarClienteAsync(int iIdCliente)
+    {
+        if (!_renderedOnce || iIdCliente <= 0) return;
+        await JS.InvokeVoidAsync("miradorMap.focusStop", _mapElementId, iIdCliente);
+    }
+
+    private async Task CentrarRutaAsync()
+    {
+        if (!_renderedOnce) return;
+        await JS.InvokeVoidAsync("miradorMap.fitAll", _mapElementId);
+    }
+
+    private async Task OnTogglePolilineaAsync(bool mostrar)
+    {
+        _mostrarPolilinea = mostrar;
+        await RenderizarMapaAsync();
+    }
+
+    private async Task RenderizarMapaAsync()
+    {
+        if (_dotNetRef is null) return;
+
+        var payload = Paradas.Select(p => new
+        {
+            orden = p.iOrden,
+            idCliente = p.iIdCliente,
+            cliente = p.vchCliente,
+            encargado = p.vchEncargado,
+            giro = p.vchGiro,
+            direccion = p.vchDireccion,
+            tieneGps = p.bTieneGps,
+            lat = p.dcLatitud,
+            lng = p.dcLongitud,
+            horario = p.vchHorarioHabitual,
+            estado = p.vchEstadoCliente,
+            ultimaCompra = p.dtUltimoPedido.Year <= 1900
+                ? "Sin pedidos"
+                : $"${p.mUltimoPedido:N0} ({p.dtUltimoPedido:dd/MM})"
+        }).ToArray();
+
+        await JS.InvokeVoidAsync(
+            "miradorMap.renderRoute",
+            _mapElementId,
+            payload,
+            _mostrarPolilinea,
+            ClienteSeleccionadoId,
+            _dotNetRef);
+    }
+
+    /// <summary>Callback JS cuando el usuario hace clic sobre un pin numerado.</summary>
+    [JSInvokable]
+    public async Task OnMapPinClicked(int iIdCliente)
+    {
+        if (OnClienteSeleccionado.HasDelegate)
+        {
+            await OnClienteSeleccionado.InvokeAsync(iIdCliente);
+        }
+    }
+
+    /// <summary>Callback JS cuando el usuario solicita abrir el historial de pedidos desde el popup.</summary>
+    [JSInvokable]
+    public async Task OnMapOpenHistory(int iIdCliente)
+    {
+        if (OnVerHistorialCliente.HasDelegate)
+        {
+            await OnVerHistorialCliente.InvokeAsync(iIdCliente);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_renderedOnce)
+            {
+                await JS.InvokeVoidAsync("miradorMap.dispose", _mapElementId);
+            }
+        }
+        catch
+        {
+            // Ignorar desconexión del circuito/tab al cerrar
+        }
+        finally
+        {
+            _dotNetRef?.Dispose();
+        }
+    }
+}

@@ -1145,15 +1145,37 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 		return "return";
 	}
 
-	/// <summary>Extrae litros, presentación y sabor desde textos Handy (ej. "Agua Jamaica 1L").</summary>
+	/// <summary>
+	/// Extrae litros, presentación y sabor desde textos Handy (ej. "Agua Jamaica 1L", "Agua Horchata 1/2L", "A1/4 L Agua De Cuartito").
+	/// Evalúa primero fracciones (1/2L = 500 ml = 0.5 L, 1/4 L) antes de enteros para evitar leer el denominador como litros.
+	/// </summary>
 	internal static (decimal litros, string presentacion, string sabor) InferProductoAtributos(string codigo, string descripcion)
 	{
 		var text = $"{codigo} {descripcion}";
 		decimal litros = 0;
 		var presentacion = string.Empty;
 
+		var esCuartitoCaja = text.Contains("cuartito", StringComparison.OrdinalIgnoreCase)
+			|| Regex.IsMatch(text, @"\b1\s*/\s*4\s*l\b", RegexOptions.IgnoreCase);
+
+		var frac = Regex.Match(text, @"\b(\d+)\s*/\s*(\d+)\s*l(?:itro)?s?\b", RegexOptions.IgnoreCase);
 		var ml = Regex.Match(text, @"(\d+(?:[.,]\d+)?)\s*ml\b", RegexOptions.IgnoreCase);
-		if (ml.Success
+
+		if (esCuartitoCaja)
+		{
+			// A1/4 L ("Agua De Cuartito") se vende por CAJA en Handy (~12 botellas de 250 ml = 3.0 L).
+			litros = 3.0m;
+			presentacion = "Caja 1/4 L";
+		}
+		else if (frac.Success
+			&& decimal.TryParse(frac.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var num)
+			&& decimal.TryParse(frac.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var den)
+			&& den > 0)
+		{
+			litros = Math.Round(num / den, 4);
+			presentacion = litros == 0.5m ? "500 ml" : $"{num}/{den} L";
+		}
+		else if (ml.Success
 			&& decimal.TryParse(ml.Groups[1].Value.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out var mlVal))
 		{
 			litros = mlVal / 1000m;
@@ -1161,7 +1183,7 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 		}
 		else
 		{
-			var lt = Regex.Match(text, @"(\d+(?:[.,]\d+)?)\s*l(?:itro)?s?\b", RegexOptions.IgnoreCase);
+			var lt = Regex.Match(text, @"(?<![/\d])(\d+(?:[.,]\d+)?)\s*l(?:itro)?s?\b", RegexOptions.IgnoreCase);
 			if (lt.Success
 				&& decimal.TryParse(lt.Groups[1].Value.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out var ltVal))
 			{
@@ -1171,8 +1193,14 @@ public sealed class HandySyncOrchestrator : IHandySyncOrchestrator
 		}
 
 		var sabor = descripcion ?? string.Empty;
-		sabor = Regex.Replace(sabor, @"^\s*agua\s+", "", RegexOptions.IgnoreCase).Trim();
+		sabor = Regex.Replace(sabor, @"^\s*agua\s+(?:de\s+)?", "", RegexOptions.IgnoreCase).Trim();
+		sabor = Regex.Replace(sabor, @"\b\d+\s*/\s*\d+\s*l(?:itro)?s?\b", "", RegexOptions.IgnoreCase).Trim();
 		sabor = Regex.Replace(sabor, @"\b\d+(?:[.,]\d+)?\s*(?:ml|l(?:itro)?s?)\b", "", RegexOptions.IgnoreCase).Trim();
+		if (esCuartitoCaja && (string.IsNullOrWhiteSpace(sabor) || sabor.Equals("Cuartito", StringComparison.OrdinalIgnoreCase)))
+		{
+			sabor = "Cuartito (Caja)";
+		}
+
 		if (sabor.Length > 80) sabor = sabor[..80];
 
 		return (litros, presentacion, sabor);

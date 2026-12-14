@@ -1,0 +1,434 @@
+@page "/distribuidores-rutas"
+@inherits EngramaComponent
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Services
+@using AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
+@using AguasMirador.PWA.Modules.DistribuidoresRutas.Components
+@using AguasMirador.PWA.Modules.DistribuidoresRutas.Utiles
+@using AguasMirador.PWA.Shared.Workspace
+@using AguasMirador.Share.DtoModels.DistribuidoresRutas
+@using AguasMirador.Share.Objects.DistribuidoresRutas
+@using EngramaCoreStandar.Servicios
+@inject IHttpService HttpService
+@inject IValidaServicioService ValidaServicioService
+@inject MockDashboardService MockDashboardService
+
+<div class="dashboard-inteligencia">
+    @* Encabezado del Catálogo de Distribuidores y Rutas *@
+    <div class="d-flex align-center justify-space-between flex-wrap gap-3 mb-4">
+        <div class="d-flex align-center gap-3">
+            <span class="icon-orb-lg orb-orange">
+                <MudIcon Icon="@Icons.Material.Rounded.LocalShipping" Size="Size.Medium" />
+            </span>
+            <div>
+                <MudText Typo="Typo.h5" Class="mb-0" Style="font-weight: 800;">Catálogo de Distribuidores y Rutas</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Haz clic en cualquier distribuidor para abrir su perfil, itinerario y mapa en una nueva pestaña
+                </MudText>
+            </div>
+        </div>
+        <span class="mirador-eyebrow">
+            <span class="mirador-eyebrow-dot"></span>
+            OPERACIÓN DE CAMPO · TAMIA
+        </span>
+    </div>
+
+    @* Barra de filtro de periodo y buscador rápido *@
+    <MudPaper Class="pa-4 glass-card mb-4" Elevation="0">
+        <MudGrid Spacing="2" Class="align-center">
+            <MudItem xs="12" md="4">
+                <MudTextField T="string"
+                              @bind-Value="_busqueda"
+                              @bind-Value:after="StateHasChanged"
+                              Placeholder="Buscar distribuidor o zona (ej. Canatlán, Local)..."
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Rounded.Search"
+                              Clearable="true" />
+            </MudItem>
+
+            <MudItem xs="12" md="5">
+                <MudButtonGroup Class="flex-wrap">
+                    <MudButton Size="Size.Small" Variant="@PeriodoVariant("HOY")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("HOY"))">Hoy</MudButton>
+                    <MudButton Size="Size.Small" Variant="@PeriodoVariant("SEMANA")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("SEMANA"))">Semana</MudButton>
+                    <MudButton Size="Size.Small" Variant="@PeriodoVariant("MES")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("MES"))">Este mes</MudButton>
+                    <MudButton Size="Size.Small" Variant="@PeriodoVariant("30D")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("30D"))">Últimos 30d</MudButton>
+                    <MudButton Size="Size.Small" Variant="@PeriodoVariant("RANGO")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("RANGO"))">Rango</MudButton>
+                </MudButtonGroup>
+            </MudItem>
+
+            @if (_periodoClave == "RANGO")
+            {
+                <MudItem xs="6" md="1">
+                    <MudDatePicker Label="Desde" Date="_fechaInicio" DateChanged="OnInicioChangedAsync" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="6" md="1">
+                    <MudDatePicker Label="Hasta" Date="_fechaFin" DateChanged="OnFinChangedAsync" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                </MudItem>
+            }
+
+            <MudItem xs="12" md="@(_periodoClave == "RANGO" ? 1 : 3)" Class="d-flex justify-md-end align-center gap-2">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-none d-lg-inline">
+                    @($"{_InicioEfectivo:dd/MM/yy} – {_FinEfectivo:dd/MM/yy}")
+                </MudText>
+                <MudTooltip Text="Actualizar directorio">
+                    <MudIconButton Icon="@Icons.Material.Rounded.Autorenew"
+                                   Class="mirador-circle-btn"
+                                   Disabled="_cargando"
+                                   OnClick="CargarResumenAsync" />
+                </MudTooltip>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @if (_cargando && _distribuidores.Count == 0)
+    {
+        <div class="d-flex justify-center pa-10">
+            <MudProgressCircular Color="Color.Primary" Size="Size.Large" Indeterminate="true" />
+        </div>
+    }
+    else
+    {
+        @* Franja global rápida del equipo de distribución *@
+        <MudGrid Spacing="3" Class="mb-4">
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-3 kpi-pulse-card" Elevation="0">
+                    <div class="d-flex justify-space-between align-center">
+                        <div>
+                            <MudText Typo="Typo.caption" Class="kpi-label">Distribuidores</MudText>
+                            <MudText Typo="Typo.h5" Class="kpi-value">@_distribuidores.Count activos</MudText>
+                        </div>
+                        <span class="icon-orb orb-orange">
+                            <MudIcon Icon="@Icons.Material.Rounded.Groups" Size="Size.Small" />
+                        </span>
+                    </div>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-3 kpi-pulse-card" Elevation="0">
+                    <div class="d-flex justify-space-between align-center">
+                        <div>
+                            <MudText Typo="Typo.caption" Class="kpi-label">Cartera total</MudText>
+                            <MudText Typo="Typo.h5" Class="kpi-value">@_distribuidores.Sum(x => x.iClientesAsignados) clientes</MudText>
+                        </div>
+                        <span class="icon-orb orb-jamaica">
+                            <MudIcon Icon="@Icons.Material.Rounded.Storefront" Size="Size.Small" />
+                        </span>
+                    </div>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-3 kpi-pulse-card" Elevation="0">
+                    <div class="d-flex justify-space-between align-center">
+                        <div>
+                            <MudText Typo="Typo.caption" Class="kpi-label">Venta equipo</MudText>
+                            <MudText Typo="Typo.h5" Class="kpi-value">$@_distribuidores.Sum(x => x.mVentaNeta).ToString("N0")</MudText>
+                        </div>
+                        <span class="icon-orb orb-limon">
+                            <MudIcon Icon="@Icons.Material.Rounded.Payments" Size="Size.Small" />
+                        </span>
+                    </div>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-3 kpi-pulse-card" Elevation="0">
+                    <div class="d-flex justify-space-between align-center">
+                        <div>
+                            <MudText Typo="Typo.caption" Class="kpi-label">Volumen equipo</MudText>
+                            <MudText Typo="Typo.h5" Class="kpi-value">@_distribuidores.Sum(x => x.dcLitrosVendidos).ToString("N0") L</MudText>
+                        </div>
+                        <span class="icon-orb orb-water">
+                            <MudIcon Icon="@Icons.Material.Rounded.WaterDrop" Size="Size.Small" />
+                        </span>
+                    </div>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        @* Tarjetas Bento del Catálogo de Distribuidores *@
+        @if (DistribuidoresFiltrados.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info">No se encontraron distribuidores que coincidan con «@_busqueda».</MudAlert>
+        }
+        else
+        {
+            <MudGrid Spacing="3">
+                @foreach (var dist in DistribuidoresFiltrados)
+                {
+                    <MudItem xs="12" md="6">
+                        <MudCard Class="distribuidor-card" Elevation="0" @onclick="@(() => AbrirTabDistribuidor(dist))">
+                            <MudCardContent Class="pa-5 d-flex flex-column justify-space-between" Style="height: 100%;">
+                                <div>
+                                    <div class="d-flex align-start justify-space-between gap-3 mb-3">
+                                        <div class="d-flex align-center gap-3">
+                                            <span class="icon-orb-lg @(dist.vchRol.Contains("Admin") ? "orb-jamaica" : "orb-orange")">
+                                                <MudIcon Icon="@(dist.vchRol.Contains("Admin") ? Icons.Material.Rounded.ManageAccounts : Icons.Material.Rounded.LocalShipping)"
+                                                         Size="Size.Medium" />
+                                            </span>
+                                            <div>
+                                                <div class="d-flex align-center gap-2 flex-wrap">
+                                                    <MudText Typo="Typo.h6" Class="mb-0" Style="font-weight: 800;">
+                                                        @dist.vchNombre
+                                                    </MudText>
+                                                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled" Class="ma-0">
+                                                        Activo
+                                                    </MudChip>
+                                                </div>
+                                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                                    @dist.vchRol · @(dist.dtUltimaActividad.Year <= 1900 ? "Sin actividad" : $"Últ. operación {dist.dtUltimaActividad:dd/MM/yyyy}")
+                                                </MudText>
+                                            </div>
+                                        </div>
+
+                                        <div class="d-flex flex-column align-end gap-1">
+                                            <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined" Icon="@Icons.Material.Rounded.AltRoute" Class="ma-0">
+                                                @dist.iRutasAsignadas @(dist.iRutasAsignadas == 1 ? "ruta asignada" : "rutas asignadas")
+                                            </MudChip>
+                                            <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Outlined" Icon="@Icons.Material.Rounded.Storefront" Class="ma-0">
+                                                @dist.iClientesAsignados clientes
+                                            </MudChip>
+                                        </div>
+                                    </div>
+
+                                    @* Zonas atendidas *@
+                                    <div class="d-flex flex-wrap gap-1 mb-4">
+                                        @foreach (var zona in ExtraerZonas(dist.vchZonas))
+                                        {
+                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Default" Class="ma-0"
+                                                     Style="background: rgba(18,18,18,0.05);">
+                                                📍 @zona
+                                            </MudChip>
+                                        }
+                                    </div>
+
+                                    @* 4 bloques resumen de desempeño *@
+                                    <MudGrid Spacing="2" Class="mb-4">
+                                        <MudItem xs="6">
+                                            <div class="distribuidor-mini-stat">
+                                                <MudText Typo="Typo.caption" Class="kpi-label d-block">Venta periodo</MudText>
+                                                <MudText Typo="Typo.h6" Class="mb-0" Style="font-weight: 800;">
+                                                    $@dist.mVentaNeta.ToString("N0")
+                                                </MudText>
+                                                <MudText Typo="Typo.caption" Style="@($"color:{(dist.dcVariacionVentaPct >= 0 ? "#3f7a1a" : "#c23b4a")};font-weight:700;")">
+                                                    @(dist.dcVariacionVentaPct >= 0 ? "+" : "")@dist.dcVariacionVentaPct.ToString("0.0")% · @dist.iTotalPedidos ped.
+                                                </MudText>
+                                            </div>
+                                        </MudItem>
+                                        <MudItem xs="6">
+                                            <div class="distribuidor-mini-stat">
+                                                <MudText Typo="Typo.caption" Class="kpi-label d-block">Litros / Unidades</MudText>
+                                                <MudText Typo="Typo.h6" Class="mb-0" Style="font-weight: 800;">
+                                                    @dist.dcLitrosVendidos.ToString("N0") L
+                                                </MudText>
+                                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                                    @dist.dcUnidadesVendidas.ToString("N0") botellas / cajas
+                                                </MudText>
+                                            </div>
+                                        </MudItem>
+                                        <MudItem xs="6">
+                                            <div class="distribuidor-mini-stat">
+                                                <MudText Typo="Typo.caption" Class="kpi-label d-block">Cobertura cartera</MudText>
+                                                <MudText Typo="Typo.subtitle1" Class="mb-0" Style="font-weight: 800;">
+                                                    @dist.dcCoberturaCarteraPct.ToString("0.0")%
+                                                </MudText>
+                                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                                    @dist.iClientesVisitadosPeriodo de @dist.iClientesAsignados visitados
+                                                </MudText>
+                                            </div>
+                                        </MudItem>
+                                        <MudItem xs="6">
+                                            <div class="distribuidor-mini-stat">
+                                                <MudText Typo="Typo.caption" Class="kpi-label d-block">Promedio por pedido</MudText>
+                                                <MudText Typo="Typo.subtitle1" Class="mb-0" Style="font-weight: 800;">
+                                                    $@dist.mTicketPromedio.ToString("N0")
+                                                </MudText>
+                                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                                    @dist.iVisitasConVenta / @dist.iVisitasRealizadas visitas c/venta
+                                                </MudText>
+                                            </div>
+                                        </MudItem>
+                                    </MudGrid>
+                                </div>
+
+                                <span @onclick:stopPropagation="true">
+                                    <MudButton Variant="Variant.Filled"
+                                               Color="Color.Primary"
+                                               FullWidth="true"
+                                               StartIcon="@Icons.Material.Rounded.OpenInNew"
+                                               EndIcon="@Icons.Material.Rounded.Map"
+                                               OnClick="@(() => AbrirTabDistribuidor(dist))">
+                                        Abrir rutas y mapa en pestaña
+                                    </MudButton>
+                                </span>
+                            </MudCardContent>
+                        </MudCard>
+                    </MudItem>
+                }
+            </MudGrid>
+        }
+    }
+</div>
+
+@code {
+    private MainDistribuidoresRutas _main = default!;
+    private DashboardApiService _dashboardApi = default!;
+    private List<DistribuidorResumenRow> _distribuidores = new();
+
+    private bool _cargando;
+    private string _busqueda = string.Empty;
+    private string _periodoClave = "30D";
+    private DateTime? _fechaInicio = DateTime.Today.AddDays(-29);
+    private DateTime? _fechaFin = DateTime.Today;
+
+    /// <summary>Servicio HTTP opcional inyectado cuando se abre como pestaña de Workspace.</summary>
+    [Parameter]
+    public MainDistribuidoresRutas? Main { get; set; }
+
+    /// <summary>Servicio auxiliar del dashboard opcional para diálogos de historial/ticket.</summary>
+    [Parameter]
+    public DashboardApiService? DashboardApi { get; set; }
+
+    private DateTime _InicioEfectivo => (_fechaInicio ?? DateTime.Today.AddDays(-29)).Date;
+    private DateTime _FinEfectivo => (_fechaFin ?? DateTime.Today).Date;
+
+    private IReadOnlyList<DistribuidorResumenRow> DistribuidoresFiltrados =>
+        string.IsNullOrWhiteSpace(_busqueda)
+            ? _distribuidores
+            : _distribuidores.Where(d =>
+                d.vchNombre.Contains(_busqueda, StringComparison.OrdinalIgnoreCase)
+                || d.vchZonas.Contains(_busqueda, StringComparison.OrdinalIgnoreCase)
+                || d.vchRol.Contains(_busqueda, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _main = Main ?? new MainDistribuidoresRutas(HttpService, ValidaServicioService);
+        _dashboardApi = DashboardApi ?? new DashboardApiService(
+            new MainDashboardInteligencia(HttpService, ValidaServicioService),
+            MockDashboardService);
+
+        await CargarResumenAsync();
+    }
+
+    private Variant PeriodoVariant(string clave) =>
+        _periodoClave == clave ? Variant.Filled : Variant.Outlined;
+
+    private async Task CambiarPeriodoAsync(string clave)
+    {
+        _periodoClave = clave;
+        var hoy = DateTime.Today;
+        switch (clave)
+        {
+            case "HOY":
+                _fechaInicio = hoy;
+                _fechaFin = hoy;
+                break;
+            case "SEMANA":
+                var diff = ((int)hoy.DayOfWeek - (int)DayOfWeek.Monday + 7) % 7;
+                _fechaInicio = hoy.AddDays(-diff);
+                _fechaFin = hoy;
+                break;
+            case "MES":
+                _fechaInicio = new DateTime(hoy.Year, hoy.Month, 1);
+                _fechaFin = hoy;
+                break;
+            case "30D":
+                _fechaInicio = hoy.AddDays(-29);
+                _fechaFin = hoy;
+                break;
+        }
+
+        await CargarResumenAsync();
+    }
+
+    private async Task OnInicioChangedAsync(DateTime? val)
+    {
+        _fechaInicio = val;
+        if (_periodoClave == "RANGO") await CargarResumenAsync();
+    }
+
+    private async Task OnFinChangedAsync(DateTime? val)
+    {
+        _fechaFin = val;
+        if (_periodoClave == "RANGO") await CargarResumenAsync();
+    }
+
+    private async Task CargarResumenAsync()
+    {
+        _cargando = true;
+        StateHasChanged();
+
+        try
+        {
+            var msg = await _main.PostGetResumen(new DtoGetDistribuidoresResumen
+            {
+                iIdEmpresa = 1,
+                dtFechaInicio = _InicioEfectivo,
+                dtFechaFin = _FinEfectivo
+            });
+
+            if (!msg.bResult && !string.IsNullOrWhiteSpace(msg.vchMessage))
+            {
+                ShowSnake(msg);
+            }
+
+            _distribuidores = _main.LstDistribuidores.ToList();
+        }
+        finally
+        {
+            _cargando = false;
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>
+    /// Abre el detalle del distribuidor en su propia pestaña de Workspace (conservando abierta la pestaña de Catálogo).
+    /// EntityId se coloca exclusivamente en WorkspaceTab, nunca en Parameters (regla AGENTS.md).
+    /// </summary>
+    private void AbrirTabDistribuidor(DistribuidorResumenRow dist)
+    {
+        // Garantiza que la pestaña de Catálogo siempre exista abierta a la izquierda (deduplicada por EntityId)
+        AgregarTab(new WorkspaceTab
+        {
+            Icono = Icons.Material.Rounded.LocalShipping,
+            Text = "Distribuidores y Rutas",
+            TipoControl = typeof(PageDistribuidoresRutas),
+            EntityId = "distribuidores-rutas",
+            Parameters = new Dictionary<string, object>
+            {
+                ["Main"] = _main,
+                ["DashboardApi"] = _dashboardApi
+            }
+        });
+
+        var tab = new WorkspaceTab
+        {
+            Icono = Icons.Material.Rounded.PersonPinCircle,
+            Text = dist.vchNombre,
+            InicialesMovil = WorkspaceTab.CalcularIniciales(dist.vchNombre),
+            TipoControl = typeof(DistribuidorDetalleView),
+            EntityId = $"distribuidor-{dist.iIdUsuario}",
+            Parameters = new Dictionary<string, object>
+            {
+                // Instancia dedicada de MainDistribuidoresRutas por pestaña para que 2 pestañas abiertas no se pisen entre sí
+                ["Main"] = new MainDistribuidoresRutas(HttpService, ValidaServicioService),
+                ["DashboardApi"] = new DashboardApiService(
+                    new MainDashboardInteligencia(HttpService, ValidaServicioService),
+                    MockDashboardService),
+                ["iIdUsuario"] = dist.iIdUsuario,
+                ["DistribuidorInicial"] = dist,
+                ["TodosDistribuidores"] = _distribuidores.ToList(),
+                ["FechaInicioInicial"] = _InicioEfectivo,
+                ["FechaFinInicial"] = _FinEfectivo,
+                ["PeriodoInicial"] = _periodoClave
+            }
+        };
+
+        AgregarTab(tab);
+    }
+
+    private static IEnumerable<string> ExtraerZonas(string zonasCsv) =>
+        string.IsNullOrWhiteSpace(zonasCsv)
+            ? Array.Empty<string>()
+            : zonasCsv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+}

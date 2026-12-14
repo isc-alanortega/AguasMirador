@@ -12,6 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
     <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="css/app.css" />
     <link href="manifest.json" rel="manifest" />
@@ -28,7 +29,7 @@
                 <img src="img/logo-el-mirador.png" alt="Aguas Frescas El Mirador" class="mirador-loader-logo" />
             </div>
             <div class="mirador-loader-brand">El Mirador<sup>®</sup></div>
-            <div class="mirador-loader-sub">AGUAS FRESCAS · BACKOFFICE</div>
+            <div class="mirador-loader-sub">AGUAS FRESCAS · SANTIAGO PAPASQUIARO</div>
             <div class="loading-progress-text"></div>
         </div>
     </div>
@@ -40,6 +41,8 @@
     </div>
     <script src="_framework/blazor.webassembly.js"></script>
     <script src="_content/MudBlazor/MudBlazor.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="js/mirador-map.js"></script>
     <script>
         window.engramaScrollIntoView = (element) => {
             if (element && element.scrollIntoView) {

@@ -39,5 +39,29 @@ namespace AguasMirador.PWA.Shared.Workspace
         {
             CloseCurrentTab?.Invoke(withWarning);
         }
+
+        /// <summary>Evento para solicitar abrir el módulo de Inteligencia Comercial en el Workspace.</summary>
+        public event Action? OnInteligenciaComercialRequest;
+
+        /// <summary>Solicita abrir o enfocar la pestaña de Inteligencia Comercial.</summary>
+        public void RequestInteligenciaComercial() => OnInteligenciaComercialRequest?.Invoke();
+
+        /// <summary>Evento para solicitar abrir el módulo de Distribuidores y Rutas en el Workspace.</summary>
+        public event Action? OnDistribuidoresRutasRequest;
+
+        /// <summary>Solicita abrir o enfocar la pestaña de Distribuidores y Rutas.</summary>
+        public void RequestDistribuidoresRutas() => OnDistribuidoresRutasRequest?.Invoke();
+
+        /// <summary>Evento para volver a la portada principal conservando las pestañas activas.</summary>
+        public event Action? OnHomeRequest;
+
+        /// <summary>Solicita mostrar la portada de Inicio.</summary>
+        public void RequestHome() => OnHomeRequest?.Invoke();
+
+        /// <summary>Evento para abrir el modal hub de Módulos del Sistema desde cualquier vista.</summary>
+        public event Action? OnOpenMenuHubRequest;
+
+        /// <summary>Solicita abrir el diálogo flotante de Módulos del Sistema.</summary>
+        public void RequestOpenMenuHub() => OnOpenMenuHubRequest?.Invoke();
     }
 }

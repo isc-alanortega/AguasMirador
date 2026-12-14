@@ -55,6 +55,9 @@ namespace AguasMirador.PWA.Modules.TestModule.Components
 			{
 				Icono = icon,
 				Text = text,
+				InicialesMovil = state == TipoEstadoControl.Alta
+					? "+"
+					: WorkspaceTab.CalcularIniciales(string.IsNullOrWhiteSpace(snapshot.vchName) ? $"#{snapshot.iIdTest_Table}" : snapshot.vchName),
 				TipoControl = typeof(FormTestTable),
 				EstadoControl = state,
 				EntityId = snapshot.iIdTest_Table,

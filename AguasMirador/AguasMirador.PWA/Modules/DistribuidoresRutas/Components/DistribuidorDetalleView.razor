@@ -1,0 +1,184 @@
+@inherits EngramaComponent
+@using AguasMirador.PWA.Shared.Workspace
+
+<div class="dashboard-inteligencia">
+    <MudStack Spacing="3">
+        @* Encabezado compacto y responsivo del distribuidor *@
+        <MudPaper Class="pa-3 pa-sm-4 glass-card" Elevation="0">
+            <div class="d-flex align-center justify-space-between flex-wrap gap-3">
+                <div class="d-flex align-center gap-3" style="min-width: 0;">
+                    <span class="icon-orb-lg orb-orange mirador-monogram-lg">
+                        @InicialesDistribuidor
+                    </span>
+                    <div style="min-width: 0;">
+                        <div class="d-flex align-center gap-2 flex-wrap">
+                            <MudText Typo="Typo.h5" Class="mb-0 mirador-detail-name" Style="font-weight: 800;">
+                                @NombreVisible
+                            </MudText>
+                            <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled" Class="ma-0">
+                                Activo
+                            </MudChip>
+                            <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Outlined" Class="ma-0">
+                                @(_perfil?.vchRol ?? DistribuidorInicial?.vchRol ?? "Ruta")
+                            </MudChip>
+                        </div>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">
+                            Zonas activas: @(_perfil?.vchZona ?? DistribuidorInicial?.vchZonas ?? "Cargando...")
+                        </MudText>
+                    </div>
+                </div>
+
+                <div class="d-flex align-center gap-2 flex-wrap mirador-header-controls">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Size="Size.Small"
+                               StartIcon="@Icons.Material.Rounded.GridView"
+                               OnClick="IrAlCatalogoTab">
+                        <span class="d-none d-sm-inline">Ver catálogo</span>
+                        <span class="d-sm-none">Catálogo</span>
+                    </MudButton>
+
+                    @if (TodosDistribuidores.Count > 1)
+                    {
+                        <div class="mirador-switcher-box">
+                            <MudSelect T="int"
+                                       Label="Abrir otro distribuidor"
+                                       Value="iIdUsuario"
+                                       ValueChanged="AbrirOtroDistribuidorTab"
+                                       Variant="Variant.Outlined"
+                                       Margin="Margin.Dense"
+                                       Dense="true">
+                                @foreach (var d in TodosDistribuidores)
+                                {
+                                    <MudSelectItem T="int" Value="d.iIdUsuario">@d.vchNombre</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </div>
+                    }
+
+                    <MudTooltip Text="Cerrar esta pestaña">
+                        <MudIconButton Icon="@Icons.Material.Rounded.Close"
+                                       Class="mirador-circle-btn"
+                                       OnClick="CerrarTab" />
+                    </MudTooltip>
+                </div>
+            </div>
+
+            <MudDivider Class="my-3" />
+
+            @* Selector de periodo global del perfil *@
+            <MudGrid Spacing="2" Class="align-center">
+                <MudItem xs="12" md="7">
+                    <MudButtonGroup Class="mirador-scroll-group">
+                        <MudButton Size="Size.Small" Variant="@PeriodoVariant("HOY")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("HOY"))">Hoy</MudButton>
+                        <MudButton Size="Size.Small" Variant="@PeriodoVariant("SEMANA")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("SEMANA"))">Semana</MudButton>
+                        <MudButton Size="Size.Small" Variant="@PeriodoVariant("MES")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("MES"))">Este mes</MudButton>
+                        <MudButton Size="Size.Small" Variant="@PeriodoVariant("30D")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("30D"))">Últimos 30d</MudButton>
+                        <MudButton Size="Size.Small" Variant="@PeriodoVariant("RANGO")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("RANGO"))">Personalizado</MudButton>
+                    </MudButtonGroup>
+                </MudItem>
+
+                @if (_periodoClave == "RANGO")
+                {
+                    <MudItem xs="6" sm="3" md="2">
+                        <MudDatePicker Label="Desde" Date="_fechaInicio" DateChanged="OnFechaInicioChangedAsync" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    </MudItem>
+                    <MudItem xs="6" sm="3" md="2">
+                        <MudDatePicker Label="Hasta" Date="_fechaFin" DateChanged="OnFechaFinChangedAsync" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    </MudItem>
+                }
+
+                <MudItem xs="12" md="@(_periodoClave == "RANGO" ? 1 : 5)" Class="d-flex justify-space-between justify-md-end align-center gap-2">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @($"{InicioEfectivo:dd/MM/yyyy} – {FinEfectivo:dd/MM/yyyy}")
+                    </MudText>
+                    <MudTooltip Text="Refrescar datos del distribuidor">
+                        <MudIconButton Icon="@Icons.Material.Rounded.Autorenew"
+                                       Class="mirador-circle-btn"
+                                       Disabled="_cargandoPerfil"
+                                       OnClick="RecargarPerfilAsync" />
+                    </MudTooltip>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        @if (_cargandoPerfil && _perfil is null)
+        {
+            <div class="d-flex justify-center pa-8">
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+            </div>
+        }
+        else if (_perfil is not null)
+        {
+            @* Sub-tabs del distribuidor: en móvil muestran únicamente su icono redondo *@
+            <MudTabs Elevation="0"
+                     Rounded="true"
+                     KeepPanelsAlive="false"
+                     ApplyEffectsToContainer="true"
+                     Class="dashboard-inner-tabs mirador-responsive-inner-tabs"
+                     ActivePanelIndex="_tabActiva"
+                     ActivePanelIndexChanged="OnSubTabChanged">
+                <MudTabPanel>
+                    <TabContent>
+                        <MudTooltip Text="General">
+                            <div class="d-inline-flex align-center gap-2">
+                                <MudIcon Icon="@Icons.Material.Rounded.Dashboard" Size="Size.Small" />
+                                <span class="mirador-inner-tab-text">General</span>
+                            </div>
+                        </MudTooltip>
+                    </TabContent>
+                    <ChildContent>
+                        <div class="pt-4">
+                            <TabGeneral Perfil="_perfil"
+                                        Productos="_productos"
+                                        FechaInicio="InicioEfectivo"
+                                        FechaFin="FinEfectivo" />
+                        </div>
+                    </ChildContent>
+                </MudTabPanel>
+
+                <MudTabPanel>
+                    <TabContent>
+                        <MudTooltip Text="Rutas de Distribución y Mapa">
+                            <div class="d-inline-flex align-center gap-2">
+                                <MudIcon Icon="@Icons.Material.Rounded.Map" Size="Size.Small" />
+                                <span class="mirador-inner-tab-text">Rutas y Mapa (@_rutasHabituales.Count)</span>
+                            </div>
+                        </MudTooltip>
+                    </TabContent>
+                    <ChildContent>
+                        <div class="pt-4">
+                            <TabRutaDistribucion Main="Main"
+                                                 DashboardApi="DashboardApi"
+                                                 iIdUsuario="iIdUsuario"
+                                                 ClientesAsignadosTotal="_perfil.iClientesAsignados"
+                                                 RutasHabituales="_rutasHabituales"
+                                                 JornadasReales="_jornadasReales" />
+                        </div>
+                    </ChildContent>
+                </MudTabPanel>
+
+                <MudTabPanel>
+                    <TabContent>
+                        <MudTooltip Text="Cartera de Clientes">
+                            <div class="d-inline-flex align-center gap-2">
+                                <MudIcon Icon="@Icons.Material.Rounded.Storefront" Size="Size.Small" />
+                                <span class="mirador-inner-tab-text">Cartera de Clientes (@_perfil.iClientesAsignados)</span>
+                            </div>
+                        </MudTooltip>
+                    </TabContent>
+                    <ChildContent>
+                        <div class="pt-4">
+                            <TabCarteraClientes Main="Main"
+                                                DashboardApi="DashboardApi"
+                                                iIdUsuario="iIdUsuario"
+                                                FechaInicio="InicioEfectivo"
+                                                FechaFin="FinEfectivo"
+                                                FiltroVersion="_filtroVersion" />
+                        </div>
+                    </ChildContent>
+                </MudTabPanel>
+            </MudTabs>
+        }
+    </MudStack>
+</div>

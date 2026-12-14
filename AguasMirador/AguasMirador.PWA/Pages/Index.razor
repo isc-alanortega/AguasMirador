@@ -1,26 +1,15 @@
 @page "/"
 @using AguasMirador.PWA.Shared.Workspace
-@using AguasMirador.PWA.Modules.TestModule.Utiles
-@using AguasMirador.PWA.Modules.DashboardInteligencia
-@using AguasMirador.PWA.Modules.DashboardInteligencia.Services
-@using AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
-@using EngramaCoreStandar.Servicios
-@using EngramaCoreStandar.Mapper
 @inject WorkspaceService WorkspaceService
-@inject IHttpService HttpService
-@inject MapperHelper MapperHelper
-@inject IValidaServicioService ValidaServicioService
-@inject MockDashboardService MockDashboardService
-@inject NavigationManager Navigation
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4 mb-10">
+<MudContainer MaxWidth="MaxWidth.False" Class="px-3 px-sm-4 px-md-6 mt-3 mb-14">
     @* Hero ejecutivo inspirado en landing-mirador-prod *@
     <div class="mirador-hero-card mb-6">
         <MudGrid Spacing="4" Class="align-center">
-            <MudItem xs="12" md="7">
+            <MudItem xs="12" md="7" lg="8">
                 <span class="mirador-eyebrow">
                     <span class="mirador-eyebrow-dot"></span>
-                    AGUAS FRESCAS · DURANGO · BACKOFFICE
+                    AGUAS FRESCAS · SANTIAGO PAPASQUIARO · BACKOFFICE
                 </span>
 
                 <h1 class="mirador-hero-title">
@@ -32,21 +21,22 @@
                     Plataforma administrativa de preventa, venta en ruta, sincronización Handy y análisis operativo para <strong>Aguas Frescas El Mirador®</strong>.
                 </p>
 
-                <div class="d-flex flex-wrap gap-3">
+                <div class="d-flex flex-wrap gap-3 mirador-hero-actions">
                     <MudButton Variant="Variant.Filled"
                                Color="Color.Primary"
                                Size="Size.Large"
                                StartIcon="@Icons.Material.Rounded.AutoGraph"
                                EndIcon="@Icons.Material.Rounded.ArrowForward"
-                               OnClick="OpenDashboardInteligencia">
-                        Abrir Inteligencia Comercial
+                               OnClick="@(() => WorkspaceService.RequestInteligenciaComercial())">
+                        Inteligencia Comercial
                     </MudButton>
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Primary"
                                Size="Size.Large"
-                               StartIcon="@Icons.Material.Rounded.TableView"
-                               OnClick="OpenTestTable">
-                        Catálogo Demo
+                               StartIcon="@Icons.Material.Rounded.LocalShipping"
+                               EndIcon="@Icons.Material.Rounded.Map"
+                               OnClick="@(() => WorkspaceService.RequestDistribuidoresRutas())">
+                        Distribuidores y Rutas
                     </MudButton>
                 </div>
 
@@ -58,7 +48,7 @@
                 </ul>
             </MudItem>
 
-            <MudItem xs="12" md="5">
+            <MudItem xs="12" md="5" lg="4">
                 <div class="mirador-bottle-trio">
                     <div class="mirador-bottle-tile tile-horchata">
                         <span class="mirador-bottle-badge">Top ventas</span>
@@ -80,14 +70,14 @@
         </MudGrid>
     </div>
 
-    @* Tarjetas Bento de módulos con iconos circulares (orbs) *@
+    @* Tarjetas Bento de módulos operativos con iconos circulares (orbs) *@
     <div class="d-flex align-center justify-space-between mb-3 px-1">
         <span class="mirador-kicker">MÓDULOS DEL SISTEMA</span>
-        <span class="mirador-kicker d-none d-sm-inline">ENGRAMA CLEAN ARCHITECTURE</span>
+        <span class="mirador-kicker d-none d-sm-inline">SANTIAGO PAPASQUIARO</span>
     </div>
 
     <MudGrid Spacing="3">
-        <MudItem xs="12" md="4">
+        <MudItem xs="12" sm="6">
             <MudCard Class="mirador-module-card" Elevation="0">
                 <MudCardContent Class="pa-5 d-flex flex-column justify-space-between" Style="height: 100%;">
                     <div>
@@ -101,7 +91,7 @@
                         </div>
                         <MudText Typo="Typo.h6" Class="mb-2" Style="font-weight: 800;">Inteligencia Comercial</MudText>
                         <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-                            Estado General, Análisis de Mercado, Desempeño de Rutas, Clientes y Bitácora IA conectados a sincronización Handy.
+                            Estado General, Análisis de Mercado, Desempeño, Clientes y Bitácora IA conectados a Handy.
                         </MudText>
                     </div>
                     <MudButton Variant="Variant.Filled"
@@ -109,106 +99,56 @@
                                FullWidth="true"
                                StartIcon="@Icons.Material.Rounded.AutoGraph"
                                EndIcon="@Icons.Material.Rounded.ArrowForward"
-                               OnClick="OpenDashboardInteligencia">
+                               OnClick="@(() => WorkspaceService.RequestInteligenciaComercial())">
                         Abrir dashboard
                     </MudButton>
                 </MudCardContent>
             </MudCard>
         </MudItem>
 
-        <MudItem xs="12" md="4">
+        <MudItem xs="12" sm="6">
             <MudCard Class="mirador-module-card" Elevation="0">
                 <MudCardContent Class="pa-5 d-flex flex-column justify-space-between" Style="height: 100%;">
                     <div>
                         <div class="d-flex align-center justify-space-between mb-4">
-                            <span class="icon-orb-lg orb-jamaica">
-                                <MudIcon Icon="@Icons.Material.Rounded.TableView" Size="Size.Medium" />
+                            <span class="icon-orb-lg orb-water">
+                                <MudIcon Icon="@Icons.Material.Rounded.LocalShipping" Size="Size.Medium" />
                             </span>
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Tertiary" Class="ma-0">
-                                CRUD + TVP
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Class="ma-0">
+                                GPS + Rutas
                             </MudChip>
                         </div>
-                        <MudText Typo="Typo.h6" Class="mb-2" Style="font-weight: 800;">Catálogo Demo</MudText>
+                        <MudText Typo="Typo.h6" Class="mb-2" Style="font-weight: 800;">Distribuidores y Rutas</MudText>
                         <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-                            Módulo de referencia con <code>GetAll</code>, <code>Save</code> y filtrado TVP sobre <code>Test_Table</code> en pestañas dinámicas.
+                            Directorio de vendedores en ruta, sabores por presentación, itinerario secuencial #1..#N y mapa interactivo Leaflet.
                         </MudText>
                     </div>
-                    <MudButton Variant="Variant.Outlined"
+                    <MudButton Variant="Variant.Filled"
                                Color="Color.Primary"
                                FullWidth="true"
-                               StartIcon="@Icons.Material.Rounded.GridView"
-                               OnClick="OpenTestTable">
-                        Abrir catálogo
-                    </MudButton>
-                </MudCardContent>
-            </MudCard>
-        </MudItem>
-
-        <MudItem xs="12" md="4">
-            <MudCard Class="mirador-module-card" Elevation="0">
-                <MudCardContent Class="pa-5 d-flex flex-column justify-space-between" Style="height: 100%;">
-                    <div>
-                        <div class="d-flex align-center justify-space-between mb-4">
-                            <span class="icon-orb-lg orb-limon">
-                                <MudIcon Icon="@Icons.Material.Rounded.MenuBook" Size="Size.Medium" />
-                            </span>
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success" Class="ma-0">
-                                Docs v1.1.2
-                            </MudChip>
-                        </div>
-                        <MudText Typo="Typo.h6" Class="mb-2" Style="font-weight: 800;">Guía EngramaCoreStandar</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-                            Referencia interactiva de DI, helpers Dapper, TVP, <code>IHttpService</code>, <code>MapperHelper</code> y ejemplos listos.
-                        </MudText>
-                    </div>
-                    <MudButton Variant="Variant.Outlined"
-                               Color="Color.Primary"
-                               FullWidth="true"
-                               StartIcon="@Icons.Material.Rounded.Explore"
-                               Href="/guia-engrama-core">
-                        Abrir guía completa
+                               StartIcon="@Icons.Material.Rounded.Map"
+                               EndIcon="@Icons.Material.Rounded.ArrowForward"
+                               OnClick="@(() => WorkspaceService.RequestDistribuidoresRutas())">
+                        Abrir rutas y mapa
                     </MudButton>
                 </MudCardContent>
             </MudCard>
         </MudItem>
     </MudGrid>
+
+    @* Recordatorio del botón flotante de Módulos (patrón Santiago Conecta PWA) *@
+    <button type="button"
+            class="mirador-hub-reminder mt-4 text-left d-flex align-center justify-space-between gap-3"
+            @onclick="@(() => WorkspaceService.RequestOpenMenuHub())">
+        <span class="d-flex align-center gap-3">
+            <span class="icon-orb-sm orb-orange">
+                <MudIcon Icon="@Icons.Material.Rounded.Apps" Size="Size.Small" />
+            </span>
+            <span>
+                <strong class="d-block" style="font-size: 0.86rem; color: var(--ink);">Acceso rápido desde cualquier pantalla</strong>
+                <span style="font-size: 0.78rem; color: var(--muted);">Usa el botón flotante <strong>Módulos</strong> en la esquina inferior derecha para cambiar de sección sin salir de tus pestañas.</span>
+            </span>
+        </span>
+        <MudIcon Icon="@Icons.Material.Rounded.OpenInNew" Size="Size.Small" Style="color: var(--accent); flex-shrink: 0;" />
+    </button>
 </MudContainer>
-
-@code {
-    private void OpenDashboardInteligencia()
-    {
-        var tab = new WorkspaceTab
-        {
-            Icono = Icons.Material.Rounded.AutoGraph,
-            Text = "Inteligencia Comercial",
-            TipoControl = typeof(PageDashboardInteligencia),
-            EntityId = "dashboard-inteligencia",
-            // Tabs 1-3 y panel Handy usan la API real (Main* creados aquí, como MainTest);
-            // tabs 4-5 siguen con MockDashboardService hasta que exista su API.
-            Parameters = new Dictionary<string, object>
-            {
-                ["ApiService"] = new DashboardApiService(
-                    new MainDashboardInteligencia(HttpService, ValidaServicioService),
-                    MockDashboardService),
-                ["HandySync"] = new MainHandySync(HttpService, ValidaServicioService),
-                ["MockService"] = MockDashboardService
-            }
-        };
-        WorkspaceService.AddComponenteTab(tab);
-    }
-
-    private void OpenTestTable()
-    {
-        var tab = new WorkspaceTab
-        {
-            Icono = Icons.Material.Rounded.TableView,
-            Text = "Catálogo de Test Table",
-            TipoControl = typeof(Modules.TestModule.Components.GridTestTable),
-            Parameters = new Dictionary<string, object>
-            {
-                ["Data"] = new MainTest(HttpService, MapperHelper, ValidaServicioService)
-            }
-        };
-        WorkspaceService.AddComponenteTab(tab);
-    }
-}
