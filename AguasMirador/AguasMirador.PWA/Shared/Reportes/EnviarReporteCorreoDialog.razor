@@ -1,0 +1,240 @@
+@using AguasMirador.Share.DtoModels.Reportes
+@using EngramaCoreStandar.Servicios
+@inject IHttpService HttpService
+@inject IValidaServicioService ValidaServicioService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<MudDialog DefaultFocus="DefaultFocus.None" Class="mirador-hub-dialog">
+    <DialogContent>
+        <div class="mirador-hub-body">
+            @* Encabezado del diálogo de envío por correo *@
+            <div class="mirador-hub-header">
+                <div class="d-flex align-center gap-3">
+                    <span class="icon-orb-lg orb-orange mirador-hub-header-orb">
+                        <MudIcon Icon="@Icons.Material.Rounded.ForwardToInbox" Size="Size.Medium" />
+                    </span>
+                    <div>
+                        <MudText Typo="Typo.h6" Class="mirador-hub-heading">
+                            Enviar Reporte por Correo
+                        </MudText>
+                        <MudText Typo="Typo.body2" Class="mirador-hub-subheading">
+                            @TituloReporte
+                        </MudText>
+                    </div>
+                </div>
+                <MudIconButton Icon="@Icons.Material.Rounded.Close"
+                               Size="Size.Small"
+                               Class="mirador-circle-btn"
+                               OnClick="Cerrar" />
+            </div>
+
+            <MudStack Spacing="3">
+                <MudTextField T="string"
+                              @bind-Value="_destinatarios"
+                              Label="Para (correos separados por coma)"
+                              Placeholder="ejemplo@correo.com, gerencia@aguasmirador.com"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Rounded.AlternateEmail" />
+
+                <MudTextField T="string"
+                              @bind-Value="_asunto"
+                              Label="Asunto"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense" />
+
+                <div>
+                    <span class="cliente-stat-lbl mb-1">ARCHIVOS A ADJUNTAR</span>
+                    <MudButtonGroup>
+                        <MudButton Size="Size.Small"
+                                   Variant="@(_formatoAdjunto == "AMBOS" ? Variant.Filled : Variant.Outlined)"
+                                   Color="Color.Primary"
+                                   OnClick="@(() => _formatoAdjunto = "AMBOS")">
+                            PDF + Excel
+                        </MudButton>
+                        <MudButton Size="Size.Small"
+                                   Variant="@(_formatoAdjunto == "PDF" ? Variant.Filled : Variant.Outlined)"
+                                   Color="Color.Primary"
+                                   OnClick="@(() => _formatoAdjunto = "PDF")">
+                            Solo PDF
+                        </MudButton>
+                        <MudButton Size="Size.Small"
+                                   Variant="@(_formatoAdjunto == "EXCEL" ? Variant.Filled : Variant.Outlined)"
+                                   Color="Color.Primary"
+                                   OnClick="@(() => _formatoAdjunto = "EXCEL")">
+                            Solo Excel (.xlsx)
+                        </MudButton>
+                    </MudButtonGroup>
+                </div>
+
+                <MudTextField T="string"
+                              @bind-Value="_mensaje"
+                              Label="Mensaje opcional"
+                              Lines="3"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense" />
+
+                @if (!string.IsNullOrWhiteSpace(_avisoResultado))
+                {
+                    <MudAlert Severity="@(_enviadoOk ? Severity.Success : Severity.Info)" Dense="true" Variant="Variant.Outlined">
+                        @_avisoResultado
+                    </MudAlert>
+                }
+            </MudStack>
+
+            <div class="mirador-hub-footer d-flex align-center justify-space-between flex-wrap gap-2">
+                <div class="d-flex align-center gap-2">
+                    <MudButton Variant="Variant.Text"
+                               Color="Color.Tertiary"
+                               Size="Size.Small"
+                               Disabled="_procesando"
+                               StartIcon="@Icons.Material.Rounded.PictureAsPdf"
+                               OnClick="@(() => DescargarCopiaLocalAsync("PDF"))">
+                        Bajar PDF
+                    </MudButton>
+                    <MudButton Variant="Variant.Text"
+                               Color="Color.Success"
+                               Size="Size.Small"
+                               Disabled="_procesando"
+                               StartIcon="@Icons.Material.Rounded.TableView"
+                               OnClick="@(() => DescargarCopiaLocalAsync("EXCEL"))">
+                        Bajar Excel
+                    </MudButton>
+                </div>
+
+                <div class="d-flex align-center gap-2">
+                    <MudButton Variant="Variant.Text" Disabled="_procesando" OnClick="Cerrar">
+                        Cerrar
+                    </MudButton>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Disabled="_procesando"
+                               StartIcon="@Icons.Material.Rounded.Send"
+                               OnClick="EnviarAsync">
+                        @(_procesando ? "Procesando..." : "Enviar reporte")
+                    </MudButton>
+                </div>
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>Configuración del reporte a generar y adjuntar.</summary>
+    [Parameter, EditorRequired] public DtoGenerarReporte Reporte { get; set; } = new();
+
+    /// <summary>Título legible del reporte.</summary>
+    [Parameter] public string TituloReporte { get; set; } = "Reporte Ejecutivo";
+
+    /// <summary>Correo sugerido inicial (ej. email del cliente).</summary>
+    [Parameter] public string? CorreoSugerido { get; set; }
+
+    private MainReportes _mainReportes = default!;
+    private string _destinatarios = string.Empty;
+    private string _asunto = string.Empty;
+    private string _mensaje = string.Empty;
+    private string _formatoAdjunto = "AMBOS";
+    private bool _procesando;
+    private bool _enviadoOk;
+    private string? _avisoResultado;
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        _mainReportes = new MainReportes(HttpService, ValidaServicioService);
+        _destinatarios = CorreoSugerido ?? string.Empty;
+        _asunto = $"{TituloReporte} — Aguas Frescas El Mirador®";
+        _mensaje = $"Adjunto compartimos el {TituloReporte} correspondiente al periodo {Reporte.dtFechaInicio:dd/MM/yyyy} – {Reporte.dtFechaFin:dd/MM/yyyy}.";
+    }
+
+    private async Task EnviarAsync()
+    {
+        _procesando = true;
+        _avisoResultado = null;
+        StateHasChanged();
+
+        try
+        {
+            await _mainReportes.PostEnviarCorreo(new DtoEnviarReporteCorreo
+            {
+                Reporte = Reporte,
+                vchDestinatarios = _destinatarios,
+                vchAsunto = _asunto,
+                vchMensaje = _mensaje,
+                vchAdjuntoFormato = _formatoAdjunto
+            });
+
+            var res = _mainReportes.UltimoCorreo;
+            if (res is not null)
+            {
+                _enviadoOk = res.bEnviado;
+                _avisoResultado = res.vchDetalle;
+                if (res.bEnviado)
+                {
+                    Snackbar.Add(res.vchDetalle, Severity.Success);
+                }
+            }
+            else
+            {
+                _avisoResultado = "No fue posible contactar al servicio de correo.";
+            }
+        }
+        finally
+        {
+            _procesando = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task DescargarCopiaLocalAsync(string formato)
+    {
+        _procesando = true;
+        StateHasChanged();
+        try
+        {
+            var req = new DtoGenerarReporte
+            {
+                iIdEmpresa = Reporte.iIdEmpresa,
+                vchTipoReporte = Reporte.vchTipoReporte,
+                vchFormato = formato,
+                dtFechaInicio = Reporte.dtFechaInicio,
+                dtFechaFin = Reporte.dtFechaFin,
+                vchEtiquetaPeriodo = Reporte.vchEtiquetaPeriodo,
+                iIdCliente = Reporte.iIdCliente,
+                iIdVendedor = Reporte.iIdVendedor,
+                iIdZona = Reporte.iIdZona,
+                iIdRuta = Reporte.iIdRuta,
+                iDiaSemana = Reporte.iDiaSemana,
+                dtFechaJornada = Reporte.dtFechaJornada,
+                vchBusqueda = Reporte.vchBusqueda,
+                vchGiro = Reporte.vchGiro,
+                vchTendencia = Reporte.vchTendencia,
+                vchOrden = Reporte.vchOrden,
+                vchAgrupacion = Reporte.vchAgrupacion,
+                bHistorico = Reporte.bHistorico
+            };
+
+            await _mainReportes.PostGenerar(req);
+            if (_mainReportes.UltimoArchivo is not null && !string.IsNullOrWhiteSpace(_mainReportes.UltimoArchivo.vchBase64))
+            {
+                await JS.InvokeVoidAsync(
+                    "miradorDownloadBase64",
+                    _mainReportes.UltimoArchivo.vchNombreArchivo,
+                    _mainReportes.UltimoArchivo.vchContentType,
+                    _mainReportes.UltimoArchivo.vchBase64);
+                Snackbar.Add($"Descargado: {_mainReportes.UltimoArchivo.vchNombreArchivo}", Severity.Success);
+            }
+        }
+        finally
+        {
+            _procesando = false;
+            StateHasChanged();
+        }
+    }
+
+    private void Cerrar() => MudDialog.Close();
+}

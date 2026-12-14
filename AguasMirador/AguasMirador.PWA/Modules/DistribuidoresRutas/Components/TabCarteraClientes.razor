@@ -172,12 +172,21 @@
                     }
                 </MudTd>
                 <MudTd DataLabel="Acciones" Style="text-align: right;">
-                    <MudTooltip Text="Ver historial y tickets de pedidos">
-                        <MudIconButton Icon="@Icons.Material.Rounded.ReceiptLong"
-                                       Size="Size.Small"
-                                       Class="mirador-circle-btn"
-                                       OnClick="@(() => AbrirHistorialClienteAsync(context.iIdCliente, context.vchCliente))" />
-                    </MudTooltip>
+                    <div class="d-inline-flex align-center gap-1">
+                        <MudTooltip Text="Abrir expediente completo del cliente en nueva pestaña">
+                            <MudIconButton Icon="@Icons.Material.Rounded.Storefront"
+                                           Size="Size.Small"
+                                           Color="Color.Primary"
+                                           Class="mirador-circle-btn"
+                                           OnClick="@(() => AbrirExpedienteCompleto(context.iIdCliente, context.vchCliente))" />
+                        </MudTooltip>
+                        <MudTooltip Text="Ver historial rápido y tickets de pedidos">
+                            <MudIconButton Icon="@Icons.Material.Rounded.ReceiptLong"
+                                           Size="Size.Small"
+                                           Class="mirador-circle-btn"
+                                           OnClick="@(() => AbrirHistorialClienteAsync(context.iIdCliente, context.vchCliente))" />
+                        </MudTooltip>
+                    </div>
                 </MudTd>
             </RowTemplate>
             <PagerContent>

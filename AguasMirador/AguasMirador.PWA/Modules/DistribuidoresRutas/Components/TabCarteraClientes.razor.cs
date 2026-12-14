@@ -2,6 +2,7 @@ using AguasMirador.PWA.Modules.DashboardInteligencia.Components;
 using AguasMirador.PWA.Modules.DashboardInteligencia.Models;
 using AguasMirador.PWA.Modules.DashboardInteligencia.Services;
 using AguasMirador.PWA.Modules.DistribuidoresRutas.Utiles;
+using AguasMirador.PWA.Shared.Workspace;
 using AguasMirador.Share.DtoModels.DistribuidoresRutas;
 using AguasMirador.Share.Objects.DistribuidoresRutas;
 
@@ -26,6 +27,9 @@ public partial class TabCarteraClientes : ComponentBase
 
 	[Inject]
 	private IDialogService DialogService { get; set; } = default!;
+
+	[Inject]
+	private WorkspaceService WorkspaceService { get; set; } = default!;
 
 	/// <summary>Servicio HTTP Engrama del módulo Distribuidores y Rutas.</summary>
 	[Parameter, EditorRequired]
@@ -105,6 +109,11 @@ public partial class TabCarteraClientes : ComponentBase
 			_cargandoCartera = false;
 			StateHasChanged();
 		}
+	}
+
+	private void AbrirExpedienteCompleto(int iIdCliente, string nombreCliente)
+	{
+		WorkspaceService.RequestClienteExpediente(iIdCliente, nombreCliente);
 	}
 
 	private async Task AbrirHistorialClienteAsync(int iIdCliente, string nombreCliente)

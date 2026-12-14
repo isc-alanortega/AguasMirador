@@ -10,25 +10,29 @@
                        Class="mirador-circle-btn mr-2"
                        OnClick="@OnBackToHomeClick" />
     </MudTooltip>
-    <MudText Typo="Typo.caption" Class="mono-font mud-text-secondary d-none d-sm-inline">
+    <MudText Typo="Typo.caption" Class="mono-font mud-text-secondary d-none d-md-inline">
         ESPACIO DE TRABAJO · EL MIRADOR
     </MudText>
     <MudSpacer />
-    @foreach (var menuItem in WorkspaceService.CurrentMenuItems)
-    {
-        <MudButton Variant="Variant.Filled"
-                   Size="Size.Small"
-                   Color="@menuItem.Color"
-                   StartIcon="@menuItem.Icon"
-                   OnClick="@menuItem.Action"
-                   Class="mr-2">
-            @menuItem.Text
-        </MudButton>
-    }
+    <div class="d-flex align-center gap-2 flex-nowrap mirador-toolbar-actions">
+        @foreach (var menuItem in WorkspaceService.CurrentMenuItems)
+        {
+            <MudTooltip Text="@(string.IsNullOrWhiteSpace(menuItem.Tooltip) ? menuItem.Text : menuItem.Tooltip)">
+                <MudButton Variant="@menuItem.Variant"
+                           Size="Size.Small"
+                           Color="@menuItem.Color"
+                           StartIcon="@menuItem.Icon"
+                           OnClick="@menuItem.Action"
+                           Class="mirador-toolbar-action-btn">
+                    <span class="mirador-toolbar-action-text">@menuItem.Text</span>
+                </MudButton>
+            </MudTooltip>
+        }
+    </div>
     <MudTooltip Text="Cerrar pestaña activa">
         <MudIconButton Icon="@Icons.Material.Rounded.Close"
                        Size="Size.Small"
-                       Class="mirador-circle-btn ml-1"
+                       Class="mirador-circle-btn ml-2"
                        OnClick="@OnCloseTabClick" />
     </MudTooltip>
 </MudToolBar>

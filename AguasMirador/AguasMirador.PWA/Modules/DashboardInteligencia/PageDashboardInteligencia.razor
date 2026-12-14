@@ -4,7 +4,14 @@
 @using AguasMirador.PWA.Modules.DashboardInteligencia.Models
 @using AguasMirador.PWA.Modules.DashboardInteligencia.Services
 @using AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
+@using AguasMirador.PWA.Shared.Reportes
+@using AguasMirador.Share.DtoModels.Reportes
 @using EngramaCoreStandar.Dapper.Results
+@using EngramaCoreStandar.Servicios
+@inject IHttpService HttpService
+@inject IValidaServicioService ValidaServicioService
+@inject IJSRuntime JS
+@inject IDialogService DialogService
 
 <div class="dashboard-inteligencia">
     <div class="d-flex align-center justify-space-between flex-wrap gap-3 mb-4">
@@ -131,7 +138,31 @@
         ApiService.MensajeError += OnMensajeError;
         _filtro = ApiService.ResolverPeriodo(TipoPeriodoDashboard.Ultimos30Dias);
         _filtroVersion = 1;
+        RefreshToolbarMenu();
     }
+
+    /// <inheritdoc />
+    protected override List<MenuItemModel> GetMenuItems()
+    {
+        var reportes = new MainReportes(HttpService, ValidaServicioService);
+        return MainReportes.CrearBotonesBarraAcciones(
+            this,
+            () => reportes.DescargarEnUnClicAsync(ConstruirDtoReporte(), "PDF", JS, Loading, Snackbar),
+            () => reportes.DescargarEnUnClicAsync(ConstruirDtoReporte(), "EXCEL", JS, Loading, Snackbar),
+            () => MainReportes.AbrirDialogoCorreoAsync(DialogService, ConstruirDtoReporte(), "Reporte Ejecutivo — Inteligencia Comercial"),
+            "Reporte Ejecutivo de Inteligencia Comercial");
+    }
+
+    private DtoGenerarReporte ConstruirDtoReporte() => new()
+    {
+        iIdEmpresa = 1,
+        vchTipoReporte = "DASHBOARD_EJECUTIVO",
+        dtFechaInicio = _filtro.dtFechaInicio,
+        dtFechaFin = _filtro.dtFechaFin,
+        vchEtiquetaPeriodo = _filtro.vchEtiquetaPeriodo,
+        iIdRuta = _filtro.iIdRuta,
+        iIdVendedor = _filtro.iIdVendedor
+    };
 
     private void OnMensajeError(SeverityMessage mensaje) => ShowSnake(mensaje);
 

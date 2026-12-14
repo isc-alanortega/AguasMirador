@@ -1,0 +1,316 @@
+@inherits EngramaComponent
+@using AguasMirador.Share.Objects.Clientes
+
+@* Barra analítica de periodo y agrupación temporal ("¿Compra más o menos?") *@
+<MudPaper Class="pa-4 glass-card mb-4" Elevation="0">
+    <div class="d-flex align-center justify-space-between flex-wrap gap-3">
+        <div class="d-flex align-center gap-2 flex-wrap">
+            <span class="cliente-stat-lbl mr-1">PERIODO:</span>
+            <div class="mirador-scroll-group">
+                <MudButtonGroup Class="flex-nowrap">
+                    <MudButton Size="Size.Small" Variant="@PeriodoVariant("30D")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("30D"))">Últimos 30d</MudButton>
+                    <MudButton Size="Size.Small" Variant="@PeriodoVariant("TRIM")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("TRIM"))">Trimestre</MudButton>
+                    <MudButton Size="Size.Small" Variant="@PeriodoVariant("ANIO")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("ANIO"))">Año</MudButton>
+                    <MudButton Size="Size.Small" Variant="@PeriodoVariant("HIST")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("HIST"))">Histórico completo</MudButton>
+                    <MudButton Size="Size.Small" Variant="@PeriodoVariant("RANGO")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("RANGO"))">Personalizado</MudButton>
+                </MudButtonGroup>
+            </div>
+        </div>
+
+        <div class="d-flex align-center gap-2 flex-wrap">
+            <span class="cliente-stat-lbl mr-1">AGRUPAR:</span>
+            <MudButtonGroup>
+                <MudButton Size="Size.Small" Variant="@AgrupVariant("DIA")" Color="Color.Primary" OnClick="@(() => CambiarAgrupacionAsync("DIA"))">Día</MudButton>
+                <MudButton Size="Size.Small" Variant="@AgrupVariant("SEMANA")" Color="Color.Primary" OnClick="@(() => CambiarAgrupacionAsync("SEMANA"))">Semana</MudButton>
+                <MudButton Size="Size.Small" Variant="@AgrupVariant("MES")" Color="Color.Primary" OnClick="@(() => CambiarAgrupacionAsync("MES"))">Mes</MudButton>
+            </MudButtonGroup>
+        </div>
+    </div>
+
+    @if (_periodoClave == "RANGO")
+    {
+        <MudGrid Spacing="2" Class="align-center mt-2">
+            <MudItem xs="6" sm="4" md="3">
+                <MudDatePicker Label="Desde" Date="_fechaInicio" DateChanged="OnInicioChangedAsync" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="6" sm="4" md="3">
+                <MudDatePicker Label="Hasta" Date="_fechaFin" DateChanged="OnFinChangedAsync" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            </MudItem>
+        </MudGrid>
+    }
+</MudPaper>
+
+@if (_cargando)
+{
+    <div class="d-flex justify-center py-10">
+        <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+    </div>
+}
+else if (_kpi is not null)
+{
+    @* 4 KPIs de Tendencia, Volumen, Ticket Promedio y Ciclo de Recompra *@
+    <MudGrid Spacing="3" Class="mb-4">
+        <MudItem xs="12" sm="6" lg="3">
+            <MudPaper Class="pa-4 kpi-pulse-card" Elevation="0">
+                <div class="d-flex justify-space-between align-start">
+                    <div>
+                        <MudText Typo="Typo.overline" Class="mud-text-secondary">TOTAL COMPRADO ($)</MudText>
+                        <MudText Typo="Typo.h4" Style="font-weight: 900;">$@_kpi.mImporteActual.ToString("N0")</MudText>
+                    </div>
+                    <span class="kpi-icon-orb orb-orange">
+                        <MudIcon Icon="@Icons.Material.Rounded.Payments" Size="Size.Small" />
+                    </span>
+                </div>
+                <div class="mt-2">
+                    @if (_kpi.bTienePeriodoPrevio)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-1">
+                            Previo (@($"{_kpi.dtPrevInicio:dd/MM}–{_kpi.dtPrevFin:dd/MM}")): $@_kpi.mImportePrevio.ToString("N0")
+                        </MudText>
+                        <MudChip T="string"
+                                 Size="Size.Small"
+                                 Color="@(_kpi.dcVariacionPct >= 0 ? Color.Success : Color.Error)"
+                                 Variant="Variant.Filled"
+                                 Class="ma-0">
+                            @($"{(_kpi.dcVariacionPct >= 0 ? "+" : "")}{_kpi.dcVariacionPct:N1}% vs. periodo ant.")
+                        </MudChip>
+                    }
+                    else
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined" Class="ma-0">
+                            @_kpi.vchTendenciaEtiqueta
+                        </MudChip>
+                    }
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" lg="3">
+            <MudPaper Class="pa-4 kpi-pulse-card" Elevation="0">
+                <div class="d-flex justify-space-between align-start">
+                    <div>
+                        <MudText Typo="Typo.overline" Class="mud-text-secondary">LITROS Y UNIDADES</MudText>
+                        <MudText Typo="Typo.h4" Style="font-weight: 900;">@_kpi.dcLitrosActual.ToString("N1") L</MudText>
+                    </div>
+                    <span class="kpi-icon-orb orb-water">
+                        <MudIcon Icon="@Icons.Material.Rounded.WaterDrop" Size="Size.Small" />
+                    </span>
+                </div>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
+                    @_kpi.dcUnidadesActual.ToString("N0") unidades / presentaciones
+                </MudText>
+                @if (_kpi.bTienePeriodoPrevio)
+                {
+                    <MudChip T="string"
+                             Size="Size.Small"
+                             Variant="Variant.Outlined"
+                             Color="@(_kpi.dcDeltaLitros >= 0 ? Color.Success : Color.Warning)"
+                             Class="ma-0 mt-1">
+                        @($"{(_kpi.dcDeltaLitros >= 0 ? "+" : "")}{_kpi.dcDeltaLitros:N1} L vs. previo")
+                    </MudChip>
+                }
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" lg="3">
+            <MudPaper Class="pa-4 kpi-pulse-card" Elevation="0">
+                <div class="d-flex justify-space-between align-start">
+                    <div>
+                        <MudText Typo="Typo.overline" Class="mud-text-secondary">PEDIDOS Y TICKET PROM.</MudText>
+                        <MudText Typo="Typo.h4" Style="font-weight: 900;">@_kpi.iPedidosActual</MudText>
+                    </div>
+                    <span class="kpi-icon-orb orb-rompope">
+                        <MudIcon Icon="@Icons.Material.Rounded.ReceiptLong" Size="Size.Small" />
+                    </span>
+                </div>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
+                    Ticket prom.: <strong>$@_kpi.mTicketPromedio.ToString("N0")</strong>
+                </MudText>
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Class="ma-0 mt-1">
+                    @_kpi.dcLitrosPorPedido.ToString("N1") L · @_kpi.dcUnidadesPorPedido.ToString("N1") uds / nota
+                </MudChip>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" lg="3">
+            <MudPaper Class="pa-4 kpi-pulse-card" Elevation="0">
+                <div class="d-flex justify-space-between align-start">
+                    <div>
+                        <MudText Typo="Typo.overline" Class="mud-text-secondary">FRECUENCIA DE RECOMPRA</MudText>
+                        <MudText Typo="Typo.h4" Style="font-weight: 900;">
+                            @(_kpi.iCicloRecompraDias > 0 ? $"~{_kpi.iCicloRecompraDias} días" : "N/D")
+                        </MudText>
+                    </div>
+                    <span class="kpi-icon-orb orb-limon">
+                        <MudIcon Icon="@Icons.Material.Rounded.EventRepeat" Size="Size.Small" />
+                    </span>
+                </div>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
+                    @if (_kpi.iDiasSinComprar >= 0)
+                    {
+                        <span>Última compra: <strong>@(_kpi.iDiasSinComprar == 0 ? "Hoy" : $"hace {_kpi.iDiasSinComprar} días")</strong></span>
+                    }
+                    else
+                    {
+                        <span>Sin compras registradas</span>
+                    }
+                </MudText>
+                @if (_kpi.iCicloRecompraDias > 0 && _kpi.iDiasSinComprar >= 0)
+                {
+                    var atrasado = _kpi.iDiasSinComprar > (_kpi.iCicloRecompraDias * 2);
+                    <MudChip T="string"
+                             Size="Size.Small"
+                             Color="@(atrasado ? Color.Error : Color.Success)"
+                             Variant="Variant.Outlined"
+                             Class="ma-0 mt-1">
+                        @(atrasado ? "Fuera de su ciclo habitual" : "Dentro de su ciclo normal")
+                    </MudChip>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    @* Gráfica de Evolución de Compras *@
+    <MudPaper Class="pa-4 glass-card mb-4" Elevation="0">
+        <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+            <div class="d-flex align-center gap-2">
+                <span class="icon-orb-sm orb-orange">
+                    <MudIcon Icon="@Icons.Material.Rounded.ShowChart" Size="Size.Small" />
+                </span>
+                <div>
+                    <MudText Typo="Typo.subtitle1" Style="font-weight: 800; line-height: 1.15;">
+                        Evolución de Compras (@EtiquetaAgrupacion)
+                    </MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        Tendencia visual para detectar si el consumo del establecimiento sube, se mantiene o cae
+                    </MudText>
+                </div>
+            </div>
+
+            <MudButtonGroup>
+                <MudButton Size="Size.Small"
+                           Variant="@(!_verEnLitros ? Variant.Filled : Variant.Outlined)"
+                           Color="Color.Primary"
+                           OnClick="@(() => CambiarMetricaGrafica(false))">
+                    Importe ($)
+                </MudButton>
+                <MudButton Size="Size.Small"
+                           Variant="@(_verEnLitros ? Variant.Filled : Variant.Outlined)"
+                           Color="Color.Primary"
+                           OnClick="@(() => CambiarMetricaGrafica(true))">
+                    Litros (L)
+                </MudButton>
+            </MudButtonGroup>
+        </div>
+
+        @if (_serie.Count == 0)
+        {
+            <div class="pa-8 text-center">
+                <MudIcon Icon="@Icons.Material.Rounded.Timeline" Size="Size.Large" Color="Color.Secondary" />
+                <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">
+                    El cliente no registra pedidos en el rango seleccionado. Prueba cambiando a <strong>Trimestre</strong> o <strong>Histórico completo</strong>.
+                </MudText>
+            </div>
+        }
+        else
+        {
+            <MudChart T="double"
+                      ChartType="ChartType.Bar"
+                      ChartSeries="_chartSeries"
+                      ChartLabels="_chartLabels"
+                      Width="100%"
+                      Height="310px"
+                      ChartOptions="_chartOptions" />
+
+            <div class="d-flex flex-wrap gap-1 mt-3">
+                @foreach (var p in _serie)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default" Class="ma-0">
+                        @p.vchEtiqueta: $@p.mImporteActual.ToString("N0") · @p.dcLitrosActual.ToString("N1") L (@p.iPedidosActual ped.)
+                    </MudChip>
+                }
+            </div>
+        }
+    </MudPaper>
+
+    @* Detector de Cambios por Sabor y Presentación ("¿Qué aumentó, disminuyó o dejó de pedir?") *@
+    <MudPaper Class="pa-4 glass-card" Elevation="0">
+        <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+            <div class="d-flex align-center gap-2">
+                <span class="icon-orb-sm orb-jamaica">
+                    <MudIcon Icon="@Icons.Material.Rounded.CompareArrows" Size="Size.Small" />
+                </span>
+                <div>
+                    <MudText Typo="Typo.subtitle1" Style="font-weight: 800; line-height: 1.15;">
+                        Relación y Cambios en Sabores / Presentaciones
+                    </MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @(_periodoClave == "HIST"
+                            ? "Mezcla acumulada histórica de sabores y formatos comprados"
+                            : "Detecta qué sabores o tamaños aumentó, disminuyó o dejó de comprar respecto al periodo anterior")
+                    </MudText>
+                </div>
+            </div>
+        </div>
+
+        @if (_cambiosProducto.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                No hay partidas para comparar en este periodo.
+            </MudText>
+        }
+        else
+        {
+            <MudGrid Spacing="2">
+                @foreach (var prod in _cambiosProducto)
+                {
+                    <MudItem xs="12" sm="6" md="4">
+                        <div class="sku-mix-tile">
+                            <div class="d-flex align-center justify-space-between gap-2 mb-1">
+                                <span style="font-weight: 800; font-size: 0.92rem;">@prod.vchSabor</span>
+                                <div class="d-flex align-center gap-1">
+                                    <MudChip T="string"
+                                             Size="Size.Small"
+                                             Variant="Variant.Outlined"
+                                             Color="@(prod.vchPresentacion.Contains("500") ? Color.Secondary : Color.Primary)"
+                                             Class="ma-0">
+                                        @prod.vchPresentacion
+                                    </MudChip>
+                                    <MudChip T="string"
+                                             Size="Size.Small"
+                                             Variant="Variant.Filled"
+                                             Color="@ColorEstadoCambio(prod.vchEstadoCambio)"
+                                             Class="ma-0">
+                                        @TextoEstadoCambio(prod)
+                                    </MudChip>
+                                </div>
+                            </div>
+
+                            <div class="d-flex align-center justify-space-between mt-2" style="font-size: 0.8rem;">
+                                <span class="mud-text-secondary">
+                                    Actual: <strong>@prod.dcUnidadesActual.ToString("N0") uds</strong> (@prod.dcLitrosActual.ToString("N1") L)
+                                </span>
+                                <strong style="font-weight: 800;">$@prod.mImporteActual.ToString("N0")</strong>
+                            </div>
+
+                            @if (_periodoClave != "HIST")
+                            {
+                                <div class="d-flex align-center justify-space-between mt-1" style="font-size: 0.74rem; color: var(--muted);">
+                                    <span>Previo: @prod.dcUnidadesPrevio.ToString("N0") uds ($@prod.mImportePrevio.ToString("N0"))</span>
+                                    <span class="mono-font" style="font-weight: 700;">
+                                        @($"{(prod.dcDeltaUnidades >= 0 ? "+" : "")}{prod.dcDeltaUnidades:N0} uds")
+                                    </span>
+                                </div>
+                            }
+
+                            <MudProgressLinear Color="Color.Primary"
+                                               Value="@((double)prod.dcParticipacionPct)"
+                                               Class="mt-2"
+                                               Size="Size.Small" />
+                        </div>
+                    </MudItem>
+                }
+            </MudGrid>
+        }
+    </MudPaper>
+}

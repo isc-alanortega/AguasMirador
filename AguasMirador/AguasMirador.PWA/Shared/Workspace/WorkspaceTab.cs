@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.AspNetCore.Components;
 
 namespace AguasMirador.PWA.Shared.Workspace
 {
@@ -33,6 +34,9 @@ namespace AguasMirador.PWA.Shared.Workspace
 
 		/// <summary>When true, always open a new tab instance.</summary>
 		public bool ForceNewTab { get; set; }
+
+		/// <summary>Referencia a DynamicComponent en MainLayout para sincronizar ToolbarSuperior al cambiar de pestaña.</summary>
+		public DynamicComponent? DynamicRef { get; set; }
 
 		/// <summary>
 		/// Identity used to dedupe tabs: TipoControl | EntityId | mode.

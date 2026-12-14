@@ -187,3 +187,122 @@ Script: `database/17_dashboard_detalles_y_kpis.sql` + `18_spGetMotivoSinVentaDet
 
 - Documentación técnica y manual de usuario del módulo **Distribuidores y Rutas**.
 - Pruebas E2E del flujo Catálogo → Perfil → Selección de Ruta / Replay → Mapa Leaflet → Historial de Pedidos.
+
+
+---
+
+## Módulo: Clientes — Galería y Expediente Comercial (Full-Stack Operativo + Mapa Leaflet)
+
+- **Fecha:** 2026-12-14 (`America/Mexico_City`)
+- **Estado:** `ui-lista` (Full-Stack conectado a los 429+ clientes reales en `[TAMIA]`)
+- **Rutas y accesos UX:**
+  - Botón flotante fijo **Módulos** (`MainLayout.razor` → `ModalMenuHub.razor`) → tarjeta **Clientes**
+  - Portada (`Pages/Index.razor`) → botón en Hero y tarjeta Bento **Clientes** → Workspace tab (`EntityId = "clientes-catalogo"`)
+  - Puente desde **Distribuidores y Rutas** (`TabCarteraClientes.razor`) → botón **Abrir expediente completo** → abre pestaña individual del cliente (`EntityId = "cliente-{iIdCliente}"`)
+  - Puente inverso desde el **Expediente del Cliente** (`TabClienteGeneral.razor`) → botón **Ver ruta de {Repartidor}** → abre pestaña individual del distribuidor (`EntityId = "distribuidor-{iIdUsuario}"`)
+  - Ruta directa: `/clientes` (`Modules/Clientes/PageClientes.razor`)
+
+### Vistas y estados de UI
+
+1. **Galería / Directorio de Clientes (`PageClientes.razor` + `.cs`):**
+   - Alternador **Vista Galería (Cards 4 columnas en monitores amplios)** vs. **Vista Lista Compacta (`MudTable`)**, con paginación fluida en servidor (`24 / 48 / 96` por página).
+   - Píldoras interactivas de conteo en vivo (*Todos*, *En crecimiento*, *Estables*, *Bajando consumo*, *En riesgo / Inactivos*, *Nuevos*, *Sin giro*).
+   - Buscador multicampo (*nombre, encargado, código Handy, dirección, ciudad, zona, teléfono*) y filtros combinados por **Repartidor**, **Día de visita (`Lunes..Domingo`)**, **Giro comercial**, **Zona** y **Ordenamiento**.
+   - Cada tarjeta muestra monograma de iniciales, giro comercial, chip de tendencia **sin falsos ceros**, dirección/zona, repartidor titular (`+ Compartido`), puntos visuales `L M X J V S D`, venta/litros del periodo, última compra + días transcurridos y acceso rápido a WhatsApp.
+2. **Expediente Completo del Cliente en Pestaña Propia (`ClienteExpedienteView.razor` + `.cs`):**
+   - Se abre en su propia `WorkspaceTab` (`EntityId = "cliente-{iIdCliente}"`, con iniciales en móvil) conservando abierto el catálogo de **Clientes**.
+   - **Organizado en 3 Sub-Tabs ligeros bajo demanda (`KeepPanelsAlive="false"`, iconos solos en móvil `< 768px`):**
+     - `TabClienteGeneral.razor` + `.cs`: Ficha comercial completa (contacto, comentario Handy `$.comments`, WhatsApp, dirección, crédito/saldo), **editor rápido de Giro Comercial** (catálogo sugerido HORECA + giro libre guardado en `TAMIA.ClienteSegmento` sin ser pisado por Sincronizar Handy), logística de atención (repartidor titular y secundarios, matriz `L..D` de frecuencia real, efectividad de visitas y motivos `ResultadoVisita`) y **Mapa Leaflet individual** (`ClienteMapaLeaflet.razor` con OpenStreetMap + Carreteras/Satélite Esri sin API key, botón *Cómo llegar* en Google Maps y aviso *"Ubicación GPS no registrada"* si faltan coordenadas).
+     - `TabClienteEstadisticas.razor` + `.cs`: Selector de periodo (*Últimos 30d, Trimestre, Año, Histórico completo, Personalizado*) y agrupación (*Día, Semana, Mes*), 4 KPIs (Total `$` + variación `%` sin falsos ceros, Litros y unidades, Pedidos y ticket prom. `$`/L/uds, **Ciclo promedio de recompra en días vs. días desde última compra**), gráfica interactiva `MudChart` (`$` o `Litros`) y **Detector de cambios en sabores/presentaciones** (*Dejó de pedir, Bajó, Subió, Nuevo sabor, Igual*).
+     - `TabClienteHistorial.razor` + `.cs`: Ranking de sabores y presentaciones separados (`1 L` vs. `500 ml` vs. `Caja 1/4 L`), historial cronológico de pedidos con resumen de mercancía inline y apertura del ticket desglosado (`PedidoTicketDialog`), más bitácora de visitas sin venta.
+
+### Backend y Base de Datos aplicados (`[TAMIA]`)
+
+- **Script SQL ejecutado y verificado en vivo:** `database/22_modulo_clientes.sql`
+  - `TAMIA.spGetClientesGaleria`
+  - `TAMIA.spGetClienteExpediente`
+  - `TAMIA.spGetClienteEvolucionYMix`
+  - `TAMIA.spGetClienteHistorial`
+  - `TAMIA.spSaveClienteGiro` (upsert en `TAMIA.ClienteSegmento`)
+- **Endpoints API (`ClientesController`):**
+  - `POST api/Clientes/PostGetGaleria`
+  - `POST api/Clientes/PostGetExpediente`
+  - `POST api/Clientes/PostGetEvolucionYMix`
+  - `POST api/Clientes/PostGetHistorial`
+  - `POST api/Clientes/PostSaveGiro`
+
+### Archivos tocados
+
+- `database/22_modulo_clientes.sql`
+- `AguasMirador/BaseDatos/ScritpCompleto.sql`
+- `AguasMirador/AguasMirador.Share/DtoModels/Clientes/**`
+- `AguasMirador/AguasMirador.Share/Objects/Clientes/**`
+- `AguasMirador/AguasMirador.API/EngramaLevels/Infrastructure/Entity/sp*Cliente*.cs`
+- `AguasMirador/AguasMirador.API/EngramaLevels/Infrastructure/Interfaces/IClientesRepository.cs`
+- `AguasMirador/AguasMirador.API/EngramaLevels/Infrastructure/Repository/ClientesRepository.cs`
+- `AguasMirador/AguasMirador.API/EngramaLevels/Domain/Interfaces/IClientesDomain.cs`
+- `AguasMirador/AguasMirador.API/EngramaLevels/Domain/Core/ClientesDomain.cs`
+- `AguasMirador/AguasMirador.API/Controllers/ClientesController.cs`
+- `AguasMirador/AguasMirador.API/Program.cs`
+- `AguasMirador/AguasMirador.PWA/Modules/Clientes/**`
+- `AguasMirador/AguasMirador.PWA/Modules/DistribuidoresRutas/Components/TabCarteraClientes.razor*`
+- `AguasMirador/AguasMirador.PWA/Shared/Common/ModalMenuHub.razor`
+- `AguasMirador/AguasMirador.PWA/Shared/Workspace/WorkspaceService.cs`
+- `AguasMirador/AguasMirador.PWA/Shared/MainLayout.razor`
+- `AguasMirador/AguasMirador.PWA/Pages/Index.razor`
+- `AguasMirador/AguasMirador.PWA/wwwroot/js/mirador-map.js`
+- `AguasMirador/AguasMirador.PWA/wwwroot/css/app.css`
+
+### Pendientes para el coordinador
+
+- Documentación técnica de contratos/SPs y manual de usuario del módulo **Clientes (Galería y Expediente Comercial)**.
+- Pruebas E2E del flujo Galería → Filtros (Tendencia / Sin giro / Día de visita) → Expediente en nueva pestaña → Edición de Giro → Evolución y Detector de cambios → Ticket de pedido.
+
+
+---
+
+## Módulo Transversal: Exportación Ejecutiva PDF / Excel y Envío por Correo en Barra de Acciones
+
+- **Fecha:** 2026-12-14 (`America/Mexico_City`)
+- **Estado:** `ui-lista` (Full-Stack operativo: descarga directa 1 clic de PDF y Excel + flujo de correo preparado)
+- **Ubicación UX:** Barra de acciones superior del Workspace (`Shared/Workspace/ToolbarSuperior.razor`) sincronizada automáticamente al cambiar de pestaña (`MainLayout.razor` → `EngramaWorkspaceComponent.RefreshToolbarMenu()`). En móvil (`< 768px`) los botones se compactan a solo icono con tooltip.
+
+### Botones en la Barra de Acciones (habilitados en los 5 módulos)
+
+1. **Descargar PDF (1 clic):** Genera documento PDF editorial con `QuestPDF`, logotipo oficial `logo-el-mirador.png`, paleta `#F27A1A` / `#121212`, tarjetas KPI, barras visuales, semáforos y numeración de páginas.
+2. **Descargar Excel (1 clic):** Genera libro `.xlsx` multi-hoja con `ClosedXML`, encabezados de marca, tarjetas KPI en celdas, autofiltros, formato moneda/litros/porcentajes, semáforos de color y filas de totales.
+3. **Enviar correo:** Abre `EnviarReporteCorreoDialog.razor` (Frosted Glassmorphism) con destinatarios, asunto autogenerado, selección de adjuntos (`PDF + Excel`, `Solo PDF`, `Solo Excel`) y mensaje opcional conectado a `POST api/Reportes/PostEnviarCorreo` (`SmtpReporteEmailService`, listo para activarse al configurar `ReportesSmtp` en `appsettings` o variables de entorno).
+
+### Reportes disponibles según la pestaña activa
+
+- **Expediente Individual por Cliente (`CLIENTE_EXPEDIENTE`):** Ficha comercial, logística, matriz semanal `L..D`, evolución temporal, detector de cambios por sabor/presentación e historial de pedidos.
+- **Reporte General de Cartera de Clientes (`CLIENTES_GALERIA`):** Respeta todos los filtros activos en la galería + hoja dedicada **Atención y Rescate** para clientes en riesgo o bajando consumo.
+- **Detalle de Distribuidor y Hoja de Ruta (`DISTRIBUIDOR_DETALLE`):** KPIs, sabores vendidos, **Hoja de Ruta secuencial `#1..#N`** y cartera asignada.
+- **Consolidado de Distribuidores y Rutas (`DISTRIBUIDORES_RESUMEN`):** Comparativo completo del equipo comercial en campo.
+- **Reporte Ejecutivo de Inteligencia Comercial (`DASHBOARD_EJECUTIVO`):** KPIs de estado general, serie diaria, ranking de sabores, desempeño por vendedor y top clientes Pareto.
+
+### Endpoints API (`ReportesController`)
+
+- `POST api/Reportes/PostGenerar`
+- `POST api/Reportes/PostEnviarCorreo`
+
+### Archivos tocados
+
+- `AguasMirador/AguasMirador.API/AguasMirador.API.csproj` (`QuestPDF 2026.9.2`, `ClosedXML 0.105.1`, `Assets/logo-el-mirador.png`)
+- `AguasMirador/AguasMirador.Share/DtoModels/Reportes/**`
+- `AguasMirador/AguasMirador.Share/Objects/Reportes/**`
+- `AguasMirador/AguasMirador.API/Services/Reportes/**`
+- `AguasMirador/AguasMirador.API/EngramaLevels/Domain/Interfaces/IReportesDomain.cs`
+- `AguasMirador/AguasMirador.API/EngramaLevels/Domain/Core/ReportesDomain.cs`
+- `AguasMirador/AguasMirador.API/Controllers/ReportesController.cs`
+- `AguasMirador/AguasMirador.API/Program.cs`
+- `AguasMirador/AguasMirador.PWA/Shared/Reportes/**`
+- `AguasMirador/AguasMirador.PWA/Shared/Workspace/ToolbarSuperior.razor`
+- `AguasMirador/AguasMirador.PWA/Shared/Workspace/EngramaWorkspaceComponent.cs`
+- `AguasMirador/AguasMirador.PWA/Shared/Workspace/WorkspaceTab.cs`
+- `AguasMirador/AguasMirador.PWA/Shared/MainLayout.razor`
+- `AguasMirador/AguasMirador.PWA/Modules/Clientes/**`
+- `AguasMirador/AguasMirador.PWA/Modules/DistribuidoresRutas/**`
+- `AguasMirador/AguasMirador.PWA/Modules/DashboardInteligencia/PageDashboardInteligencia.razor`
+- `AguasMirador/AguasMirador.PWA/wwwroot/index.html`
+- `AguasMirador/AguasMirador.PWA/wwwroot/css/app.css`

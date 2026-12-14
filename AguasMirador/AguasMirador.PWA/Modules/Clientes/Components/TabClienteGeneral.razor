@@ -1,0 +1,397 @@
+@using AguasMirador.Share.Objects.Clientes
+
+<MudGrid Spacing="3">
+    @* COLUMNA IZQUIERDA: A. Ficha General, Giro Comercial, Repartidor y Días de Visita *@
+    <MudItem xs="12" lg="6">
+        @* 1. Datos Generales y Edición Rápida de Giro Comercial *@
+        <MudPaper Class="pa-4 glass-card mb-3" Elevation="0">
+            <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+                <div class="d-flex align-center gap-2">
+                    <span class="icon-orb-sm orb-orange">
+                        <MudIcon Icon="@Icons.Material.Rounded.Badge" Size="Size.Small" />
+                    </span>
+                    <div>
+                        <MudText Typo="Typo.subtitle1" Style="font-weight: 800; line-height: 1.15;">Ficha Comercial del Establecimiento</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            Código Handy: <span class="mono-font">@Ficha.vchCodigo</span>
+                            @if (Ficha.dtAltaEfectiva.Year > 1901)
+                            {
+                                <span> · Cliente desde @Ficha.dtAltaEfectiva.ToString("dd/MM/yyyy")</span>
+                            }
+                        </MudText>
+                    </div>
+                </div>
+
+                <MudButton Variant="@(_editandoGiro ? Variant.Filled : Variant.Outlined)"
+                           Color="Color.Primary"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Rounded.Edit"
+                           OnClick="ToggleEditarGiro">
+                    @(Ficha.vchGiro == "Sin giro" ? "Asignar giro" : "Cambiar giro")
+                </MudButton>
+            </div>
+
+            @* Panel desplegable para clasificar el giro en TAMIA.ClienteSegmento *@
+            @if (_editandoGiro)
+            {
+                <div class="pa-3 mb-3 rounded-xl" style="background: rgba(242, 122, 26, 0.07); border: 1.5px solid rgba(242, 122, 26, 0.28);">
+                    <MudText Typo="Typo.caption" Style="font-weight: 800; color: var(--ink);" Class="d-block mb-2">
+                        SELECCIONA UN GIRO SUGERIDO O ESCRIBE UNO PERSONALIZADO
+                    </MudText>
+                    <div class="d-flex flex-wrap gap-1 mb-3">
+                        @foreach (var g in GirosSugeridos)
+                        {
+                            <MudChip T="string"
+                                     Size="Size.Small"
+                                     Color="@(_giroCapturado == g ? Color.Primary : Color.Default)"
+                                     Variant="@(_giroCapturado == g ? Variant.Filled : Variant.Outlined)"
+                                     OnClick="@(() => _giroCapturado = g)"
+                                     Class="ma-0 cursor-pointer">
+                                @g
+                            </MudChip>
+                        }
+                    </div>
+
+                    <MudGrid Spacing="2" Class="align-center">
+                        <MudItem xs="12" sm="7">
+                            <MudTextField T="string"
+                                          @bind-Value="_giroCapturado"
+                                          Label="Giro comercial"
+                                          Placeholder="Ej. Gorditas / Taquerías, Cafetería..."
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense"
+                                          Clearable="true" />
+                        </MudItem>
+                        <MudItem xs="12" sm="5" Class="d-flex align-center justify-end gap-2">
+                            <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="_guardandoGiro" OnClick="CancelarEdicionGiro">
+                                Cancelar
+                            </MudButton>
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Primary"
+                                       Size="Size.Small"
+                                       Disabled="_guardandoGiro"
+                                       StartIcon="@Icons.Material.Rounded.Save"
+                                       OnClick="GuardarGiroAsync">
+                                Guardar
+                            </MudButton>
+                        </MudItem>
+                    </MudGrid>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">
+                        Se guarda en <code>TAMIA.ClienteSegmento</code> para que la sincronización automática de Handy no lo sobrescriba.
+                    </MudText>
+                </div>
+            }
+
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="6">
+                    <div class="cliente-ficha-field">
+                        <span class="cliente-stat-lbl">ENCARGADO / PROPIETARIO</span>
+                        <div class="cliente-ficha-val">
+                            @(string.IsNullOrWhiteSpace(Ficha.vchContacto) ? "No especificado" : Ficha.vchContacto)
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(Ficha.vchComentariosHandy) && Ficha.vchComentariosHandy != Ficha.vchContacto)
+                        {
+                            <div class="mud-text-secondary" style="font-size: 0.75rem;">Nota Handy: @Ficha.vchComentariosHandy</div>
+                        }
+                    </div>
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <div class="cliente-ficha-field">
+                        <span class="cliente-stat-lbl">GIRO COMERCIAL</span>
+                        <div class="d-flex align-center gap-2 mt-1">
+                            <MudChip T="string"
+                                     Size="Size.Small"
+                                     Color="@(Ficha.vchGiro == "Sin giro" ? Color.Warning : Color.Secondary)"
+                                     Variant="@(Ficha.vchGiro == "Sin giro" ? Variant.Outlined : Variant.Filled)"
+                                     Class="ma-0">
+                                @Ficha.vchGiro
+                            </MudChip>
+                            @if (Ficha.bTieneGiroManual)
+                            {
+                                <span class="cliente-mini-tag">Clasificado local</span>
+                            }
+                        </div>
+                    </div>
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <div class="cliente-ficha-field">
+                        <span class="cliente-stat-lbl">TELÉFONO Y CONTACTO DIRECTO</span>
+                        @if (!string.IsNullOrWhiteSpace(Ficha.vchTelefono))
+                        {
+                            <div class="d-flex align-center gap-2 flex-wrap mt-1">
+                                <span class="mono-font" style="font-weight: 700;">@Ficha.vchTelefono</span>
+                                @if (!string.IsNullOrWhiteSpace(WhatsAppUrl))
+                                {
+                                    <MudButton Variant="Variant.Outlined"
+                                               Color="Color.Success"
+                                               Size="Size.Small"
+                                               StartIcon="@Icons.Material.Rounded.Chat"
+                                               Href="@WhatsAppUrl"
+                                               Target="_blank">
+                                        WhatsApp
+                                    </MudButton>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="mud-text-secondary">Sin teléfono registrado</div>
+                        }
+                    </div>
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <div class="cliente-ficha-field">
+                        <span class="cliente-stat-lbl">ZONA Y CONDICIONES</span>
+                        <div class="cliente-ficha-val">@Ficha.vchZona</div>
+                        <div class="mud-text-secondary" style="font-size: 0.75rem;">
+                            @if (Ficha.mLimiteCredito > 0 || Ficha.iDiasCredito > 0)
+                            {
+                                <span>Crédito: $@Ficha.mLimiteCredito.ToString("N0") (@Ficha.iDiasCredito d)</span>
+                            }
+                            else
+                            {
+                                <span>Contado en ruta</span>
+                            }
+                            @if (Ficha.mSaldo != 0)
+                            {
+                                <span> · Saldo: $@Ficha.mSaldo.ToString("N0")</span>
+                            }
+                        </div>
+                    </div>
+                </MudItem>
+
+                <MudItem xs="12">
+                    <div class="cliente-ficha-field">
+                        <span class="cliente-stat-lbl">DIRECCIÓN COMPLETA</span>
+                        <div class="cliente-ficha-val">
+                            @(string.IsNullOrWhiteSpace(DireccionCompleta) ? "Sin dirección capturada" : DireccionCompleta)
+                        </div>
+                    </div>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        @* 2. Logística de Atención: Repartidor, Matriz L..D y Efectividad de Visitas *@
+        <MudPaper Class="pa-4 glass-card" Elevation="0">
+            <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+                <div class="d-flex align-center gap-2">
+                    <span class="icon-orb-sm orb-water">
+                        <MudIcon Icon="@Icons.Material.Rounded.LocalShipping" Size="Size.Small" />
+                    </span>
+                    <div>
+                        <MudText Typo="Typo.subtitle1" Style="font-weight: 800; line-height: 1.15;">Logística de Atención y Días de Visita</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            Repartidor asignado, calendario real en campo y efectividad visita-venta
+                        </MudText>
+                    </div>
+                </div>
+
+                @if (Ficha.iIdVendedorTitular > 0 && OnAbrirDistribuidor.HasDelegate)
+                {
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Size="Size.Small"
+                               StartIcon="@Icons.Material.Rounded.PersonPinCircle"
+                               OnClick="@(() => OnAbrirDistribuidor.InvokeAsync((Ficha.iIdVendedorTitular, Ficha.vchVendedorTitular)))">
+                        Ver ruta de @Ficha.vchVendedorTitular
+                    </MudButton>
+                }
+            </div>
+
+            @* Repartidor titular y secundarios *@
+            <div class="cliente-logistica-box mb-3">
+                <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+                    <div>
+                        <span class="cliente-stat-lbl">REPARTIDOR / VENDEDOR TITULAR</span>
+                        <div class="d-flex align-center gap-2">
+                            <strong style="font-size: 1rem;">@Ficha.vchVendedorTitular</strong>
+                            @if (Ficha.bClienteCompartido)
+                            {
+                                <span class="cliente-mini-tag">Cartera compartida</span>
+                            }
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(Ficha.vchOtrosVendedores))
+                        {
+                            <div class="mud-text-secondary" style="font-size: 0.75rem;">
+                                También atendido por: <strong>@Ficha.vchOtrosVendedores</strong>
+                            </div>
+                        }
+                    </div>
+                    <div class="text-right">
+                        <span class="cliente-stat-lbl">DÍAS HABITUALES</span>
+                        <div class="mono-font" style="font-weight: 800; color: var(--accent-deep);">@Ficha.vchDiasVisita</div>
+                    </div>
+                </div>
+            </div>
+
+            @* Matriz visual L · M · X · J · V · S · D *@
+            <span class="cliente-stat-lbl d-block mb-2">FRECUENCIA REAL POR DÍA DE LA SEMANA (ÚLTIMOS 60D / HISTÓRICO)</span>
+            <div class="cliente-week-matrix mb-4">
+                @foreach (var dia in DiasSemana)
+                {
+                    <div class="week-matrix-cell @(dia.bFlag ? "is-habitual" : (dia.iConteo > 0 ? "has-history" : ""))">
+                        <span class="week-cell-name">@dia.vchSecundario</span>
+                        <strong class="week-cell-count">@dia.iConteo</strong>
+                        <span class="week-cell-sub">@(dia.iConteoReciente > 0 ? $"{dia.iConteoReciente} rec." : "hist.")</span>
+                    </div>
+                }
+            </div>
+
+            @* Resumen de efectividad de visitas y motivos *@
+            <MudGrid Spacing="2" Class="mb-2">
+                <MudItem xs="6" sm="3">
+                    <div class="cliente-ficha-field text-center">
+                        <span class="cliente-stat-lbl">VISITAS TOTALES</span>
+                        <div class="cliente-ficha-val">@Ficha.iVisitasTotalesHist</div>
+                    </div>
+                </MudItem>
+                <MudItem xs="6" sm="3">
+                    <div class="cliente-ficha-field text-center">
+                        <span class="cliente-stat-lbl">CON VENTA</span>
+                        <div class="cliente-ficha-val" style="color: var(--limon);">@Ficha.iVisitasConVentaHist</div>
+                    </div>
+                </MudItem>
+                <MudItem xs="6" sm="3">
+                    <div class="cliente-ficha-field text-center">
+                        <span class="cliente-stat-lbl">SIN VENTA</span>
+                        <div class="cliente-ficha-val" style="color: var(--jamaica);">@Ficha.iVisitasSinVentaHist</div>
+                    </div>
+                </MudItem>
+                <MudItem xs="6" sm="3">
+                    <div class="cliente-ficha-field text-center">
+                        <span class="cliente-stat-lbl">EFECTIVIDAD</span>
+                        <div class="cliente-ficha-val">@Ficha.dcEfectividadVisitasHistPct.ToString("N1")%</div>
+                    </div>
+                </MudItem>
+            </MudGrid>
+
+            @if (MotivosVisita.Count > 0)
+            {
+                <div class="d-flex flex-wrap gap-1 mt-2">
+                    @foreach (var m in MotivosVisita)
+                    {
+                        <MudChip T="string"
+                                 Size="Size.Small"
+                                 Variant="Variant.Outlined"
+                                 Color="@(m.bFlag ? Color.Success : Color.Warning)"
+                                 Class="ma-0">
+                            @m.vchEtiqueta: @m.iConteo (@m.dcPorcentaje.ToString("N1")%)
+                        </MudChip>
+                    }
+                </div>
+            }
+        </MudPaper>
+    </MudItem>
+
+    @* COLUMNA DERECHA: B. Ubicación Exacta en Mapa + Resumen Histórico Rápido *@
+    <MudItem xs="12" lg="6">
+        <MudPaper Class="pa-4 glass-card mb-3" Elevation="0">
+            <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+                <div class="d-flex align-center gap-2">
+                    <span class="icon-orb-sm orb-limon">
+                        <MudIcon Icon="@Icons.Material.Rounded.Map" Size="Size.Small" />
+                    </span>
+                    <div>
+                        <MudText Typo="Typo.subtitle1" Style="font-weight: 800; line-height: 1.15;">Ubicación Geográfica del Negocio</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            @if (Ficha.bTieneGps)
+                            {
+                                <span class="mono-font">@($"{Ficha.dcLatitud:F6}, {Ficha.dcLongitud:F6}")</span>
+                            }
+                            else
+                            {
+                                <span>Sin coordenadas registradas</span>
+                            }
+                        </MudText>
+                    </div>
+                </div>
+
+                @if (Ficha.bTieneGps)
+                {
+                    <div class="d-flex align-center gap-2">
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Primary"
+                                   Size="Size.Small"
+                                   StartIcon="@Icons.Material.Rounded.CenterFocusStrong"
+                                   OnClick="RecentrarMapaAsync">
+                            Centrar
+                        </MudButton>
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   Size="Size.Small"
+                                   StartIcon="@Icons.Material.Rounded.Directions"
+                                   Href="@GoogleMapsUrl"
+                                   Target="_blank">
+                            Cómo llegar
+                        </MudButton>
+                    </div>
+                }
+            </div>
+
+            @if (Ficha.bTieneGps)
+            {
+                <ClienteMapaLeaflet @ref="_mapaRef" Ficha="Ficha" />
+            }
+            else
+            {
+                <div class="pa-8 text-center rounded-xl" style="background: rgba(18, 18, 18, 0.03); border: 1.5px dashed rgba(18, 18, 18, 0.14);">
+                    <MudIcon Icon="@Icons.Material.Rounded.LocationOff" Size="Size.Large" Color="Color.Warning" />
+                    <MudText Typo="Typo.subtitle1" Class="mt-2" Style="font-weight: 800;">
+                        Ubicación GPS no registrada
+                    </MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Este establecimiento aún no cuenta con latitud y longitud válidas sincronizadas desde Handy.
+                    </MudText>
+                </div>
+            }
+        </MudPaper>
+
+        @* Resumen ejecutivo histórico del cliente *@
+        <MudPaper Class="pa-4 glass-card" Elevation="0">
+            <MudText Typo="Typo.subtitle2" Class="mb-3" Style="font-weight: 800;">
+                Pulso Comercial Rápido del Cliente
+            </MudText>
+            <MudGrid Spacing="2">
+                <MudItem xs="6" sm="3">
+                    <div class="cliente-ficha-field">
+                        <span class="cliente-stat-lbl">COMPRA HISTÓRICA</span>
+                        <div class="cliente-ficha-val">$@Ficha.mVentaHistoricaTotal.ToString("N0")</div>
+                        <span class="cliente-stat-sub">@Ficha.iPedidosHistoricosTotal pedidos</span>
+                    </div>
+                </MudItem>
+                <MudItem xs="6" sm="3">
+                    <div class="cliente-ficha-field">
+                        <span class="cliente-stat-lbl">LITROS HISTÓRICOS</span>
+                        <div class="cliente-ficha-val">@Ficha.dcLitrosHistoricosTotal.ToString("N1") L</div>
+                        <span class="cliente-stat-sub">acumulados</span>
+                    </div>
+                </MudItem>
+                <MudItem xs="6" sm="3">
+                    <div class="cliente-ficha-field">
+                        <span class="cliente-stat-lbl">CICLO DE RECOMPRA</span>
+                        <div class="cliente-ficha-val">
+                            @(Ficha.iCicloRecompraDias > 0 ? $"Cada ~{Ficha.iCicloRecompraDias} d" : "En formación")
+                        </div>
+                        <span class="cliente-stat-sub">frecuencia media</span>
+                    </div>
+                </MudItem>
+                <MudItem xs="6" sm="3">
+                    <div class="cliente-ficha-field">
+                        <span class="cliente-stat-lbl">ÚLTIMO PEDIDO</span>
+                        <div class="cliente-ficha-val">
+                            @(Ficha.dtUltimaCompraHist.Year > 1901 ? $"${Ficha.mUltimaCompraHist:N0}" : "—")
+                        </div>
+                        <span class="cliente-stat-sub">
+                            @(Ficha.dtUltimaCompraHist.Year > 1901
+                                ? $"{Ficha.dtUltimaCompraHist:dd/MM/yy} ({(Ficha.iDiasSinComprar <= 0 ? "hoy" : $"hace {Ficha.iDiasSinComprar}d")})"
+                                : "sin compras")
+                        </span>
+                    </div>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+    </MudItem>
+</MudGrid>

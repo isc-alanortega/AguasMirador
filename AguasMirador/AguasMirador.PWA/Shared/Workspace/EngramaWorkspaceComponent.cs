@@ -42,5 +42,13 @@ namespace AguasMirador.PWA.Shared.Workspace
         {
             return new List<MenuItemModel>();
         }
+
+        /// <summary>
+        /// Publica en la barra de acciones (ToolbarSuperior) los botones propios de esta pestaña.
+        /// </summary>
+        public void RefreshToolbarMenu()
+        {
+            SetMenuItems(GetMenuItems());
+        }
     }
 }

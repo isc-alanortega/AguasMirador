@@ -287,6 +287,54 @@ window.miradorMap = (() => {
         }
     }
 
+    function renderSingleClient(elementId, pin) {
+        const state = ensureInstance(elementId);
+        if (!state) return;
+
+        state.routeLayer.clearLayers();
+        state.markersLayer.clearLayers();
+        state.markersByClient.clear();
+        state.stopsByClient.clear();
+
+        if (!pin || !pin.tieneGps || Number(pin.lat) === 0 || Number(pin.lng) === 0) {
+            state.bounds = null;
+            setTimeout(() => state.map.invalidateSize(), 80);
+            return;
+        }
+
+        const pos = [Number(pin.lat), Number(pin.lng)];
+        const marker = L.marker(pos, {
+            icon: buildPinIcon('★', pin.estado || 'activo', true),
+            zIndexOffset: 900
+        });
+
+        const popupHtml = `
+            <div class="mirador-popup-body">
+                <div class="mirador-popup-head">
+                    <span class="mirador-popup-num">${escapeHtml(pin.codigo || 'CLIENTE')}</span>
+                    <span class="mirador-popup-giro">${escapeHtml(pin.giro || 'Sin giro')}</span>
+                </div>
+                <div class="mirador-popup-title">${escapeHtml(pin.nombre)}</div>
+                ${pin.direccion ? `<div class="mirador-popup-meta">📍 ${escapeHtml(pin.direccion)}</div>` : ''}
+                ${pin.repartidor ? `<div class="mirador-popup-meta"><strong>Repartidor:</strong> ${escapeHtml(pin.repartidor)}</div>` : ''}
+                <div class="mirador-popup-stats">
+                    <span>📅 ${escapeHtml(pin.diasVisita || 'Sin horario')}</span>
+                    <span>🧾 ${escapeHtml(pin.ultimaCompra || 'Sin compras')}</span>
+                </div>
+            </div>
+        `;
+
+        marker.bindPopup(popupHtml, { maxWidth: 300, className: 'mirador-leaflet-popup' });
+        marker.addTo(state.markersLayer);
+        state.bounds = L.latLngBounds([pos]);
+
+        setTimeout(() => {
+            state.map.invalidateSize();
+            state.map.setView(pos, 16);
+            marker.openPopup();
+        }, 100);
+    }
+
     function dispose(elementId) {
         const state = instances.get(elementId);
         if (!state) return;
@@ -296,6 +344,7 @@ window.miradorMap = (() => {
 
     return {
         renderRoute,
+        renderSingleClient,
         focusStop,
         fitAll,
         openHistory,

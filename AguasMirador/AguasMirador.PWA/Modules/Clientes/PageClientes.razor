@@ -1,0 +1,544 @@
+@page "/clientes"
+@inherits EngramaComponent
+@using AguasMirador.PWA.Shared.Workspace
+@using AguasMirador.Share.Objects.Clientes
+
+<div class="dashboard-inteligencia">
+    @* Encabezado principal del Directorio y Galería de Clientes *@
+    <div class="d-flex align-center justify-space-between flex-wrap gap-3 mb-4">
+        <div class="d-flex align-center gap-3">
+            <span class="icon-orb-lg orb-orange">
+                <MudIcon Icon="@Icons.Material.Rounded.Storefront" Size="Size.Medium" />
+            </span>
+            <div>
+                <MudText Typo="Typo.h5" Class="mb-0" Style="font-weight: 800;">Galería y Expediente de Clientes</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Directorio comercial, logística de visita, geolocalización y evolución de compra por establecimiento
+                </MudText>
+            </div>
+        </div>
+
+        <div class="d-flex align-center gap-2 flex-wrap">
+            @* Selector de periodo base para comparar tendencia en la galería *@
+            <div class="mirador-scroll-group">
+                <MudButtonGroup Class="flex-nowrap">
+                    <MudButton Size="Size.Small" Variant="@PeriodoVariant("30D")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("30D"))">30 días</MudButton>
+                    <MudButton Size="Size.Small" Variant="@PeriodoVariant("MES")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("MES"))">Este mes</MudButton>
+                    <MudButton Size="Size.Small" Variant="@PeriodoVariant("TRIM")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("TRIM"))">Trimestre</MudButton>
+                    <MudButton Size="Size.Small" Variant="@PeriodoVariant("ANIO")" Color="Color.Primary" OnClick="@(() => CambiarPeriodoAsync("ANIO"))">Año</MudButton>
+                </MudButtonGroup>
+            </div>
+
+            @* Alternador Vista Galería (Cards) vs. Lista Compacta *@
+            <MudButtonGroup>
+                <MudTooltip Text="Vista Galería (Tarjetas)">
+                    <MudButton Size="Size.Small"
+                               Variant="@(!_vistaLista ? Variant.Filled : Variant.Outlined)"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Rounded.GridView"
+                               OnClick="@(() => _vistaLista = false)">
+                        <span class="d-none d-sm-inline">Galería</span>
+                    </MudButton>
+                </MudTooltip>
+                <MudTooltip Text="Vista Lista Compacta">
+                    <MudButton Size="Size.Small"
+                               Variant="@(_vistaLista ? Variant.Filled : Variant.Outlined)"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Rounded.ViewList"
+                               OnClick="@(() => _vistaLista = true)">
+                        <span class="d-none d-sm-inline">Lista</span>
+                    </MudButton>
+                </MudTooltip>
+            </MudButtonGroup>
+        </div>
+    </div>
+
+    @* Píldoras interactivas de Tendencia y Clasificación de Cartera *@
+    <div class="ruta-pills-strip mb-3">
+        <button type="button"
+                class="ruta-selector-pill @(string.IsNullOrEmpty(_tendenciaFiltro) && _giroFiltro != "SIN_GIRO" ? "is-selected" : "")"
+                @onclick="@(() => SeleccionarTendenciaRapidaAsync(""))">
+            <span class="ruta-pill-title">Todos (@(_resumen?.iTotalCatalogo ?? 0))</span>
+        </button>
+
+        <button type="button"
+                class="ruta-selector-pill @(_tendenciaFiltro == "CRECIMIENTO" ? "is-selected" : "")"
+                @onclick="@(() => SeleccionarTendenciaRapidaAsync("CRECIMIENTO"))">
+            <span class="d-inline-flex align-center gap-1 ruta-pill-title">
+                <MudIcon Icon="@Icons.Material.Rounded.TrendingUp" Size="Size.Small" Color="Color.Success" />
+                En crecimiento (@(_resumen?.iConteoCrecimiento ?? 0))
+            </span>
+        </button>
+
+        <button type="button"
+                class="ruta-selector-pill @(_tendenciaFiltro == "ESTABLE" ? "is-selected" : "")"
+                @onclick="@(() => SeleccionarTendenciaRapidaAsync("ESTABLE"))">
+            <span class="d-inline-flex align-center gap-1 ruta-pill-title">
+                <MudIcon Icon="@Icons.Material.Rounded.TrendingFlat" Size="Size.Small" Color="Color.Info" />
+                Estables (@(_resumen?.iConteoEstables ?? 0))
+            </span>
+        </button>
+
+        <button type="button"
+                class="ruta-selector-pill @(_tendenciaFiltro == "BAJANDO" ? "is-selected" : "")"
+                @onclick="@(() => SeleccionarTendenciaRapidaAsync("BAJANDO"))">
+            <span class="d-inline-flex align-center gap-1 ruta-pill-title">
+                <MudIcon Icon="@Icons.Material.Rounded.TrendingDown" Size="Size.Small" Color="Color.Warning" />
+                Bajando consumo (@(_resumen?.iConteoBajando ?? 0))
+            </span>
+        </button>
+
+        <button type="button"
+                class="ruta-selector-pill @(_tendenciaFiltro == "RIESGO" ? "is-selected" : "")"
+                @onclick="@(() => SeleccionarTendenciaRapidaAsync("RIESGO"))">
+            <span class="d-inline-flex align-center gap-1 ruta-pill-title">
+                <MudIcon Icon="@Icons.Material.Rounded.WarningAmber" Size="Size.Small" Color="Color.Error" />
+                En riesgo / Inactivos (@(_resumen?.iConteoRiesgo ?? 0))
+            </span>
+        </button>
+
+        @if ((_resumen?.iConteoNuevos ?? 0) > 0)
+        {
+            <button type="button"
+                    class="ruta-selector-pill @(_tendenciaFiltro == "NUEVO" ? "is-selected" : "")"
+                    @onclick="@(() => SeleccionarTendenciaRapidaAsync("NUEVO"))">
+                <span class="d-inline-flex align-center gap-1 ruta-pill-title">
+                    <MudIcon Icon="@Icons.Material.Rounded.FiberNew" Size="Size.Small" Color="Color.Primary" />
+                    Nuevos (@(_resumen?.iConteoNuevos ?? 0))
+                </span>
+            </button>
+        }
+
+        <button type="button"
+                class="ruta-selector-pill @(_giroFiltro == "SIN_GIRO" ? "is-selected" : "")"
+                @onclick="FiltrarSinGiroRapidoAsync">
+            <span class="d-inline-flex align-center gap-1 ruta-pill-title">
+                <MudIcon Icon="@Icons.Material.Rounded.Category" Size="Size.Small" Color="Color.Secondary" />
+                Sin giro (@(_resumen?.iConteoSinGiro ?? 0))
+            </span>
+        </button>
+    </div>
+
+    @* Barra de búsqueda y filtros combinados *@
+    <MudPaper Class="pa-4 glass-card mb-4" Elevation="0">
+        <MudGrid Spacing="2" Class="align-center">
+            <MudItem xs="12" md="4" lg="3">
+                <MudTextField T="string"
+                              Value="_busqueda"
+                              ValueChanged="OnBusquedaChangedAsync"
+                              DebounceInterval="350"
+                              Placeholder="Buscar cliente, contacto, dirección o código..."
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Rounded.Search"
+                              Clearable="true" />
+            </MudItem>
+
+            <MudItem xs="6" sm="4" md="2">
+                <MudSelect T="int"
+                           Label="Repartidor"
+                           Value="_vendedorFiltro"
+                           ValueChanged="OnVendedorChangedAsync"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           Dense="true">
+                    <MudSelectItem Value="0">Todos</MudSelectItem>
+                    @foreach (var v in _catalogoVendedores)
+                    {
+                        <MudSelectItem Value="@v.iIdVendedorTitular">@v.vchVendedorTitular (@v.iTotalFiltrado)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+
+            <MudItem xs="6" sm="4" md="2">
+                <MudSelect T="int"
+                           Label="Día de visita"
+                           Value="_diaFiltro"
+                           ValueChanged="OnDiaChangedAsync"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           Dense="true">
+                    <MudSelectItem Value="0">Cualquier día</MudSelectItem>
+                    <MudSelectItem Value="1">Lunes</MudSelectItem>
+                    <MudSelectItem Value="2">Martes</MudSelectItem>
+                    <MudSelectItem Value="3">Miércoles</MudSelectItem>
+                    <MudSelectItem Value="4">Jueves</MudSelectItem>
+                    <MudSelectItem Value="5">Viernes</MudSelectItem>
+                    <MudSelectItem Value="6">Sábado</MudSelectItem>
+                    <MudSelectItem Value="7">Domingo</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+
+            <MudItem xs="6" sm="4" md="2">
+                <MudSelect T="string"
+                           Label="Giro comercial"
+                           Value="_giroFiltro"
+                           ValueChanged="OnGiroChangedAsync"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           Dense="true">
+                    <MudSelectItem Value="@("TODOS")">Todos los giros</MudSelectItem>
+                    <MudSelectItem Value="@("SIN_GIRO")">Sin giro (@(_resumen?.iConteoSinGiro ?? 0))</MudSelectItem>
+                    @foreach (var g in _catalogoGiros.Where(x => x.vchGiro != "Sin giro"))
+                    {
+                        <MudSelectItem Value="@g.vchGiro">@g.vchGiro (@g.iTotalFiltrado)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+
+            <MudItem xs="6" sm="6" md="2" lg="1">
+                <MudSelect T="int"
+                           Label="Zona"
+                           Value="_zonaFiltro"
+                           ValueChanged="OnZonaChangedAsync"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           Dense="true">
+                    <MudSelectItem Value="0">Todas</MudSelectItem>
+                    @foreach (var z in _catalogoZonas)
+                    {
+                        <MudSelectItem Value="@z.iIdZona">@z.vchZona (@z.iTotalFiltrado)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" md="12" lg="2" Class="d-flex align-center justify-end gap-2">
+                <MudSelect T="string"
+                           Label="Ordenar por"
+                           Value="_orden"
+                           ValueChanged="OnOrdenChangedAsync"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           Dense="true">
+                    <MudSelectItem Value="@("VENTA_DESC")">Mayor compra ($)</MudSelectItem>
+                    <MudSelectItem Value="@("NOMBRE_ASC")">Nombre (A–Z)</MudSelectItem>
+                    <MudSelectItem Value="@("ULTIMA_COMPRA")">Compra reciente</MudSelectItem>
+                    <MudSelectItem Value="@("DIAS_SIN_COMPRA")">Más días sin compra</MudSelectItem>
+                    <MudSelectItem Value="@("VARIACION_DESC")">Mayor crecimiento %</MudSelectItem>
+                    <MudSelectItem Value="@("VARIACION_ASC")">Mayor caída %</MudSelectItem>
+                </MudSelect>
+
+                @if (TieneFiltrosActivos)
+                {
+                    <MudTooltip Text="Limpiar filtros">
+                        <MudIconButton Icon="@Icons.Material.Rounded.FilterAltOff"
+                                       Class="mirador-circle-btn"
+                                       Size="Size.Small"
+                                       OnClick="LimpiarFiltrosAsync" />
+                    </MudTooltip>
+                }
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @* Barra resumen de resultados filtrados *@
+    @if (_resumen is not null)
+    {
+        <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3 px-1">
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                Mostrando <strong>@RangoInicio–@RangoFin</strong> de <strong>@_resumen.iTotalFiltrado</strong> clientes
+                · Periodo <strong>@($"{_fechaInicio:dd/MM/yyyy} – {_fechaFin:dd/MM/yyyy}")</strong>
+            </MudText>
+            <div class="d-flex align-center gap-2 flex-wrap">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="ma-0">
+                    Venta filtrada: $@_resumen.mVentaPeriodo.ToString("N0")
+                </MudChip>
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Class="ma-0">
+                    @_resumen.dcLitrosPeriodo.ToString("N1") L · @_resumen.iPedidosPeriodo pedidos
+                </MudChip>
+            </div>
+        </div>
+    }
+
+    @if (_cargando)
+    {
+        <div class="d-flex flex-column align-center justify-center py-12">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">Cargando directorio comercial de clientes...</MudText>
+        </div>
+    }
+    else if (_clientes.Count == 0)
+    {
+        <MudPaper Class="pa-8 glass-card text-center" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Rounded.SearchOff" Size="Size.Large" Color="Color.Secondary" />
+            <MudText Typo="Typo.h6" Class="mt-2" Style="font-weight: 800;">Sin clientes con esos filtros</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+                Prueba ajustando la búsqueda, el giro comercial o el estatus de tendencia.
+            </MudText>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="LimpiarFiltrosAsync">
+                Restablecer filtros
+            </MudButton>
+        </MudPaper>
+    }
+    else if (!_vistaLista)
+    {
+        @* VISTA GALERÍA (TARJETAS BENTO RESPONSIVAS — 4 columnas en monitores amplios) *@
+        <MudGrid Spacing="3">
+            @foreach (var cli in _clientes)
+            {
+                <MudItem xs="12" sm="6" lg="4" xl="3">
+                    <MudCard Class="mirador-module-card cliente-gallery-card cursor-pointer"
+                             Elevation="0"
+                             @onclick="@(() => AbrirExpedienteCliente(cli))">
+                        <MudCardContent Class="pa-4 d-flex flex-column justify-space-between" Style="height: 100%;">
+                            <div>
+                                @* Fila superior: Monograma + Giro + Tendencia *@
+                                <div class="d-flex align-center justify-space-between gap-2 mb-3">
+                                    <div class="d-flex align-center gap-2" style="min-width: 0;">
+                                        <span class="icon-orb mirador-initials-orb">
+                                            @WorkspaceTab.CalcularIniciales(cli.vchNombre)
+                                        </span>
+                                        <MudChip T="string"
+                                                 Size="Size.Small"
+                                                 Variant="@(cli.vchGiro == "Sin giro" ? Variant.Outlined : Variant.Filled)"
+                                                 Color="@(cli.vchGiro == "Sin giro" ? Color.Default : Color.Secondary)"
+                                                 Class="ma-0">
+                                            @cli.vchGiro
+                                        </MudChip>
+                                    </div>
+
+                                    @* Chip de Tendencia sin falsos ceros *@
+                                    <MudChip T="string"
+                                             Size="Size.Small"
+                                             Color="@TendenciaColor(cli.vchTendenciaClave)"
+                                             Variant="Variant.Filled"
+                                             Class="ma-0">
+                                        @FormatearBadgeTendencia(cli)
+                                    </MudChip>
+                                </div>
+
+                                @* Nombre comercial y propietario/código *@
+                                <MudText Typo="Typo.subtitle1" Class="cliente-card-title mb-1">
+                                    @cli.vchNombre
+                                </MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
+                                    @if (!string.IsNullOrWhiteSpace(cli.vchContacto))
+                                    {
+                                        <span>@cli.vchContacto · </span>
+                                    }
+                                    <span class="mono-font">@cli.vchCodigo</span>
+                                </MudText>
+
+                                @* Dirección y Zona *@
+                                <div class="cliente-meta-line mb-2">
+                                    <MudIcon Icon="@Icons.Material.Rounded.Place" Size="Size.Small" Style="color: var(--accent);" />
+                                    <span class="text-truncate" title="@cli.vchDireccion">
+                                        @cli.vchZona@(string.IsNullOrWhiteSpace(cli.vchDireccion) ? "" : $" · {cli.vchDireccion}")
+                                    </span>
+                                </div>
+
+                                @* Repartidor y Días habituales de visita *@
+                                <div class="cliente-logistica-box mb-3">
+                                    <div class="d-flex align-center justify-space-between gap-1 mb-1">
+                                        <span class="d-inline-flex align-center gap-1" style="font-size: 0.78rem; font-weight: 700;">
+                                            <MudIcon Icon="@Icons.Material.Rounded.LocalShipping" Size="Size.Small" Color="Color.Primary" />
+                                            @cli.vchVendedorTitular
+                                        </span>
+                                        @if (cli.bClienteCompartido)
+                                        {
+                                            <span class="cliente-mini-tag">Compartido</span>
+                                        }
+                                    </div>
+
+                                    <div class="d-flex align-center justify-space-between gap-2">
+                                        <div class="cliente-week-dots" title="@($"Días habituales: {cli.vchDiasVisita}")">
+                                            @for (var d = 1; d <= 7; d++)
+                                            {
+                                                var activo = (cli.iMascaraDias & (1 << (d - 1))) != 0;
+                                                <span class="week-dot @(activo ? "is-on" : "")">@LetraDia(d)</span>
+                                            }
+                                        </div>
+                                        <span class="mono-font" style="font-size: 0.7rem; color: var(--muted);">@cli.vchDiasVisita</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            @* Pie de tarjeta: Compra en periodo + Última compra + Acciones *@
+                            <div>
+                                <div class="cliente-stats-strip mb-3">
+                                    <div>
+                                        <span class="cliente-stat-lbl">COMPRA PERIODO</span>
+                                        <strong class="cliente-stat-val">$@cli.mVentaPeriodo.ToString("N0")</strong>
+                                        <span class="cliente-stat-sub">@cli.dcLitrosPeriodo.ToString("N1") L · @cli.iPedidosPeriodo ped.</span>
+                                    </div>
+                                    <div class="text-right">
+                                        <span class="cliente-stat-lbl">ÚLTIMA COMPRA</span>
+                                        @if (cli.dtUltimaCompra.Year > 1901)
+                                        {
+                                            <strong class="cliente-stat-val">$@cli.mUltimaCompra.ToString("N0")</strong>
+                                            <span class="cliente-stat-sub">
+                                                @cli.dtUltimaCompra.ToString("dd/MM/yy") · @(cli.iDiasSinComprar <= 0 ? "hoy" : $"hace {cli.iDiasSinComprar}d")
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <strong class="cliente-stat-val mud-text-secondary">—</strong>
+                                            <span class="cliente-stat-sub">Sin pedidos</span>
+                                        }
+                                    </div>
+                                </div>
+
+                                <div class="d-flex align-center justify-space-between gap-2">
+                                    <div class="d-flex align-center gap-1" @onclick:stopPropagation="true">
+                                        @if (!string.IsNullOrWhiteSpace(FormatWhatsAppUrl(cli.vchTelefono)))
+                                        {
+                                            <MudTooltip Text="@($"WhatsApp: {cli.vchTelefono}")">
+                                                <MudIconButton Icon="@Icons.Material.Rounded.Chat"
+                                                               Size="Size.Small"
+                                                               Color="Color.Success"
+                                                               Class="mirador-circle-btn"
+                                                               Href="@FormatWhatsAppUrl(cli.vchTelefono)"
+                                                               Target="_blank" />
+                                            </MudTooltip>
+                                        }
+                                        @if (!cli.bTieneGps)
+                                        {
+                                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0">
+                                                Sin GPS
+                                            </MudChip>
+                                        }
+                                    </div>
+
+                                    <MudButton Variant="Variant.Text"
+                                               Color="Color.Primary"
+                                               Size="Size.Small"
+                                               EndIcon="@Icons.Material.Rounded.ArrowForward"
+                                               OnClick="@(() => AbrirExpedienteCliente(cli))">
+                                        Ver expediente
+                                    </MudButton>
+                                </div>
+                            </div>
+                        </MudCardContent>
+                    </MudCard>
+                </MudItem>
+            }
+        </MudGrid>
+    }
+    else
+    {
+        @* VISTA LISTA COMPACTA *@
+        <MudPaper Class="glass-card overflow-hidden" Elevation="0">
+            <MudTable Items="_clientes"
+                      Dense="true"
+                      Hover="true"
+                      Breakpoint="Breakpoint.Sm"
+                      T="ClienteGaleriaRow"
+                      OnRowClick="@(args => { if (args.Item is not null) AbrirExpedienteCliente(args.Item); })"
+                      RowStyle="cursor: pointer;">
+                <HeaderContent>
+                    <MudTh>Cliente</MudTh>
+                    <MudTh>Giro</MudTh>
+                    <MudTh>Zona y Dirección</MudTh>
+                    <MudTh>Repartidor / Días</MudTh>
+                    <MudTh Style="text-align: right;">Compra periodo</MudTh>
+                    <MudTh>Tendencia</MudTh>
+                    <MudTh>Última compra</MudTh>
+                    <MudTh Style="text-align: center;">Acción</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Cliente">
+                        <div class="font-weight-bold">@context.vchNombre</div>
+                        <div class="mud-text-secondary" style="font-size: 0.75rem;">
+                            @(string.IsNullOrWhiteSpace(context.vchContacto) ? context.vchCodigo : $"{context.vchContacto} · {context.vchCodigo}")
+                        </div>
+                    </MudTd>
+                    <MudTd DataLabel="Giro">
+                        <MudChip T="string"
+                                 Size="Size.Small"
+                                 Variant="@(context.vchGiro == "Sin giro" ? Variant.Outlined : Variant.Filled)"
+                                 Color="@(context.vchGiro == "Sin giro" ? Color.Default : Color.Secondary)"
+                                 Class="ma-0">
+                            @context.vchGiro
+                        </MudChip>
+                    </MudTd>
+                    <MudTd DataLabel="Zona y Dirección">
+                        <div style="font-weight: 700; font-size: 0.82rem;">@context.vchZona</div>
+                        <div class="mud-text-secondary text-truncate" style="font-size: 0.74rem; max-width: 240px;">@context.vchDireccion</div>
+                    </MudTd>
+                    <MudTd DataLabel="Repartidor / Días">
+                        <div style="font-weight: 700; font-size: 0.82rem;">
+                            @context.vchVendedorTitular
+                            @if (context.bClienteCompartido)
+                            {
+                                <span class="cliente-mini-tag ml-1">Compartido</span>
+                            }
+                        </div>
+                        <div class="mono-font mud-text-secondary" style="font-size: 0.72rem;">@context.vchDiasVisita</div>
+                    </MudTd>
+                    <MudTd DataLabel="Compra periodo" Style="text-align: right;">
+                        <div style="font-weight: 800;">$@context.mVentaPeriodo.ToString("N0")</div>
+                        <div class="mud-text-secondary" style="font-size: 0.73rem;">@context.dcLitrosPeriodo.ToString("N1") L · @context.iPedidosPeriodo ped.</div>
+                    </MudTd>
+                    <MudTd DataLabel="Tendencia">
+                        <MudChip T="string" Size="Size.Small" Color="@TendenciaColor(context.vchTendenciaClave)" Variant="Variant.Filled" Class="ma-0">
+                            @FormatearBadgeTendencia(context)
+                        </MudChip>
+                    </MudTd>
+                    <MudTd DataLabel="Última compra">
+                        @if (context.dtUltimaCompra.Year > 1901)
+                        {
+                            <div style="font-size: 0.82rem; font-weight: 700;">@context.dtUltimaCompra.ToString("dd/MM/yyyy") · $@context.mUltimaCompra.ToString("N0")</div>
+                            <div class="mud-text-secondary" style="font-size: 0.73rem;">
+                                @(context.iDiasSinComprar <= 0 ? "Hoy" : $"hace {context.iDiasSinComprar} d")
+                                @(context.iCicloRecompraDias > 0 ? $" · ciclo ~{context.iCicloRecompraDias}d" : "")
+                            </div>
+                        }
+                        else
+                        {
+                            <span class="mud-text-secondary">Sin compras</span>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Acción" Style="text-align: center;">
+                        <div class="d-inline-flex align-center gap-1" @onclick:stopPropagation="true">
+                            @if (!string.IsNullOrWhiteSpace(FormatWhatsAppUrl(context.vchTelefono)))
+                            {
+                                <MudIconButton Icon="@Icons.Material.Rounded.Chat"
+                                               Size="Size.Small"
+                                               Color="Color.Success"
+                                               Class="mirador-circle-btn"
+                                               Href="@FormatWhatsAppUrl(context.vchTelefono)"
+                                               Target="_blank" />
+                            }
+                            <MudIconButton Icon="@Icons.Material.Rounded.OpenInNew"
+                                           Size="Size.Small"
+                                           Color="Color.Primary"
+                                           Class="mirador-circle-btn"
+                                           title="Abrir expediente en nueva pestaña"
+                                           OnClick="@(() => AbrirExpedienteCliente(context))" />
+                        </div>
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        </MudPaper>
+    }
+
+    @* Paginación fluida en servidor *@
+    @if (TotalPaginas > 1)
+    {
+        <div class="d-flex align-center justify-space-between flex-wrap gap-3 mt-5">
+            <div class="d-flex align-center gap-2">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">Clientes por página:</MudText>
+                <MudSelect T="int"
+                           Value="_pageSize"
+                           ValueChanged="OnPageSizeChangedAsync"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           Dense="true"
+                           Style="width: 90px;">
+                    <MudSelectItem Value="24">24</MudSelectItem>
+                    <MudSelectItem Value="48">48</MudSelectItem>
+                    <MudSelectItem Value="96">96</MudSelectItem>
+                </MudSelect>
+            </div>
+
+            <MudPagination Count="@TotalPaginas"
+                           Selected="@_paginaActual"
+                           SelectedChanged="OnPaginaChangedAsync"
+                           Color="Color.Primary"
+                           Variant="Variant.Filled"
+                           BoundaryCount="1"
+                           MiddleCount="3" />
+        </div>
+    }
+</div>

@@ -2,13 +2,16 @@ using AguasMirador.PWA.Modules.DashboardInteligencia.Services;
 using AguasMirador.PWA.Modules.DashboardInteligencia.Utiles;
 using AguasMirador.PWA.Modules.DistribuidoresRutas.Utiles;
 using AguasMirador.PWA.Shared.Common;
+using AguasMirador.PWA.Shared.Reportes;
 using AguasMirador.PWA.Shared.Workspace;
 using AguasMirador.Share.DtoModels.DistribuidoresRutas;
+using AguasMirador.Share.DtoModels.Reportes;
 using AguasMirador.Share.Objects.DistribuidoresRutas;
 
 using EngramaCoreStandar.Servicios;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 
 using MudBlazor;
 
@@ -41,6 +44,14 @@ public partial class DistribuidorDetalleView : EngramaComponent
 
 	[Inject]
 	private MockDashboardService MockDashboardService { get; set; } = default!;
+
+	[Inject]
+	private IJSRuntime JS { get; set; } = default!;
+
+	[Inject]
+	private IDialogService DialogService { get; set; } = default!;
+
+	private MainReportes? _reportes;
 
 	/// <summary>Servicio HTTP Engrama del módulo Distribuidores y Rutas.</summary>
 	[Parameter, EditorRequired]
@@ -96,6 +107,8 @@ public partial class DistribuidorDetalleView : EngramaComponent
 			}
 
 			_ultimoUsuarioCargado = iIdUsuario;
+			_reportes ??= new MainReportes(HttpService, ValidaServicioService);
+			RefreshToolbarMenu();
 			await RecargarPerfilAsync();
 		}
 	}
@@ -227,4 +240,24 @@ public partial class DistribuidorDetalleView : EngramaComponent
 		};
 		AgregarTab(tab);
 	}
+
+	/// <inheritdoc />
+	protected override List<MenuItemModel> GetMenuItems() =>
+		MainReportes.CrearBotonesBarraAcciones(
+			this,
+			() => (_reportes ??= new MainReportes(HttpService, ValidaServicioService))
+				.DescargarEnUnClicAsync(ConstruirDtoReporte(), "PDF", JS, Loading, Snackbar),
+			() => (_reportes ??= new MainReportes(HttpService, ValidaServicioService))
+				.DescargarEnUnClicAsync(ConstruirDtoReporte(), "EXCEL", JS, Loading, Snackbar),
+			() => MainReportes.AbrirDialogoCorreoAsync(DialogService, ConstruirDtoReporte(), $"Reporte de Distribuidor: {NombreVisible}"),
+			$"Reporte y Hoja de Ruta de {NombreVisible}");
+
+	private DtoGenerarReporte ConstruirDtoReporte() => new()
+	{
+		iIdEmpresa = 1,
+		vchTipoReporte = "DISTRIBUIDOR_DETALLE",
+		iIdVendedor = iIdUsuario,
+		dtFechaInicio = InicioEfectivo,
+		dtFechaFin = FinEfectivo
+	};
 }

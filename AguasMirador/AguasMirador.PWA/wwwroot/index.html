@@ -49,6 +49,23 @@
                 element.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
         };
+        window.miradorDownloadBase64 = (fileName, contentType, base64Data) => {
+            if (!base64Data) return;
+            const bin = atob(base64Data);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) {
+                bytes[i] = bin.charCodeAt(i);
+            }
+            const blob = new Blob([bytes], { type: contentType || 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName || 'Reporte_ElMirador';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+        };
         navigator.serviceWorker.register('service-worker.js');
     </script>
 </body>

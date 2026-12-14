@@ -1,0 +1,208 @@
+@inherits EngramaComponent
+@using AguasMirador.Share.Objects.Clientes
+
+@* Selector de alcance: Histórico completo vs. Periodo actual *@
+<div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+    <div class="d-flex align-center gap-2">
+        <MudButtonGroup>
+            <MudButton Size="Size.Small"
+                       Variant="@(_verTodoHistorico ? Variant.Filled : Variant.Outlined)"
+                       Color="Color.Primary"
+                       OnClick="@(() => CambiarAlcanceAsync(true))">
+                Todo el histórico
+            </MudButton>
+            <MudButton Size="Size.Small"
+                       Variant="@(!_verTodoHistorico ? Variant.Filled : Variant.Outlined)"
+                       Color="Color.Primary"
+                       OnClick="@(() => CambiarAlcanceAsync(false))">
+                Periodo seleccionado (@($"{FechaInicio:dd/MM/yy}–{FechaFin:dd/MM/yy}"))
+            </MudButton>
+        </MudButtonGroup>
+    </div>
+
+    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+        Haz clic en cualquier pedido para abrir el desglose completo del ticket
+    </MudText>
+</div>
+
+@if (_cargando)
+{
+    <div class="d-flex justify-center py-10">
+        <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+    </div>
+}
+else
+{
+    @* 1. Ranking de Preferencia de Sabores y Presentaciones (separando 1 L vs. 500 ml vs. Caja 1/4 L) *@
+    <MudPaper Class="pa-4 glass-card mb-4" Elevation="0">
+        <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+            <div class="d-flex align-center gap-2">
+                <span class="icon-orb-sm orb-orange">
+                    <MudIcon Icon="@Icons.Material.Rounded.LocalDrink" Size="Size.Small" />
+                </span>
+                <div>
+                    <MudText Typo="Typo.subtitle1" Style="font-weight: 800; line-height: 1.15;">
+                        Preferencia de Sabores y Presentaciones
+                    </MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        Ranking individualizado por sabor y tamaño (1 L vs. 500 ml) con unidades, litros e importe
+                    </MudText>
+                </div>
+            </div>
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="ma-0">
+                @_rankingSabores.Count presentaciones consumidas
+            </MudChip>
+        </div>
+
+        @if (_rankingSabores.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                No hay sabores registrados para este cliente en el rango seleccionado.
+            </MudText>
+        }
+        else
+        {
+            <MudGrid Spacing="2">
+                @foreach (var item in _rankingSabores)
+                {
+                    <MudItem xs="12" sm="6" md="4" lg="3">
+                        <div class="sku-mix-tile">
+                            <div class="d-flex align-center justify-space-between gap-2 mb-1">
+                                <span style="font-weight: 800; font-size: 0.9rem;">@item.vchSabor</span>
+                                <MudChip T="string"
+                                         Size="Size.Small"
+                                         Variant="Variant.Outlined"
+                                         Color="@(item.vchPresentacion.Contains("500") ? Color.Secondary : Color.Primary)"
+                                         Class="ma-0">
+                                    @item.vchPresentacion
+                                </MudChip>
+                            </div>
+                            <div class="d-flex align-center justify-space-between" style="font-size: 0.8rem;">
+                                <span class="mud-text-secondary">
+                                    @item.dcUnidades.ToString("N0") uds · @item.dcLitros.ToString("N1") L
+                                </span>
+                                <strong style="font-weight: 800;">$@item.mImporte.ToString("N0")</strong>
+                            </div>
+                            <div class="d-flex align-center justify-space-between mt-1" style="font-size: 0.72rem; color: var(--muted);">
+                                <span>En @item.iConteo pedidos</span>
+                                <span>@item.dcParticipacionPct.ToString("N1")% del consumo</span>
+                            </div>
+                            <MudProgressLinear Color="Color.Primary"
+                                               Value="@((double)item.dcParticipacionPct)"
+                                               Class="mt-2"
+                                               Size="Size.Small" />
+                        </div>
+                    </MudItem>
+                }
+            </MudGrid>
+        }
+    </MudPaper>
+
+    @* 2. Historial Cronológico de Pedidos con Resumen de Mercancía y Ticket Desglosado *@
+    <MudPaper Class="pa-4 glass-card mb-4" Elevation="0">
+        <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+            <div class="d-flex align-center gap-2">
+                <span class="icon-orb-sm orb-rompope">
+                    <MudIcon Icon="@Icons.Material.Rounded.ReceiptLong" Size="Size.Small" />
+                </span>
+                <div>
+                    <MudText Typo="Typo.subtitle1" Style="font-weight: 800; line-height: 1.15;">
+                        Historial Cronológico de Pedidos (@_pedidos.Count)
+                    </MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        Listado de notas con repartidor, resumen de mercancía y acceso al ticket detallado
+                    </MudText>
+                </div>
+            </div>
+        </div>
+
+        @if (_pedidos.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                Sin pedidos registrados en este alcance.
+            </MudText>
+        }
+        else
+        {
+            <MudTable Items="_pedidos"
+                      Dense="true"
+                      Hover="true"
+                      Breakpoint="Breakpoint.Sm"
+                      T="ClienteHistorialRow"
+                      OnRowClick="@(args => { if (args.Item is not null) _ = AbrirTicketPedidoAsync(args.Item.iIdPedido); })"
+                      RowStyle="cursor: pointer;">
+                <HeaderContent>
+                    <MudTh>Fecha</MudTh>
+                    <MudTh>Repartidor</MudTh>
+                    <MudTh>Mercancía surtida (Sabores y presentaciones)</MudTh>
+                    <MudTh Style="text-align: right;">Unidades / Litros</MudTh>
+                    <MudTh Style="text-align: right;">Total ($)</MudTh>
+                    <MudTh Style="text-align: center;">Ticket</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Fecha">
+                        <div style="font-weight: 700; font-size: 0.84rem;">@context.dtFecha.ToString("dd/MM/yyyy")</div>
+                        <div class="mono-font mud-text-secondary" style="font-size: 0.72rem;">
+                            #@context.iIdPedido @(string.IsNullOrWhiteSpace(context.vchHora) ? "" : $"· {context.vchHora}")
+                        </div>
+                    </MudTd>
+                    <MudTd DataLabel="Repartidor">
+                        <div style="font-weight: 700; font-size: 0.83rem;">@context.vchVendedor</div>
+                        <div class="mud-text-secondary" style="font-size: 0.72rem;">@context.vchMotivo</div>
+                    </MudTd>
+                    <MudTd DataLabel="Mercancía">
+                        <div style="font-size: 0.78rem; line-height: 1.4; max-width: 460px;">
+                            @(string.IsNullOrWhiteSpace(context.vchResumenProductos) ? $"{context.iConteo} sabores" : context.vchResumenProductos)
+                        </div>
+                    </MudTd>
+                    <MudTd DataLabel="Volumen" Style="text-align: right;">
+                        <div style="font-weight: 700;">@context.dcUnidades.ToString("N0") uds</div>
+                        <div class="mud-text-secondary" style="font-size: 0.73rem;">@context.dcLitros.ToString("N1") L</div>
+                    </MudTd>
+                    <MudTd DataLabel="Total ($)" Style="text-align: right;">
+                        <strong style="font-size: 0.92rem;">$@context.mImporte.ToString("N0")</strong>
+                    </MudTd>
+                    <MudTd DataLabel="Ticket" Style="text-align: center;">
+                        <span @onclick:stopPropagation="true">
+                            <MudIconButton Icon="@Icons.Material.Rounded.Receipt"
+                                           Size="Size.Small"
+                                           Color="Color.Primary"
+                                           Class="mirador-circle-btn"
+                                           title="Ver desglose del ticket"
+                                           OnClick="@(() => AbrirTicketPedidoAsync(context.iIdPedido))" />
+                        </span>
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+    </MudPaper>
+
+    @* 3. Bitácora de Visitas sin Venta (si existen registros) *@
+    @if (_visitasSinVenta.Count > 0)
+    {
+        <MudPaper Class="pa-4 glass-card" Elevation="0">
+            <div class="d-flex align-center gap-2 mb-3">
+                <span class="icon-orb-sm orb-jamaica">
+                    <MudIcon Icon="@Icons.Material.Rounded.EventBusy" Size="Size.Small" />
+                </span>
+                <div>
+                    <MudText Typo="Typo.subtitle1" Style="font-weight: 800; line-height: 1.15;">
+                        Visitas Registradas sin Pedido (@_visitasSinVenta.Count)
+                    </MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        Motivos reportados en campo cuando no se concretó venta
+                    </MudText>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                @foreach (var v in _visitasSinVenta)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" Class="ma-0">
+                        @v.dtFecha.ToString("dd/MM/yyyy") @(string.IsNullOrWhiteSpace(v.vchHora) ? "" : v.vchHora) · @v.vchMotivo (@v.vchVendedor)
+                    </MudChip>
+                }
+            </div>
+        </MudPaper>
+    }
+}

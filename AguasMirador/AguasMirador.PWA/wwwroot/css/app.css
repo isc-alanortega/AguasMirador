@@ -1826,3 +1826,213 @@ pre.code-block {
         justify-content: center !important;
     }
 }
+
+
+/* ==========================================================================
+   Módulo Clientes — Galería de Establecimientos y Expediente Comercial
+   ========================================================================== */
+.cliente-card-title {
+    font-weight: 800 !important;
+    line-height: 1.25 !important;
+    color: var(--ink) !important;
+}
+
+.cliente-meta-line {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+}
+
+.cliente-logistica-box {
+    background: rgba(242, 122, 26, 0.05);
+    border: 1px solid rgba(18, 18, 18, 0.07);
+    border-radius: 16px;
+    padding: 0.65rem 0.8rem;
+}
+
+.cliente-mini-tag {
+    display: inline-flex;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    font-weight: 600;
+    padding: 0.12rem 0.48rem;
+    border-radius: 999px;
+    background: rgba(18, 18, 18, 0.07);
+    color: var(--ink);
+}
+
+.cliente-week-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.22rem;
+}
+
+.week-dot {
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 50%;
+    display: inline-grid;
+    place-items: center;
+    font-family: var(--mono);
+    font-size: 0.63rem;
+    font-weight: 700;
+    background: rgba(18, 18, 18, 0.06);
+    color: rgba(18, 18, 18, 0.42);
+}
+
+.week-dot.is-on {
+    background: var(--accent);
+    color: #ffffff;
+    box-shadow: 0 3px 8px rgba(242, 122, 26, 0.35);
+}
+
+.cliente-stats-strip {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid rgba(18, 18, 18, 0.07);
+}
+
+.cliente-stat-lbl {
+    display: block;
+    font-family: var(--mono);
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    text-transform: uppercase;
+}
+
+.cliente-stat-val {
+    display: block;
+    font-size: 1rem;
+    font-weight: 900;
+    color: var(--ink);
+    line-height: 1.25;
+}
+
+.cliente-stat-sub {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--muted);
+}
+
+.cliente-ficha-field {
+    background: rgba(18, 18, 18, 0.025);
+    border: 1px solid rgba(18, 18, 18, 0.06);
+    border-radius: 14px;
+    padding: 0.65rem 0.85rem;
+    height: 100%;
+}
+
+.cliente-ficha-val {
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: var(--ink);
+    margin-top: 0.15rem;
+}
+
+.cliente-week-matrix {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 0.45rem;
+}
+
+.week-matrix-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0.55rem 0.25rem;
+    border-radius: 14px;
+    background: rgba(18, 18, 18, 0.03);
+    border: 1px solid rgba(18, 18, 18, 0.07);
+    text-align: center;
+}
+
+.week-matrix-cell.has-history {
+    background: rgba(242, 122, 26, 0.08);
+    border-color: rgba(242, 122, 26, 0.24);
+}
+
+.week-matrix-cell.is-habitual {
+    background: linear-gradient(145deg, rgba(242, 122, 26, 0.18), rgba(255, 176, 107, 0.26));
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 8px 18px -12px rgba(242, 122, 26, 0.55);
+}
+
+.week-cell-name {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.week-matrix-cell.is-habitual .week-cell-name {
+    color: var(--accent-deep);
+}
+
+.week-cell-count {
+    font-size: 1rem;
+    font-weight: 900;
+    color: var(--ink);
+    line-height: 1.25;
+}
+
+.week-cell-sub {
+    font-size: 0.62rem;
+    color: var(--muted);
+}
+
+@media (max-width: 599.98px) {
+    .cliente-week-matrix {
+        gap: 0.28rem;
+    }
+
+    .week-matrix-cell {
+        padding: 0.4rem 0.12rem;
+        border-radius: 10px;
+    }
+
+    .week-cell-count {
+        font-size: 0.86rem;
+    }
+}
+
+
+/* ==========================================================================
+   Barra de Acciones (ToolbarSuperior) — Botones Directos PDF / Excel / Correo
+   ========================================================================== */
+.mirador-toolbar-actions {
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.mirador-toolbar-actions::-webkit-scrollbar {
+    display: none;
+}
+
+.mirador-toolbar-action-btn {
+    white-space: nowrap !important;
+}
+
+@media (max-width: 767.98px) {
+    .mirador-toolbar-action-text {
+        display: none !important;
+    }
+
+    .mirador-toolbar-action-btn {
+        min-width: 38px !important;
+        padding: 0.35rem 0.55rem !important;
+    }
+
+    .mirador-toolbar-action-btn .mud-button-icon-start {
+        margin-right: 0 !important;
+        margin-left: 0 !important;
+    }
+}

@@ -7,6 +7,7 @@ using AguasMirador.API.EngramaLevels.Domain.Interfaces;
 using AguasMirador.API.EngramaLevels.Infrastructure.Interfaces;
 using AguasMirador.API.EngramaLevels.Infrastructure.Repository;
 using AguasMirador.API.Services.Handy;
+using AguasMirador.API.Services.Reportes;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,6 +26,12 @@ builder.Services.AddScoped<IDashboardInteligenciaRepository, DashboardInteligenc
 
 builder.Services.AddScoped<IDistribuidoresRutasDomain, DistribuidoresRutasDomain>();
 builder.Services.AddScoped<IDistribuidoresRutasRepository, DistribuidoresRutasRepository>();
+
+builder.Services.AddScoped<IClientesDomain, ClientesDomain>();
+builder.Services.AddScoped<IClientesRepository, ClientesRepository>();
+
+builder.Services.AddScoped<IReporteEmailService, SmtpReporteEmailService>();
+builder.Services.AddScoped<IReportesDomain, ReportesDomain>();
 
 // Sincronización Handy: config, upserts SP, cliente HTTP, orquestador y job 10 min
 builder.Services.AddScoped<IHandySyncDomain, HandySyncDomain>();

@@ -52,6 +52,19 @@ namespace AguasMirador.PWA.Shared.Workspace
         /// <summary>Solicita abrir o enfocar la pestaña de Distribuidores y Rutas.</summary>
         public void RequestDistribuidoresRutas() => OnDistribuidoresRutasRequest?.Invoke();
 
+        /// <summary>Evento para solicitar abrir el catálogo/galería de Clientes en el Workspace.</summary>
+        public event Action? OnClientesRequest;
+
+        /// <summary>Solicita abrir o enfocar la pestaña de Galería de Clientes.</summary>
+        public void RequestClientes() => OnClientesRequest?.Invoke();
+
+        /// <summary>Evento para solicitar abrir el expediente individual de un cliente en nueva pestaña.</summary>
+        public event Action<int, string>? OnClienteExpedienteRequest;
+
+        /// <summary>Solicita abrir o enfocar la pestaña del Expediente Completo de un cliente.</summary>
+        public void RequestClienteExpediente(int iIdCliente, string vchNombre) =>
+            OnClienteExpedienteRequest?.Invoke(iIdCliente, vchNombre);
+
         /// <summary>Evento para volver a la portada principal conservando las pestañas activas.</summary>
         public event Action? OnHomeRequest;
 

@@ -5,6 +5,9 @@
 @implements IDisposable
 @inherits LayoutComponentBase
 @using AguasMirador.PWA.Helpers
+@using AguasMirador.PWA.Modules.Clientes
+@using AguasMirador.PWA.Modules.Clientes.Components
+@using AguasMirador.PWA.Modules.Clientes.Utiles
 @using AguasMirador.PWA.Modules.DashboardInteligencia
 @using AguasMirador.PWA.Modules.DashboardInteligencia.Services
 @using AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
@@ -102,7 +105,7 @@
                     <MudTabPanel ID="@tab.Id.ToString()">
                         <ChildContent>
                             <div class="pa-2 pa-sm-4 pa-md-5">
-                                <DynamicComponent Type="tab.TipoControl" Parameters="tab.Parameters" />
+                                <DynamicComponent Type="tab.TipoControl" Parameters="tab.Parameters" @ref="tab.DynamicRef" />
                             </div>
                         </ChildContent>
                         <TabContent>
@@ -168,7 +171,8 @@
     private bool ShowWorkspaceTabs => tabsList.Count != 0 && !IsDocsRoute && !_forceHomeView;
 
     private bool IsHomeActive => !IsDocsRoute && !ShowWorkspaceTabs
-        && !Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("distribuidores-rutas", StringComparison.OrdinalIgnoreCase);
+        && !Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("distribuidores-rutas", StringComparison.OrdinalIgnoreCase)
+        && !Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("clientes", StringComparison.OrdinalIgnoreCase);
 
     private async Task AbrirMenuHubAsync()
     {
@@ -232,6 +236,57 @@
         WorkspaceService.AddComponenteTab(tab);
     }
 
+    private void OpenClientesTab()
+    {
+        var tab = new WorkspaceTab
+        {
+            Icono = Icons.Material.Rounded.Storefront,
+            Text = "Clientes",
+            TipoControl = typeof(PageClientes),
+            EntityId = "clientes-catalogo",
+            Parameters = new Dictionary<string, object>
+            {
+                ["Main"] = new MainClientes(HttpService, ValidaServicioService),
+                ["DashboardApi"] = new DashboardApiService(
+                    new MainDashboardInteligencia(HttpService, ValidaServicioService),
+                    MockDashboardService)
+            }
+        };
+        if (IsDocsRoute)
+        {
+            Navigation.NavigateTo("/");
+        }
+        WorkspaceService.AddComponenteTab(tab);
+    }
+
+    private void OpenClienteExpedienteTab(int iIdCliente, string vchNombre)
+    {
+        if (iIdCliente <= 0) return;
+        var nombre = string.IsNullOrWhiteSpace(vchNombre) ? $"Cliente #{iIdCliente}" : vchNombre;
+        var tab = new WorkspaceTab
+        {
+            Icono = Icons.Material.Rounded.Store,
+            Text = nombre,
+            InicialesMovil = WorkspaceTab.CalcularIniciales(nombre),
+            TipoControl = typeof(ClienteExpedienteView),
+            EntityId = $"cliente-{iIdCliente}",
+            Parameters = new Dictionary<string, object>
+            {
+                ["Main"] = new MainClientes(HttpService, ValidaServicioService),
+                ["DashboardApi"] = new DashboardApiService(
+                    new MainDashboardInteligencia(HttpService, ValidaServicioService),
+                    MockDashboardService),
+                ["iIdCliente"] = iIdCliente,
+                ["vchNombreInicial"] = nombre
+            }
+        };
+        if (IsDocsRoute)
+        {
+            Navigation.NavigateTo("/");
+        }
+        WorkspaceService.AddComponenteTab(tab);
+    }
+
     protected override void OnInitialized()
     {
         Navigation.LocationChanged += OnLocationChanged;
@@ -242,6 +297,8 @@
         WorkspaceService.CloseCurrentTab += OnCloseCurrentTabRequested;
         WorkspaceService.OnInteligenciaComercialRequest += OpenInteligenciaComercialTab;
         WorkspaceService.OnDistribuidoresRutasRequest += OpenDistribuidoresRutasTab;
+        WorkspaceService.OnClientesRequest += OpenClientesTab;
+        WorkspaceService.OnClienteExpedienteRequest += OpenClienteExpedienteTab;
         WorkspaceService.OnHomeRequest += GoHome;
         WorkspaceService.OnOpenMenuHubRequest += OnOpenMenuHubRequested;
     }
@@ -256,6 +313,8 @@
         WorkspaceService.CloseCurrentTab -= OnCloseCurrentTabRequested;
         WorkspaceService.OnInteligenciaComercialRequest -= OpenInteligenciaComercialTab;
         WorkspaceService.OnDistribuidoresRutasRequest -= OpenDistribuidoresRutasTab;
+        WorkspaceService.OnClientesRequest -= OpenClientesTab;
+        WorkspaceService.OnClienteExpedienteRequest -= OpenClienteExpedienteTab;
         WorkspaceService.OnHomeRequest -= GoHome;
         WorkspaceService.OnOpenMenuHubRequest -= OnOpenMenuHubRequested;
     }
@@ -310,11 +369,40 @@
         }
     }
 
+    private Guid _lastSyncedTabId;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (ShowWorkspaceTabs && tabsSelectedIndex >= 0 && tabsSelectedIndex < tabsList.Count)
+        {
+            var activeTab = tabsList[tabsSelectedIndex];
+            if (activeTab.DynamicRef?.Instance is not null && _lastSyncedTabId != activeTab.Id)
+            {
+                _lastSyncedTabId = activeTab.Id;
+                SyncActiveTabToolbar(activeTab);
+            }
+        }
+    }
+
+    private void SyncActiveTabToolbar(WorkspaceTab? activeTab)
+    {
+        if (activeTab?.DynamicRef?.Instance is EngramaWorkspaceComponent comp)
+        {
+            comp.RefreshToolbarMenu();
+        }
+        else
+        {
+            WorkspaceService.SetMenuItems(new List<MenuItemModel>());
+        }
+    }
+
     private void OnTabChanged(int index)
     {
         if (index >= 0 && index < tabsList.Count)
         {
             tabsSelectedIndex = index;
+            _lastSyncedTabId = Guid.Empty;
+            SyncActiveTabToolbar(tabsList[index]);
         }
     }
 

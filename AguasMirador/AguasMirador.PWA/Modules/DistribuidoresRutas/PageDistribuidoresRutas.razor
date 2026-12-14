@@ -4,13 +4,17 @@
 @using AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
 @using AguasMirador.PWA.Modules.DistribuidoresRutas.Components
 @using AguasMirador.PWA.Modules.DistribuidoresRutas.Utiles
+@using AguasMirador.PWA.Shared.Reportes
 @using AguasMirador.PWA.Shared.Workspace
 @using AguasMirador.Share.DtoModels.DistribuidoresRutas
+@using AguasMirador.Share.DtoModels.Reportes
 @using AguasMirador.Share.Objects.DistribuidoresRutas
 @using EngramaCoreStandar.Servicios
 @inject IHttpService HttpService
 @inject IValidaServicioService ValidaServicioService
 @inject MockDashboardService MockDashboardService
+@inject IJSRuntime JS
+@inject IDialogService DialogService
 
 <div class="dashboard-inteligencia">
     @* Encabezado del Catálogo de Distribuidores y Rutas *@
@@ -307,8 +311,28 @@
             new MainDashboardInteligencia(HttpService, ValidaServicioService),
             MockDashboardService);
 
+        RefreshToolbarMenu();
         await CargarResumenAsync();
     }
+
+    protected override List<MenuItemModel> GetMenuItems()
+    {
+        var reportes = new MainReportes(HttpService, ValidaServicioService);
+        return MainReportes.CrearBotonesBarraAcciones(
+            this,
+            () => reportes.DescargarEnUnClicAsync(ConstruirDtoReporte(), "PDF", JS, Loading, Snackbar),
+            () => reportes.DescargarEnUnClicAsync(ConstruirDtoReporte(), "EXCEL", JS, Loading, Snackbar),
+            () => MainReportes.AbrirDialogoCorreoAsync(DialogService, ConstruirDtoReporte(), "Consolidado de Distribuidores y Rutas"),
+            "Consolidado de Distribuidores");
+    }
+
+    private DtoGenerarReporte ConstruirDtoReporte() => new()
+    {
+        iIdEmpresa = 1,
+        vchTipoReporte = "DISTRIBUIDORES_RESUMEN",
+        dtFechaInicio = _InicioEfectivo,
+        dtFechaFin = _FinEfectivo
+    };
 
     private Variant PeriodoVariant(string clave) =>
         _periodoClave == clave ? Variant.Filled : Variant.Outlined;

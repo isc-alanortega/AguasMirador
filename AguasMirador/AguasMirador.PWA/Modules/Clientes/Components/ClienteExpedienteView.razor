@@ -1,0 +1,153 @@
+@inherits EngramaComponent
+@using AguasMirador.PWA.Shared.Workspace
+
+<div class="dashboard-inteligencia">
+    @* Encabezado del Expediente del Cliente en su propia pestaña de Workspace *@
+    <MudPaper Class="pa-4 glass-card mb-4" Elevation="0">
+        <div class="d-flex align-center justify-space-between flex-wrap gap-3">
+            <div class="d-flex align-center gap-3">
+                <span class="icon-orb-lg orb-orange mirador-monogram-lg">
+                    @WorkspaceTab.CalcularIniciales(NombreVisible)
+                </span>
+                <div>
+                    <div class="d-flex align-center gap-2 flex-wrap">
+                        <MudText Typo="Typo.h5" Class="mb-0" Style="font-weight: 900;">@NombreVisible</MudText>
+                        @if (_ficha is not null)
+                        {
+                            <MudChip T="string"
+                                     Size="Size.Small"
+                                     Color="@(_ficha.vchGiro == "Sin giro" ? Color.Warning : Color.Secondary)"
+                                     Variant="@(_ficha.vchGiro == "Sin giro" ? Variant.Outlined : Variant.Filled)"
+                                     Class="ma-0">
+                                @_ficha.vchGiro
+                            </MudChip>
+                            <MudChip T="string"
+                                     Size="Size.Small"
+                                     Color="@TendenciaColor(_ficha.vchTendenciaClave)"
+                                     Variant="Variant.Filled"
+                                     Class="ma-0">
+                                @(_ficha.bTienePeriodoPrevio
+                                    ? $"{(_ficha.dcVariacionPct >= 0 ? "+" : "")}{_ficha.dcVariacionPct:N1}% · {_ficha.vchTendenciaEtiqueta}"
+                                    : _ficha.vchTendenciaEtiqueta)
+                            </MudChip>
+                        }
+                    </div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @if (_ficha is not null)
+                        {
+                            <span>@_ficha.vchZona · Repartidor: <strong>@_ficha.vchVendedorTitular</strong> · Días: <span class="mono-font">@_ficha.vchDiasVisita</span></span>
+                        }
+                        else
+                        {
+                            <span>Cargando expediente comercial...</span>
+                        }
+                    </MudText>
+                </div>
+            </div>
+
+            <div class="d-flex align-center gap-2 flex-wrap">
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Rounded.GridView"
+                           OnClick="IrAGaleriaClientes">
+                    Ver galería
+                </MudButton>
+
+                <MudTooltip Text="Actualizar expediente">
+                    <MudIconButton Icon="@Icons.Material.Rounded.Autorenew"
+                                   Class="mirador-circle-btn"
+                                   Disabled="_cargandoFicha"
+                                   OnClick="CargarExpedienteAsync" />
+                </MudTooltip>
+
+                <MudTooltip Text="Cerrar pestaña de este cliente">
+                    <MudIconButton Icon="@Icons.Material.Rounded.Close"
+                                   Class="mirador-circle-btn"
+                                   OnClick="CerrarPestana" />
+                </MudTooltip>
+            </div>
+        </div>
+    </MudPaper>
+
+    @if (_cargandoFicha && _ficha is null)
+    {
+        <div class="d-flex flex-column align-center justify-center py-12">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">Consultando expediente del cliente...</MudText>
+        </div>
+    }
+    else if (_ficha is not null)
+    {
+        @* 3 Sub-Tabs modulares con KeepPanelsAlive="false" e iconos solos en móvil *@
+        <MudTabs ActivePanelIndex="_tabActivo"
+                 ActivePanelIndexChanged="OnSubTabChanged"
+                 KeepPanelsAlive="false"
+                 Elevation="0"
+                 Rounded="true"
+                 ApplyEffectsToContainer="true"
+                 Class="dashboard-inner-tabs mirador-responsive-inner-tabs">
+
+            <MudTabPanel>
+                <TabContent>
+                    <MudTooltip Text="Ficha, Logística y Mapa">
+                        <div class="d-inline-flex align-center gap-2">
+                            <MudIcon Icon="@Icons.Material.Rounded.Storefront" Size="Size.Small" />
+                            <span class="mirador-inner-tab-text">General y Mapa</span>
+                        </div>
+                    </MudTooltip>
+                </TabContent>
+                <ChildContent>
+                    <div class="pt-4">
+                        <TabClienteGeneral Ficha="_ficha"
+                                           DiasSemana="_diasSemana"
+                                           MotivosVisita="_motivosVisita"
+                                           CatalogoGiros="_catalogoGiros"
+                                           OnGuardarGiro="GuardarGiroClienteAsync"
+                                           OnAbrirDistribuidor="AbrirDistribuidorEnTab" />
+                    </div>
+                </ChildContent>
+            </MudTabPanel>
+
+            <MudTabPanel>
+                <TabContent>
+                    <MudTooltip Text="Estadísticas y Tendencia (¿Compra más o menos?)">
+                        <div class="d-inline-flex align-center gap-2">
+                            <MudIcon Icon="@Icons.Material.Rounded.TrendingUp" Size="Size.Small" />
+                            <span class="mirador-inner-tab-text">Estadísticas y Tendencia</span>
+                        </div>
+                    </MudTooltip>
+                </TabContent>
+                <ChildContent>
+                    <div class="pt-4">
+                        <TabClienteEstadisticas Main="_main"
+                                                IdCliente="iIdCliente"
+                                                FechaInicioInicial="dtFechaInicioInicial"
+                                                FechaFinInicial="dtFechaFinInicial"
+                                                PeriodoInicial="@vchPeriodoInicial" />
+                    </div>
+                </ChildContent>
+            </MudTabPanel>
+
+            <MudTabPanel>
+                <TabContent>
+                    <MudTooltip Text="Sabores Preferidos e Historial de Pedidos">
+                        <div class="d-inline-flex align-center gap-2">
+                            <MudIcon Icon="@Icons.Material.Rounded.ReceiptLong" Size="Size.Small" />
+                            <span class="mirador-inner-tab-text">Sabores e Historial</span>
+                        </div>
+                    </MudTooltip>
+                </TabContent>
+                <ChildContent>
+                    <div class="pt-4">
+                        <TabClienteHistorial Main="_main"
+                                             DashboardApi="_dashboardApi"
+                                             IdCliente="iIdCliente"
+                                             FechaInicio="dtFechaInicioInicial"
+                                             FechaFin="dtFechaFinInicial" />
+                    </div>
+                </ChildContent>
+            </MudTabPanel>
+        </MudTabs>
+    }
+</div>

@@ -1,0 +1,94 @@
+@implements IAsyncDisposable
+@using AguasMirador.Share.Objects.Clientes
+@inject IJSRuntime JS
+
+<div class="mirador-map-shell">
+    <div id="@_mapElementId" class="mirador-leaflet-canvas" style="height: 390px;"></div>
+</div>
+
+@code {
+    private readonly string _mapElementId = $"mirador-cli-map-{Guid.NewGuid():N}";
+    private bool _rendered;
+
+    /// <summary>Ficha del cliente con coordenadas GPS y datos para el popup informativo.</summary>
+    [Parameter, EditorRequired] public ClienteExpedienteRow Ficha { get; set; } = default!;
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _rendered = true;
+            await RenderPinAsync();
+        }
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_rendered)
+        {
+            await RenderPinAsync();
+        }
+    }
+
+    /// <summary>Recentra el mapa en la ubicación del establecimiento.</summary>
+    public async Task RecentrarAsync()
+    {
+        if (_rendered)
+        {
+            await RenderPinAsync();
+        }
+    }
+
+    private async Task RenderPinAsync()
+    {
+        var ultima = Ficha.dtUltimaCompraHist.Year > 1901
+            ? $"{Ficha.dtUltimaCompraHist:dd/MM/yyyy} · ${Ficha.mUltimaCompraHist:N0}"
+            : "Sin compras";
+
+        var dirCompleta = string.Join(", ",
+            new[] { Ficha.vchDireccion, Ficha.vchColonia, Ficha.vchCiudad }
+                .Where(s => !string.IsNullOrWhiteSpace(s)));
+
+        var payload = new
+        {
+            tieneGps = Ficha.bTieneGps,
+            lat = Ficha.dcLatitud,
+            lng = Ficha.dcLongitud,
+            codigo = Ficha.vchCodigo,
+            nombre = Ficha.vchNombre,
+            giro = Ficha.vchGiro,
+            direccion = string.IsNullOrWhiteSpace(dirCompleta) ? Ficha.vchZona : dirCompleta,
+            repartidor = Ficha.vchVendedorTitular,
+            diasVisita = Ficha.vchDiasVisita,
+            ultimaCompra = ultima,
+            estado = Ficha.vchTendenciaClave
+        };
+
+        try
+        {
+            await JS.InvokeVoidAsync("miradorMap.renderSingleClient", _mapElementId, payload);
+        }
+        catch (JSDisconnectedException)
+        {
+            // Ignorar si el circuito/pestaña ya se desmontó
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        if (_rendered)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("miradorMap.dispose", _mapElementId);
+            }
+            catch
+            {
+                // Sin acción al cerrar pestaña
+            }
+        }
+    }
+}
