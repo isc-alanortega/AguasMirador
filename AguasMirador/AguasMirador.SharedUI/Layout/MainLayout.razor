@@ -1,0 +1,102 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject MovilSessionState Session
+@inject IConnectivityHostService Connectivity
+@inject IGpsHostService Gps
+@inject ISecureStorageHostService Secure
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+
+<MudThemeProvider Theme="_theme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<div class="mirador-shell" data-testid="mirador-movil-shell">
+    <div class="mirador-topbar d-flex align-center justify-space-between">
+        <div class="d-flex align-center gap-2">
+            <MudIcon Icon="@Icons.Material.Rounded.MyLocation" Size="Size.Small" Style="color:#F27A1A;" />
+            <div>
+                <div style="font-weight:800;font-size:0.88rem;">El Mirador® Ruta Móvil</div>
+                <div class="mono-font" style="font-size:0.70rem;opacity:0.82;">
+                    @(Session.Autenticado ? $"{Session.NombreRepartidor} · GPS {(Gps.GpsSegundoPlanoActivo ? "ACTIVO" : "OFF")}" : "Sin sesión")
+                </div>
+            </div>
+        </div>
+        <div class="d-flex align-center gap-1">
+            <MudChip T="string" Size="Size.Small"
+                     Color="@(Connectivity.EstaEnLinea ? Color.Success : Color.Warning)"
+                     Variant="Variant.Filled"
+                     data-testid="chip-estado-red">
+                @Connectivity.EtiquetaEstado
+            </MudChip>
+            @if (Session.Autenticado)
+            {
+                <MudIconButton Icon="@Icons.Material.Rounded.Logout"
+                               Color="Color.Inherit"
+                               Size="Size.Small"
+                               Title="Cerrar sesión"
+                               data-testid="btn-logout-topbar"
+                               OnClick="CerrarSesionAsync" />
+            }
+        </div>
+    </div>
+
+    <div class="mirador-content">
+        @Body
+    </div>
+
+    @if (Session.Autenticado)
+    {
+        <nav class="mirador-bottom-nav" data-testid="movil-bottom-nav">
+            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Rounded.Inventory"
+                       data-testid="movil-nav-carga"
+                       OnClick="@(() => Nav.NavigateTo("/hoy"))">Carga</MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Rounded.Route"
+                       data-testid="movil-nav-ruta"
+                       OnClick="@(() => Nav.NavigateTo("/ruta"))">Ruta</MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Rounded.Storefront"
+                       data-testid="movil-nav-visita"
+                       Disabled="@(Session.ClienteEnVisita is null)"
+                       OnClick="@(() => Nav.NavigateTo(Session.ClienteEnVisita is null ? "/ruta" : $"/visita/{Session.ClienteEnVisita.IdCliente}"))">Visita</MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Rounded.Sync"
+                       data-testid="movil-nav-cierre"
+                       OnClick="@(() => Nav.NavigateTo("/cierre"))">Sync</MudButton>
+        </nav>
+    }
+</div>
+
+@code {
+    private readonly MudTheme _theme = new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#F27A1A",
+            Secondary = "#5E9E28",
+            AppbarBackground = "#121212",
+            Background = "#fffdf9",
+            Surface = "#ffffff"
+        }
+    };
+
+    /// <inheritdoc />
+    protected override void OnInitialized() => Session.OnSessionChanged += OnSessionChanged;
+
+    private void OnSessionChanged() => InvokeAsync(StateHasChanged);
+
+    private async Task CerrarSesionAsync()
+    {
+        Session.CerrarSesion();
+        await Secure.RemoveAsync("movil.session.userId");
+        Snackbar.Add("Sesión cerrada. Puedes entrar con otro repartidor.", Severity.Info);
+        Nav.NavigateTo("/login", forceLoad: false);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => Session.OnSessionChanged -= OnSessionChanged;
+}

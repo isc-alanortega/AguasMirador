@@ -1,0 +1,15 @@
+﻿@using AguasMirador.SharedUI
+@using AguasMirador.SharedUI.Layout
+
+<Router AppAssembly="@typeof(AguasMirador.SharedUI.App).Assembly"
+        AdditionalAssemblies="new[] { typeof(Program).Assembly }">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="@typeof(MainLayout)">
+            <MudAlert Severity="Severity.Warning">Ruta no encontrada.</MudAlert>
+        </LayoutView>
+    </NotFound>
+</Router>

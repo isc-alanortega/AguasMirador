@@ -1,0 +1,119 @@
+@page "/hoy"
+@inject MiradorMovilMockService Mock
+@inject MovilSessionState Session
+@inject IGpsHostService Gps
+@inject IConnectivityHostService Connectivity
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+@implements IDisposable
+
+<div data-testid="movil-view-carga">
+    <MudPaper Class="pa-3 mb-3" Elevation="0" Style="background:rgba(94,158,40,0.08);border:1px solid rgba(94,158,40,0.28);border-radius:12px;">
+        <MudText Typo="Typo.subtitle2" Style="font-weight:800;">Semáforo nativo de inicio de ruta</MudText>
+        <div class="mt-1" style="font-size:0.80rem;">
+            <div>✓ GPS @(Gps.GpsSegundoPlanoActivo ? "activo" : "inactivo") · permiso todo el tiempo @(Gps.PermisoUbicacionTodoElTiempo ? "OK" : "Falta")</div>
+            <div>✓ Geocerca urbana @Mock.ReglasMovil.RadioGeocercaUrbanoM m / sierra @Mock.ReglasMovil.RadioGeocercaSierraM m</div>
+            <div>✓ Catálogo LP003 y motivos en mock local</div>
+        </div>
+    </MudPaper>
+
+    <MudPaper Class="pa-3 mb-3" Elevation="0" Style="border:1.5px solid rgba(242,122,26,0.28);border-radius:12px;background:rgba(242,122,26,0.04);">
+        <MudText Typo="Typo.caption" Class="mb-2" Style="font-weight:700;">Simulador de campo (mock)</MudText>
+        <MudSelect T="int" Value="Gps.DistanciaMetros" ValueChanged="OnDistancia" Label="Distancia GPS al local" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" data-testid="select-distancia-gps">
+            <MudSelectItem Value="12">12 m · Dentro de geocerca</MudSelectItem>
+            <MudSelectItem Value="24">24 m · Rebote techo lámina</MudSelectItem>
+            <MudSelectItem Value="85">85 m · Fuera de geocerca</MudSelectItem>
+        </MudSelect>
+        <MudSwitch T="bool" Value="Gps.EsFakeGps" ValueChanged="OnFakeGps" Color="Color.Error" Label="Fake GPS" data-testid="switch-fake-gps" Class="mb-1" />
+        <MudSwitch T="bool" Value="@(!Connectivity.EstaEnLinea)" ValueChanged="OnSierra" Color="Color.Warning" Label="Modo Sierra (Sin Red)" data-testid="switch-modo-sierra" />
+    </MudPaper>
+
+    @if (Carga is null)
+    {
+        <MudAlert Severity="Severity.Info">No tienes hojas de carga asignadas en este momento.</MudAlert>
+    }
+    else
+    {
+        <div class="mirador-card" data-testid="card-carga-movil">
+            <div class="d-flex align-center justify-space-between mb-2">
+                <div>
+                    <strong class="mono-font">@Carga.Folio</strong>
+                    <div class="mud-text-secondary" style="font-size:0.76rem;">@Carga.NombreUnidad</div>
+                </div>
+                <MudChip T="string" Size="Size.Small" data-testid="chip-estatus-carga-movil"
+                         Color="@(Carga.Estatus == "ACEPTADA" ? Color.Success : Color.Warning)">
+                    @Carga.Estatus
+                </MudChip>
+            </div>
+
+            @foreach (var lin in Carga.Lineas)
+            {
+                <div class="d-flex justify-space-between py-1" style="border-bottom:1px dashed var(--border-subtle);font-size:0.84rem;">
+                    <span><strong>@lin.Producto</strong></span>
+                    <span class="mono-font">
+                        @(Carga.Estatus == "ACEPTADA" ? $"Disp: {lin.DisponibleEnCamion} / {lin.CantidadAceptada}" : $"{lin.CantidadAsignada} botellas")
+                    </span>
+                </div>
+            }
+
+            @if (Carga.Estatus == "NOTIFICADA")
+            {
+                <MudTextField T="string" @bind-Value="_obs" Label="Observación (si observas diferencia)" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-3" data-testid="input-obs-carga-movil" />
+                <div class="d-flex gap-2 mt-3">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error" FullWidth="true" OnClick="@(() => Responder(false))">Observar</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Rounded.CheckCircle"
+                               data-testid="btn-movil-aceptar-carga" OnClick="@(() => Responder(true))">Aceptar Carga</MudButton>
+                </div>
+            }
+            else
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Class="mt-3"
+                           EndIcon="@Icons.Material.Rounded.ArrowForward" OnClick="@(() => Nav.NavigateTo("/ruta"))">
+                    Ir a hoja de ruta
+                </MudButton>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private string _obs = string.Empty;
+
+    private RutaCargaCamionMock? Carga =>
+        Mock.CargasRuta.FirstOrDefault(c => c.IdUsuarioChofer == Session.IdRepartidorActivo && c.Estatus != "LIQUIDADA");
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        if (!Session.Autenticado)
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+
+        Mock.OnStateChanged += OnChanged;
+    }
+
+    private void OnDistancia(int m)
+    {
+        Gps.DistanciaMetros = m;
+        Gps.PrecisionMetros = m == 24 ? 18 : 6;
+    }
+
+    private void OnFakeGps(bool v) => Gps.EsFakeGps = v;
+
+    private void OnSierra(bool sinRed) => Connectivity.EstaEnLinea = !sinRed;
+
+    private void Responder(bool aceptar)
+    {
+        if (Carga is null) return;
+        var (ok, msg) = Mock.ResponderCargaDesdeMovil(Carga.IdRutaCarga, aceptar, _obs);
+        Snackbar.Add(msg, ok ? Severity.Success : Severity.Error);
+        if (ok && aceptar) Nav.NavigateTo("/ruta");
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    /// <inheritdoc />
+    public void Dispose() => Mock.OnStateChanged -= OnChanged;
+}

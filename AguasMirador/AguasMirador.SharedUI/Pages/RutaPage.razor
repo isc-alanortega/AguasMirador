@@ -1,0 +1,132 @@
+@page "/ruta"
+@inject MiradorMovilMockService Mock
+@inject MovilSessionState Session
+@inject IGpsHostService Gps
+@inject IConnectivityHostService Connectivity
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+@implements IDisposable
+
+<div data-testid="movil-view-ruta">
+    <div class="d-flex align-center justify-space-between mb-3">
+        <MudText Typo="Typo.subtitle1" Style="font-weight:800;">Paradas optimizadas de hoy</MudText>
+        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary"
+                   StartIcon="@Icons.Material.Rounded.AddBusiness"
+                   data-testid="btn-movil-nuevo-prospecto"
+                   OnClick="@(() => _alta = !_alta)">+ Prospecto</MudButton>
+    </div>
+
+    @if (_alta)
+    {
+        <MudPaper Class="pa-3 mb-3" Elevation="0" data-testid="form-movil-prospecto"
+                  Style="background:rgba(242,122,26,0.08);border:1.5px solid rgba(242,122,26,0.32);border-radius:12px;">
+            <MudText Typo="Typo.subtitle2" Style="font-weight:800;" Class="mb-2">Alta de prospecto en calle</MudText>
+            <MudTextField T="string" @bind-Value="_prosNombre" Label="Nombre del negocio" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" data-testid="input-pros-nombre" />
+            <MudTextField T="string" @bind-Value="_prosEncargado" Label="Encargado" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" data-testid="input-pros-encargado" />
+            <MudTextField T="string" @bind-Value="_prosTelefono" Label="Teléfono / WhatsApp" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" />
+            <MudSelect T="string" @bind-Value="_prosGiro" Label="Giro" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2">
+                <MudSelectItem Value="@("Miscelánea / Abarrotes")">Miscelánea / Abarrotes</MudSelectItem>
+                <MudSelectItem Value="@("Gorditas / Taquería")">Gorditas / Taquería</MudSelectItem>
+                <MudSelectItem Value="@("Comedor / Lonchería")">Comedor / Lonchería</MudSelectItem>
+            </MudSelect>
+            <div class="d-flex justify-end gap-2">
+                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => _alta = false)">Cancelar</MudButton>
+                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" data-testid="btn-guardar-prospecto" OnClick="GuardarProspecto">Registrar</MudButton>
+            </div>
+        </MudPaper>
+    }
+
+    @foreach (var parada in Paradas)
+    {
+        <div class="mirador-card" data-testid="@($"parada-card-{parada.IdCliente}")">
+            <div class="d-flex align-center justify-space-between">
+                <div>
+                    <span class="mono-font" style="font-weight:800;color:var(--accent-deep);">#@parada.OrdenRutaActual</span>
+                    <strong class="ml-1">@parada.NombreNegocio</strong>
+                </div>
+                <MudChip T="string" Size="Size.Small" data-testid="@($"badge-tipo-cliente-{parada.IdCliente}")"
+                         Color="@(parada.EsProspecto ? Color.Warning : Color.Success)">
+                    @(parada.EsProspecto ? "PROSPECTO" : "CLIENTE DIRECTO")
+                </MudChip>
+            </div>
+            <div class="mud-text-secondary mt-1" style="font-size:0.78rem;">@parada.Direccion · @parada.Encargado</div>
+            <div class="d-flex align-center justify-space-between flex-wrap gap-1 mt-2">
+                <div class="d-flex align-center gap-1 flex-wrap">
+                    @if (parada.CreditoHabilitado)
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(parada.BloqueadoCredito ? Color.Error : Color.Info)" Class="ma-0">
+                            @(parada.BloqueadoCredito ? "Crédito bloqueado" : $"Disp: ${parada.CreditoDisponible:N0}")
+                        </MudChip>
+                    }
+                    @if (!string.IsNullOrEmpty(parada.CodigoQrActivoAsignado))
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="ma-0">Refri @parada.CodigoQrActivoAsignado</MudChip>
+                    }
+                    @if (parada.EstatusVisitaHoy != "PENDIENTE")
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Class="ma-0">@parada.ResumenUltimaAccionHoy</MudChip>
+                    }
+                </div>
+                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Rounded.WhereToVote"
+                           data-testid="@($"btn-checkin-{parada.IdCliente}")"
+                           OnClick="@(() => CheckIn(parada))">Check-in GPS</MudButton>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private bool _alta;
+    private string _prosNombre = string.Empty;
+    private string _prosEncargado = string.Empty;
+    private string _prosTelefono = string.Empty;
+    private string _prosGiro = "Miscelánea / Abarrotes";
+
+    private List<ClienteOperativoMock> Paradas =>
+        Mock.ClientesRuta.Where(c => c.IdRepartidorTitular == Session.IdRepartidorActivo).OrderBy(c => c.OrdenRutaActual).ToList();
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        if (!Session.Autenticado)
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+
+        Mock.OnStateChanged += OnChanged;
+    }
+
+    private void GuardarProspecto()
+    {
+        var (ok, msg, _) = Mock.RegistrarProspectoEnCalle(
+            _prosNombre, _prosEncargado, _prosTelefono, _prosGiro, 1, Session.IdRepartidorActivo, !Connectivity.EstaEnLinea);
+        Snackbar.Add(msg, ok ? Severity.Success : Severity.Error);
+        if (ok)
+        {
+            _prosNombre = _prosEncargado = _prosTelefono = string.Empty;
+            _alta = false;
+        }
+    }
+
+    private void CheckIn(ClienteOperativoMock parada)
+    {
+        var (permitido, titulo, detalle) = Mock.ValidarCheckInGeocerca(
+            parada, Gps.DistanciaMetros, Gps.PrecisionMetros, Gps.EsFakeGps, adjuntoFotoFachadaExcepcion: false);
+        if (!permitido)
+        {
+            Snackbar.Add($"{titulo}: {detalle}", Severity.Error);
+            return;
+        }
+
+        Session.ClienteEnVisita = parada;
+        Snackbar.Add($"{titulo} — {detalle}", Severity.Success);
+        Nav.NavigateTo($"/visita/{parada.IdCliente}");
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    /// <inheritdoc />
+    public void Dispose() => Mock.OnStateChanged -= OnChanged;
+}

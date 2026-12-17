@@ -1,0 +1,115 @@
+@page "/"
+@page "/login"
+@inject MiradorMovilMockService Mock
+@inject MovilSessionState Session
+@inject ISecureStorageHostService Secure
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+
+<div data-testid="page-login" class="text-center">
+    <MudText Typo="Typo.h5" Style="font-weight:800;" Class="mb-1">Iniciar ruta</MudText>
+    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
+        Elige repartidor e ingresa su PIN de 4 dígitos
+    </MudText>
+
+    <MudSelect T="int" Value="_idUsuario" ValueChanged="OnUsuarioChanged"
+               Label="Repartidor" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2 text-start">
+        @foreach (var u in Mock.Usuarios.Where(x => x.OperaRutaMovil && x.Activo))
+        {
+            <MudSelectItem Value="@u.IdUsuario">@u.Nombre · @u.Rol</MudSelectItem>
+        }
+    </MudSelect>
+
+    @if (_usuarioSel is not null)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2 text-start" data-testid="hint-pin-mock">
+            Mock PIN: <strong class="mono-font">@_usuarioSel.PinOffline</strong>
+            · Unidad: @(string.IsNullOrWhiteSpace(_usuarioSel.Dispositivo) ? "—" : _usuarioSel.Dispositivo)
+        </MudAlert>
+    }
+
+    <MudText Typo="Typo.h4" Class="mono-font mb-2" data-testid="lbl-pin-mask">
+        @(string.IsNullOrEmpty(_pin) ? "····" : new string('•', _pin.Length).PadRight(4, '·'))
+    </MudText>
+
+    <div class="login-pin-grid">
+        @foreach (var d in new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "✓" })
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Style="min-height:3rem;font-weight:700;"
+                       OnClick="@(() => Tecla(d))">@d</MudButton>
+        }
+    </div>
+</div>
+
+@code {
+    private int _idUsuario;
+    private string _pin = string.Empty;
+
+    private UsuarioOperativoMock? _usuarioSel =>
+        Mock.Usuarios.FirstOrDefault(x => x.IdUsuario == _idUsuario);
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        if (Session.Autenticado)
+        {
+            Nav.NavigateTo("/hoy");
+            return;
+        }
+
+        // Aram tiene carga NOTIFICADA + 6 paradas (camino feliz demo).
+        _idUsuario = Mock.Usuarios.FirstOrDefault(x => x.IdUsuario == 2)?.IdUsuario
+                     ?? Mock.Usuarios.FirstOrDefault(x => x.OperaRutaMovil)?.IdUsuario
+                     ?? 0;
+    }
+
+    private void OnUsuarioChanged(int id)
+    {
+        _idUsuario = id;
+        _pin = string.Empty;
+    }
+
+    private async Task Tecla(string d)
+    {
+        if (d == "C")
+        {
+            _pin = string.Empty;
+            return;
+        }
+
+        if (d == "✓")
+        {
+            await IntentarLoginAsync();
+            return;
+        }
+
+        if (_pin.Length >= 4) return;
+        _pin += d;
+        if (_pin.Length == 4)
+        {
+            await IntentarLoginAsync();
+        }
+    }
+
+    private async Task IntentarLoginAsync()
+    {
+        var user = Mock.Usuarios.FirstOrDefault(x => x.IdUsuario == _idUsuario);
+        if (user is null)
+        {
+            Snackbar.Add("Selecciona un repartidor.", Severity.Warning);
+            return;
+        }
+
+        if (!string.Equals(user.PinOffline, _pin, StringComparison.Ordinal))
+        {
+            Snackbar.Add("PIN incorrecto.", Severity.Error);
+            _pin = string.Empty;
+            return;
+        }
+
+        Session.IniciarSesion(user.IdUsuario, user.Nombre);
+        await Secure.SetAsync("movil.session.userId", user.IdUsuario.ToString());
+        Snackbar.Add($"Bienvenido, {user.Nombre}", Severity.Success);
+        Nav.NavigateTo("/hoy");
+    }
+}

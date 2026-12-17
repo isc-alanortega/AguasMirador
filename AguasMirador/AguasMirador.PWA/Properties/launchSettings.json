@@ -1,6 +1,6 @@
 {
   "profiles": {
-    "http": {
+    "AguasMirador.PWA": {
       "commandName": "Project",
       "dotnetRunMessages": true,
       "launchBrowser": true,

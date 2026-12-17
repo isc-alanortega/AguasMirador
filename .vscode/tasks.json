@@ -1,0 +1,94 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build-solution",
+      "type": "shell",
+      "command": "dotnet",
+      "args": ["build", "AguasMirador/AguasMirador.sln", "-v", "q"],
+      "group": "build",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "run-api",
+      "type": "shell",
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--project", "AguasMirador/AguasMirador.API/AguasMirador.API.csproj",
+        "--launch-profile", "AguasMirador.API",
+        "--no-build"
+      ],
+      "dependsOn": "build-solution",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "api",
+        "pattern": { "regexp": "^$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".",
+          "endsPattern": "Now listening on|Application started"
+        }
+      }
+    },
+    {
+      "label": "run-pwa",
+      "type": "shell",
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--project", "AguasMirador/AguasMirador.PWA/AguasMirador.PWA.csproj",
+        "--launch-profile", "AguasMirador.PWA",
+        "--no-build"
+      ],
+      "dependsOn": "build-solution",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "pwa",
+        "pattern": { "regexp": "^$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".",
+          "endsPattern": "Now listening on|Application started"
+        }
+      }
+    },
+    {
+      "label": "run-client-movil",
+      "type": "shell",
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--project", "AguasMirador/AguasMirador.Client/AguasMirador.Client.csproj",
+        "--launch-profile", "AguasMirador.Client",
+        "--no-build"
+      ],
+      "dependsOn": "build-solution",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "client",
+        "pattern": { "regexp": "^$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".",
+          "endsPattern": "Now listening on|Application started"
+        }
+      }
+    },
+    {
+      "label": "Dev: API + PWA",
+      "dependsOn": ["run-api", "run-pwa"],
+      "dependsOrder": "parallel",
+      "problemMatcher": [],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "Dev: Client móvil QA (5322)",
+      "dependsOn": ["run-client-movil"],
+      "problemMatcher": []
+    }
+  ]
+}

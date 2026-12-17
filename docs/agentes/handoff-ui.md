@@ -377,5 +377,66 @@ Script: `database/17_dashboard_detalles_y_kpis.sql` + `18_spGetMotivoSinVentaDet
 ### Pendientes para la siguiente etapa (solo tras cierre de afinación UI con Alan)
 
 - Afinar visualmente con Dirección cada pantalla y flujo sobre los mocks.
-- Una vez congelada la UI, ejecutar Fases 1 a 8 de Backend (`TAMIA` SQL + `.Share` + `.API` + `.Mobile` MAUI nativo) manteniendo en verde los **23 tests Playwright** de `aguas-mirador`.
+- Una vez congelada la UI, ejecutar Fases 1 a 8 de Backend (`TAMIA` SQL + `.Share` + `.API` + sincronización real MAUI) manteniendo en verde los **23 tests Playwright** de `aguas-mirador`.
+
+---
+
+## App Móvil — Triada SharedUI + Client + Mobile (mock, Android first)
+
+- **Fecha:** 2026-12-17 (`America/Mexico_City`)
+- **Estado:** `ui-lista` (scaffold + pantallas mock enriquecidas; **sin** GPS foreground real, FCM, SQLite WAL ni `MovilSync` API)
+- **Estándar:** `FRONTEND_SHAREDUI_MAUI.md` — un solo cambio en SharedUI actualiza Client y Mobile
+- **Puertos:** Client QA `http://localhost:5322` · API (futuro) `5320` · emulador Android `http://10.0.2.2:5320`
+
+### Proyectos
+
+| Proyecto | Rol | TFM |
+|----------|-----|-----|
+| `AguasMirador.SharedUI` | RCL: pages, layout, mock, abstracciones | net10.0 |
+| `AguasMirador.Client` | Host WASM QA / Playwright viewport móvil | net10.0 · `:5322` |
+| `AguasMirador.Mobile` | MAUI Blazor Hybrid Android | net10.0-android |
+
+### Rutas SharedUI
+
+| Ruta | Pantalla |
+|------|----------|
+| `/` · `/login` | PIN 4 dígitos + hint mock del PIN seleccionado |
+| `/hoy` | Semáforo + aceptación/observación de carga + simulador GPS/Sierra |
+| `/ruta` | Paradas `#1..#N` + prospecto + check-in geocerca |
+| `/visita/{id}` | Venta / sin venta / comodato (censo, bitácora, solicitud) |
+| `/cierre` | Cola offline + sync mock + cerrar sesión |
+
+### Cerrar sesión (cambiar repartidor)
+
+- Icono **Logout** en topbar (`data-testid="btn-logout-topbar"`) cuando hay sesión.
+- También en `/cierre` → «Cerrar sesión / Cambiar repartidor».
+- `MovilSessionState` es **Singleton** + `OnSessionChanged` para refrescar layout/nav al cerrar.
+- Al cerrar: limpia sesión, borra `movil.session.userId` del secure storage y navega a `/login`.
+
+### PINs mock (OperaRutaMovil)
+
+| Usuario | Rol | PIN | Escenario seed |
+|---------|-----|-----|----------------|
+| Jonathan Mora | ADMIN | `1924` | Carga **CRG-03** NOTIFICADA + 4 paradas `CLI-401..404` |
+| Aram Morquecho | REPARTIDOR | `4810` | Carga NOTIFICADA + ruta Centro (camino feliz default en login) |
+| Dario Aguirre | REPARTIDOR | `7321` | Carga **ACEPTADA** (jornada en curso) + cola offline sierra pendiente |
+| Alfredo Aguirre | REPARTIDOR | `5590` | Carga **CRG-04** NOTIFICADA + paradas Nuevo Ideal |
+
+### Abstracciones de plataforma (stubs mock)
+
+- `IGpsHostService`, `IConnectivityHostService`, `IEvidenceCameraService`, `ISecureStorageHostService`
+- Implementaciones: `SharedUI/Platform/Mock*`
+
+### Archivos clave
+
+- `AguasMirador.SharedUI/DependencyInjection.cs` → `AddAguasMiradorSharedUI()` (`MovilSessionState` Singleton)
+- `AguasMirador.SharedUI/Services/MiradorMovilMockService.cs` (cargas/rutas/visitas/cola offline)
+- `AguasMirador.SharedUI/Layout/MainLayout.razor` (logout topbar)
+- `AguasMirador.Client/Program.cs` + `App.razor` (Router → SharedUI)
+- `AguasMirador.Mobile/MauiProgram.cs` + `Components/Routes.razor`
+
+### Pendientes nativos (fuera de este handoff)
+
+- `ForegroundService` GPS jornada, anti-mock real, FCM, SQLite outbox, cámara SkiaSharp, CORS/`api/MovilSync`
+- Migrar E2E `03-app-movil-repartidor` hacia Client `:5322` cuando se congele el host QA
 

@@ -1,0 +1,15 @@
+﻿@using AguasMirador.SharedUI
+@using AguasMirador.SharedUI.Layout
+
+<Router AppAssembly="@typeof(AguasMirador.SharedUI.App).Assembly"
+        AdditionalAssemblies="new[] { typeof(MauiProgram).Assembly }">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="@typeof(MainLayout)">
+            <p role="alert">Contenido no encontrado.</p>
+        </LayoutView>
+    </NotFound>
+</Router>

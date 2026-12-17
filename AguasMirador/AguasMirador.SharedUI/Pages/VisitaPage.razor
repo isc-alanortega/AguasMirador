@@ -1,0 +1,232 @@
+@page "/visita/{IdCliente:int}"
+@inject MiradorMovilMockService Mock
+@inject MovilSessionState Session
+@inject IConnectivityHostService Connectivity
+@inject IEvidenceCameraService Camera
+@inject IGpsHostService Gps
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+@implements IDisposable
+
+@if (_cli is null)
+{
+    <MudAlert Severity="Severity.Warning">Sin cliente en visita. Haz check-in desde la ruta.</MudAlert>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-2" OnClick="@(() => Nav.NavigateTo("/ruta"))">Ir a ruta</MudButton>
+}
+else
+{
+    <div data-testid="movil-panel-visita">
+        <div class="d-flex align-center justify-space-between mb-2">
+            <div>
+                <MudText Typo="Typo.subtitle1" Style="font-weight:800;">@_cli.NombreNegocio</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    Check-in a @Gps.DistanciaMetros m · @(_cli.EsProspecto ? "PROSPECTO" : $"Saldo ${_cli.SaldoActual:N2}")
+                </MudText>
+            </div>
+            <MudChip T="string" Size="Size.Small" Color="@(_cli.EsProspecto ? Color.Warning : Color.Success)">
+                @(_cli.EsProspecto ? "PROSPECTO" : "CLIENTE")
+            </MudChip>
+        </div>
+
+        <MudButtonGroup Size="Size.Small" Class="mb-3 d-flex">
+            <MudButton Variant="@(_modo == "VENTA" ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" data-testid="btn-submodo-venta" OnClick="@(() => _modo = "VENTA")">Surtir</MudButton>
+            <MudButton Variant="@(_modo == "NOVENTA" ? Variant.Filled : Variant.Outlined)" Color="Color.Warning" data-testid="btn-submodo-noventa" OnClick="@(() => _modo = "NOVENTA")">Sin venta</MudButton>
+            <MudButton Variant="@(_modo == "REFRI" ? Variant.Filled : Variant.Outlined)" Color="Color.Info" data-testid="btn-submodo-refri" OnClick="@(() => _modo = "REFRI")">Refri</MudButton>
+        </MudButtonGroup>
+
+        @if (_modo == "VENTA")
+        {
+            @foreach (var prod in Mock.Productos.Take(4))
+            {
+                var cant = _carrito.GetValueOrDefault(prod.IdProducto, 0);
+                <div class="d-flex align-center justify-space-between py-2" style="border-bottom:1px solid var(--border-subtle);">
+                    <div>
+                        <div style="font-weight:700;font-size:0.86rem;">@prod.Descripcion</div>
+                        <div class="mono-font mud-text-secondary" style="font-size:0.75rem;">$@prod.PrecioListaGeneral.ToString("N2")</div>
+                    </div>
+                    <div class="d-flex align-center gap-1">
+                        <MudIconButton Icon="@Icons.Material.Rounded.RemoveCircleOutline" Size="Size.Small" OnClick="@(() => Ajustar(prod.IdProducto, -1))" />
+                        <span class="mono-font px-2" style="font-weight:800;" data-testid="@($"qty-sku-{prod.Codigo}")">@cant</span>
+                        <MudIconButton Icon="@Icons.Material.Rounded.AddCircle" Size="Size.Small" Color="Color.Primary" data-testid="@($"btn-add-{prod.Codigo}")" OnClick="@(() => Ajustar(prod.IdProducto, 5))" />
+                    </div>
+                </div>
+            }
+
+            <MudGrid Spacing="2" Class="mt-2">
+                <MudItem xs="6"><MudNumericField T="int" @bind-Value="_devSana" Min="0" Label="Dev. sana" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="6"><MudNumericField T="int" @bind-Value="_merma" Min="0" Label="Merma" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-movil-merma" /></MudItem>
+                @if (_merma > 0)
+                {
+                    <MudItem xs="12">
+                        <MudCheckBox T="bool" @bind-Value="_fotoMerma" Color="Color.Primary" Label="Evidencia fotográfica de merma" data-testid="chk-foto-merma" />
+                        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="TomarFotoMerma">Tomar foto (mock)</MudButton>
+                    </MudItem>
+                }
+                <MudItem xs="6"><MudNumericField T="decimal" @bind-Value="_efectivo" Min="0" Label="Pago efectivo ($)" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-pago-efectivo" /></MudItem>
+                <MudItem xs="6"><MudTextField T="string" @bind-Value="_pinCredito" Label="PIN crédito 6 díg." MaxLength="6" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-pin-credito-movil" /></MudItem>
+            </MudGrid>
+
+            <div class="d-flex justify-space-between mt-3 pa-2" style="background:rgba(242,122,26,0.1);border-radius:8px;">
+                <span>Total</span>
+                <strong class="mono-font">$@Total.ToString("N2")</strong>
+            </div>
+
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Class="mt-3"
+                       data-testid="btn-movil-confirmar-venta" OnClick="ConfirmarVenta">Confirmar entrega</MudButton>
+        }
+        else if (_modo == "NOVENTA")
+        {
+            <MudSelect T="string" @bind-Value="_motivo" Label="Motivo obligatorio" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" data-testid="select-motivo-noventa">
+                @foreach (var m in Mock.Motivos.Where(x => x.Categoria == "NO_VENTA"))
+                {
+                    <MudSelectItem Value="@m.Descripcion">@m.Descripcion</MudSelectItem>
+                }
+            </MudSelect>
+            <MudTextField T="string" @bind-Value="_comentario" Label="Observación" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
+            <MudButton Variant="Variant.Filled" Color="Color.Warning" FullWidth="true" data-testid="btn-movil-confirmar-noventa" OnClick="ConfirmarSinVenta">Registrar sin venta</MudButton>
+        }
+        else
+        {
+            <div class="d-flex flex-wrap gap-1 mb-3">
+                <MudChip T="string" Size="Size.Small" OnClick="@(() => Mock.ActualizarCensoFrioCliente(_cli.IdCliente, "SIN_EQUIPO"))">No tiene</MudChip>
+                <MudChip T="string" Size="Size.Small" OnClick="@(() => Mock.ActualizarCensoFrioCliente(_cli.IdCliente, "EQUIPO_PROPIO"))">Propio</MudChip>
+                <MudChip T="string" Size="Size.Small" OnClick="@(() => Mock.ActualizarCensoFrioCliente(_cli.IdCliente, "COMODATO_MIRADOR"))">Comodato Mirador</MudChip>
+            </div>
+
+            @if (!string.IsNullOrEmpty(_cli.CodigoQrActivoAsignado))
+            {
+                <MudSelect T="string" @bind-Value="_estadoRefri" Label="Estado observado" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2">
+                    <MudSelectItem Value="@("OPTIMO")">Óptimo</MudSelectItem>
+                    <MudSelectItem Value="@("FALLA_ENFRIAMIENTO")">Falla enfriamiento</MudSelectItem>
+                    <MudSelectItem Value="@("INVADIDO_OTRA_MARCA")">Invadido otra marca</MudSelectItem>
+                </MudSelect>
+                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Info" FullWidth="true" Class="mb-3"
+                           data-testid="btn-movil-guardar-bitacora-refri" OnClick="GuardarBitacora">Foto bitácora refri</MudButton>
+            }
+
+            <MudSelect T="string" @bind-Value="_tipoRefri" Label="Equipo solicitado" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2">
+                <MudSelectItem Value="@("REFRI_1_PUERTA")">Refri 1 puerta</MudSelectItem>
+                <MudSelectItem Value="@("REFRI_2_PUERTAS")">Refri 2 puertas</MudSelectItem>
+                <MudSelectItem Value="@("HIELERA_GRANDE")">Hielera</MudSelectItem>
+            </MudSelect>
+            <MudNumericField T="decimal" @bind-Value="_litros" Label="Compromiso semanal (L)" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" />
+            <MudCheckBox T="bool" @bind-Value="_fotoEspacio" Color="Color.Primary" Label="Foto del espacio" data-testid="chk-foto-espacio-refri" />
+            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Class="mt-2"
+                       data-testid="btn-movil-solicitar-refri" OnClick="SolicitarRefri">Enviar solicitud</MudButton>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Id del cliente en la ruta.</summary>
+    [Parameter] public int IdCliente { get; set; }
+
+    private ClienteOperativoMock? _cli;
+    private string _modo = "VENTA";
+    private readonly Dictionary<int, int> _carrito = new();
+    private int _devSana;
+    private int _merma;
+    private bool _fotoMerma;
+    private decimal _efectivo;
+    private string _pinCredito = string.Empty;
+    private string _motivo = "Todavía tiene producto en refrigerador";
+    private string _comentario = string.Empty;
+    private string _estadoRefri = "OPTIMO";
+    private string _tipoRefri = "REFRI_1_PUERTA";
+    private decimal _litros = 45m;
+    private bool _fotoEspacio = true;
+
+    private decimal Total =>
+        _carrito.Sum(kv => (Mock.Productos.FirstOrDefault(p => p.IdProducto == kv.Key)?.PrecioListaGeneral ?? 0m) * kv.Value);
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (!Session.Autenticado)
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+
+        _cli = Session.ClienteEnVisita ?? Mock.ClientesRuta.FirstOrDefault(c => c.IdCliente == IdCliente);
+        if (_cli is not null)
+        {
+            Session.ClienteEnVisita = _cli;
+        }
+
+        if (_carrito.Count == 0 && Mock.Productos.Count > 0)
+        {
+            _carrito[Mock.Productos[0].IdProducto] = 5;
+            _efectivo = Total;
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnInitialized() => Mock.OnStateChanged += OnChanged;
+
+    private void Ajustar(int id, int delta)
+    {
+        _carrito[id] = Math.Max(0, _carrito.GetValueOrDefault(id, 0) + delta);
+        _efectivo = Total;
+    }
+
+    private async Task TomarFotoMerma()
+    {
+        var file = await Camera.CapturarEvidenciaAsync("MERMA");
+        _fotoMerma = true;
+        Snackbar.Add($"Foto mock: {file}", Severity.Info);
+    }
+
+    private void ConfirmarVenta()
+    {
+        if (_cli is null) return;
+        var (ok, msg) = Mock.RegistrarVentaVisitaMovil(
+            _cli.IdCliente, Session.IdRepartidorActivo, _carrito,
+            _devSana, _merma, _merma > 0 ? "Merma" : "Devolución sana", _fotoMerma,
+            _efectivo, 0m, _pinCredito, !Connectivity.EstaEnLinea);
+        Snackbar.Add(msg, ok ? Severity.Success : Severity.Error);
+        if (ok)
+        {
+            Session.ClienteEnVisita = null;
+            Nav.NavigateTo("/ruta");
+        }
+    }
+
+    private void ConfirmarSinVenta()
+    {
+        if (_cli is null) return;
+        var (ok, msg) = Mock.RegistrarVisitaSinVentaMovil(
+            _cli.IdCliente, Session.IdRepartidorActivo, _motivo, _comentario, !Connectivity.EstaEnLinea);
+        Snackbar.Add(msg, ok ? Severity.Success : Severity.Error);
+        if (ok)
+        {
+            Session.ClienteEnVisita = null;
+            Nav.NavigateTo("/ruta");
+        }
+    }
+
+    private async Task GuardarBitacora()
+    {
+        if (_cli is null) return;
+        var foto = await Camera.CapturarEvidenciaAsync("REFRI");
+        var (ok, msg) = Mock.RegistrarBitacoraFotoActivo(
+            _cli.IdCliente, _cli.CodigoQrActivoAsignado,
+            _estadoRefri, foto, "Bitácora desde SharedUI", Session.NombreRepartidor);
+        Snackbar.Add(msg, ok ? Severity.Success : Severity.Error);
+    }
+
+    private async Task SolicitarRefri()
+    {
+        if (_cli is null) return;
+        var foto = _fotoEspacio ? await Camera.CapturarEvidenciaAsync("ESPACIO_REFRI") : string.Empty;
+        var (ok, msg) = Mock.LevantarSolicitudRefrigeradorCampo(
+            _cli.IdCliente, _tipoRefri, _litros,
+            "Solicitud desde visita SharedUI", foto, Session.NombreRepartidor, !Connectivity.EstaEnLinea);
+        Snackbar.Add(msg, ok ? Severity.Success : Severity.Error);
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    /// <inheritdoc />
+    public void Dispose() => Mock.OnStateChanged -= OnChanged;
+}
