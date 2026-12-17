@@ -1,0 +1,413 @@
+@page "/credito-cobranza"
+@inherits EngramaWorkspaceComponent
+@implements IDisposable
+@inject MiradorOperacionMockService MockStore
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<div class="dashboard-inteligencia" data-testid="page-credito-cobranza">
+    <div class="d-flex align-center justify-space-between flex-wrap gap-3 mb-3">
+        <div class="d-flex align-center gap-3">
+            <span class="icon-orb-lg orb-jamaica">
+                <MudIcon Icon="@Icons.Material.Rounded.AccountBalanceWallet" Size="Size.Medium" />
+            </span>
+            <div>
+                <MudText Typo="Typo.h5" Class="mb-0" Style="font-weight: 800;">
+                    Crédito, Cobranza y Antigüedad de Cartera
+                </MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Límites de crédito por cliente, estado de cuenta, abonos, migración de libreta inicial y autorización PIN offline
+                </MudText>
+            </div>
+        </div>
+
+        <MockScenarioToolbar @bind-Escenario="_escenario"
+                             TituloVacio="Sin cuentas por cobrar ni líneas de crédito activas"
+                             MensajeVacio="Aún no se han configurado líneas de crédito ni saldos iniciales para los clientes."
+                             TituloError="Error simulado al consultar antigüedad de saldos" />
+    </div>
+
+    @if (_escenario == ModoEscenarioMock.Datos)
+    {
+        var carteraTotal = MockStore.ClientesRuta.Sum(c => c.SaldoActual);
+        var carteraVencida = MockStore.ClientesRuta.Where(c => c.DiasSaldoMasAntiguo > c.DiasCredito).Sum(c => c.SaldoActual);
+        var bloqueados = MockStore.ClientesRuta.Count(c => c.BloqueadoCredito);
+
+        <ComparativaYoYBanner ClaveModulo="CREDITO" />
+
+        <MudGrid Spacing="3" Class="mb-4">
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">CARTERA TOTAL VIVA</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800;" data-testid="kpi-cartera-total">$@carteraTotal.ToString("N2")</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Info">
+                        @MockStore.ClientesRuta.Count(c => c.SaldoActual > 0) clientes con saldo abierto
+                    </MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">AL CORRIENTE</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800;">$@((carteraTotal - carteraVencida).ToString("N2"))</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Success">Dentro de días plazo pactados</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">CARTERA VENCIDA</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800; color: var(--jamaica);">$@carteraVencida.ToString("N2")</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Error">Requiere gestión de cobranza en ruta</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">CLIENTES BLOQUEADOS</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800;">@bloqueados bloqueados</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@MockStore.PinesCredito.Count PINes offline emitidos hoy</MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        @if (!string.IsNullOrWhiteSpace(_feedback))
+        {
+            <MudAlert Severity="@(_error ? Severity.Error : Severity.Success)"
+                      Variant="Variant.Filled"
+                      Dense="true"
+                      Class="mb-3"
+                      data-testid="credito-feedback-alert"
+                      ShowCloseIcon="true"
+                      CloseIconClicked="@(() => _feedback = string.Empty)">
+                @_feedback
+            </MudAlert>
+        }
+
+        <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" Color="Color.Primary">
+            @* ================= TAB 1: CARTERA, ABONOS Y LÍMITES ================= *@
+            <MudTabPanel Text="1. Cartera, Límites y Abonos" Icon="@Icons.Material.Rounded.Payments">
+                <div class="pt-4" data-testid="section-cartera-credito">
+                    <MudPaper Class="pa-4 glass-card mb-4" Elevation="0">
+                        <MudText Typo="Typo.subtitle1" Style="font-weight: 800;" Class="mb-3">
+                            Registrar Abono de Cobranza o Ajustar Línea de Crédito
+                        </MudText>
+                        <MudGrid Spacing="2">
+                            <MudItem xs="12" sm="4">
+                                <MudSelect T="int" Value="_abonoIdCliente" ValueChanged="SeleccionarClienteAbono" Label="Cliente" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                    @foreach (var c in MockStore.ClientesRuta)
+                                    {
+                                        <MudSelectItem Value="@c.IdCliente">@c.NombreNegocio (Saldo: $@c.SaldoActual.ToString("N0"))</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="6" sm="2">
+                                <MudNumericField T="decimal" @bind-Value="_abonoMonto" Immediate="true" Label="Abono ($)" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-abono-monto" />
+                            </MudItem>
+                            <MudItem xs="6" sm="2">
+                                <MudSelect T="string" @bind-Value="_abonoMetodo" Label="Forma de pago" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                    <MudSelectItem Value="@("EFECTIVO")">Efectivo</MudSelectItem>
+                                    <MudSelectItem Value="@("TRANSFERENCIA")">Transferencia</MudSelectItem>
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="12" sm="4" Class="d-flex align-center gap-2">
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           FullWidth="true"
+                                           StartIcon="@Icons.Material.Rounded.ReceiptLong"
+                                           data-testid="btn-registrar-abono"
+                                           OnClick="AplicarAbonoOficina">
+                                    Aplicar Abono y Emitir Recibo
+                                </MudButton>
+                            </MudItem>
+                        </MudGrid>
+                    </MudPaper>
+
+                    <MudGrid Spacing="3">
+                        <MudItem xs="12" lg="7">
+                            <MudPaper Class="pa-4 glass-card" Elevation="0">
+                                <MudText Typo="Typo.subtitle1" Style="font-weight: 800;" Class="mb-2">Estado de Cartera por Cliente</MudText>
+                                <MudTable Items="MockStore.ClientesRuta" Hover="true" Dense="true" Elevation="0">
+                                    <HeaderContent>
+                                        <MudTh>Cliente</MudTh>
+                                        <MudTh>Límite / Plazo</MudTh>
+                                        <MudTh>Saldo Actual</MudTh>
+                                        <MudTh>Disponible</MudTh>
+                                        <MudTh>Antigüedad</MudTh>
+                                        <MudTh></MudTh>
+                                    </HeaderContent>
+                                    <RowTemplate>
+                                        <MudTd>
+                                            <strong>@context.NombreNegocio</strong>
+                                            <div class="mud-text-secondary" style="font-size:0.75rem;">@context.Zona · @context.Encargado</div>
+                                        </MudTd>
+                                        <MudTd Class="mono-font">
+                                            @(context.CreditoHabilitado ? $"${context.LimiteCredito:N0} ({context.DiasCredito}d)" : "Contado")
+                                        </MudTd>
+                                        <MudTd Class="mono-font"><strong>$@context.SaldoActual.ToString("N2")</strong></MudTd>
+                                        <MudTd Class="mono-font">$@context.CreditoDisponible.ToString("N2")</MudTd>
+                                        <MudTd>
+                                            <MudChip T="string" Size="Size.Small"
+                                                     Color="@(context.BloqueadoCredito || context.DiasSaldoMasAntiguo > context.DiasCredito ? Color.Error : (context.SaldoActual > 0 ? Color.Warning : Color.Success))">
+                                                @(context.BloqueadoCredito ? "Bloqueado" : (context.SaldoActual > 0 ? $"{context.DiasSaldoMasAntiguo} días" : "Al día"))
+                                            </MudChip>
+                                        </MudTd>
+                                        <MudTd>
+                                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                                                       OnClick="@(() => PrepararEdicionLimite(context))">
+                                                Límite
+                                            </MudButton>
+                                        </MudTd>
+                                    </RowTemplate>
+                                </MudTable>
+
+                                @if (_clienteEditandoLimite is not null)
+                                {
+                                    <MudPaper Class="pa-3 mt-3 rounded-xl" Elevation="0" Style="background: rgba(242,122,26,0.08);">
+                                        <MudText Typo="Typo.subtitle2" Style="font-weight: 800;" Class="mb-2">
+                                            Configurar Línea de Crédito — @_clienteEditandoLimite.NombreNegocio
+                                        </MudText>
+                                        <MudGrid Spacing="2" Class="align-center">
+                                            <MudItem xs="6" sm="3">
+                                                <MudSwitch T="bool" @bind-Value="_editCreditoHabilitado" Color="Color.Primary" Label="Crédito activo" />
+                                            </MudItem>
+                                            <MudItem xs="6" sm="3">
+                                                <MudNumericField T="decimal" @bind-Value="_editLimite" Immediate="true" Label="Límite ($)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                            </MudItem>
+                                            <MudItem xs="6" sm="2">
+                                                <MudNumericField T="int" @bind-Value="_editDias" Immediate="true" Label="Plazo (días)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                            </MudItem>
+                                            <MudItem xs="6" sm="2">
+                                                <MudSwitch T="bool" @bind-Value="_editBloqueado" Color="Color.Error" Label="Bloquear" />
+                                            </MudItem>
+                                            <MudItem xs="12" sm="2">
+                                                <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" OnClick="GuardarEdicionLimite">Guardar</MudButton>
+                                            </MudItem>
+                                        </MudGrid>
+                                    </MudPaper>
+                                }
+                            </MudPaper>
+                        </MudItem>
+
+                        <MudItem xs="12" lg="5">
+                            <MudPaper Class="pa-4 glass-card" Elevation="0">
+                                <MudText Typo="Typo.subtitle1" Style="font-weight: 800;" Class="mb-2">Estado de Cuenta / Movimientos Recientes</MudText>
+                                <MudTable Items="MockStore.MovimientosCredito.Take(8)" Hover="true" Dense="true" Elevation="0">
+                                    <HeaderContent>
+                                        <MudTh>Fecha</MudTh>
+                                        <MudTh>Cliente / Folio</MudTh>
+                                        <MudTh>Importe</MudTh>
+                                        <MudTh>Saldo</MudTh>
+                                    </HeaderContent>
+                                    <RowTemplate>
+                                        <MudTd Class="mono-font">@context.Fecha.ToString("dd/MM")</MudTd>
+                                        <MudTd>
+                                            <strong>@context.NombreCliente</strong>
+                                            <div class="mud-text-secondary mono-font" style="font-size:0.72rem;">@context.Tipo · @context.FolioReferencia</div>
+                                        </MudTd>
+                                        <MudTd Class="mono-font">
+                                            @if (context.Abono > 0)
+                                            {
+                                                <span style="color:var(--limon); font-weight:700;">-$@context.Abono.ToString("N0")</span>
+                                            }
+                                            else
+                                            {
+                                                <span style="color:var(--jamaica); font-weight:700;">+$@context.Cargo.ToString("N0")</span>
+                                            }
+                                        </MudTd>
+                                        <MudTd Class="mono-font">$@context.SaldoResultante.ToString("N0")</MudTd>
+                                    </RowTemplate>
+                                </MudTable>
+                            </MudPaper>
+                        </MudItem>
+                    </MudGrid>
+                </div>
+            </MudTabPanel>
+
+            @* ================= TAB 2: MIGRACIÓN DE LIBRETA INICIAL ================= *@
+            <MudTabPanel Text="2. Carga de Saldos Iniciales (Libreta)" Icon="@Icons.Material.Rounded.MenuBook">
+                <div class="pt-4" data-testid="section-libreta-inicial">
+                    <MudPaper Class="pa-4 glass-card" Elevation="0">
+                        <MudText Typo="Typo.subtitle1" Style="font-weight: 800;">
+                            Asistente de Carga de Saldos Previos a Apagar Handy
+                        </MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+                            Como en Handy las ventas a crédito quedaban registradas como contado o en libreta física, captura aquí el saldo inicial real de cada cliente para arrancar con cartera exacta.
+                        </MudText>
+
+                        <MudGrid Spacing="2" Class="align-center">
+                            <MudItem xs="12" sm="4">
+                                <MudSelect T="int" @bind-Value="_libretaIdCliente" Label="Establecimiento" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                    @foreach (var c in MockStore.ClientesRuta)
+                                    {
+                                        <MudSelectItem Value="@c.IdCliente">@c.NombreNegocio (@c.Zona)</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="6" sm="2">
+                                <MudNumericField T="decimal" @bind-Value="_libretaMonto" Immediate="true" Label="Saldo pendiente ($)" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-libreta-monto" />
+                            </MudItem>
+                            <MudItem xs="6" sm="2">
+                                <MudNumericField T="int" @bind-Value="_libretaDias" Immediate="true" Label="Antigüedad (días)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                            </MudItem>
+                            <MudItem xs="12" sm="2">
+                                <MudTextField T="string" @bind-Value="_libretaNota" Label="Nota / Folio libreta" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                            </MudItem>
+                            <MudItem xs="12" sm="2">
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           FullWidth="true"
+                                           data-testid="btn-cargar-saldo-libreta"
+                                           OnClick="RegistrarSaldoLibreta">
+                                    Cargar Saldo
+                                </MudButton>
+                            </MudItem>
+                        </MudGrid>
+                    </MudPaper>
+                </div>
+            </MudTabPanel>
+
+            @* ================= TAB 3: GENERADOR PIN OFFLINE 6 DÍGITOS ================= *@
+            <MudTabPanel Text="3. PIN Autorización Offline (6 Dígitos)" Icon="@Icons.Material.Rounded.Pin">
+                <div class="pt-4" data-testid="section-pin-offline">
+                    <MudGrid Spacing="3">
+                        <MudItem xs="12" md="6">
+                            <MudPaper Class="pa-4 glass-card" Elevation="0">
+                                <MudText Typo="Typo.subtitle1" Style="font-weight: 800;" Class="mb-2">
+                                    Autorización Telefónica para Rutas sin Señal (Guanaceví / Tepehuanes)
+                                </MudText>
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+                                    Cuando un cliente confiable rebasa su límite en una zona sin datos móviles, el repartidor llama por voz y aquí generas un PIN HMAC de 6 dígitos de un solo uso.
+                                </MudText>
+
+                                <MudSelect T="int" @bind-Value="_pinIdCliente" Label="Cliente que solicita crédito extraordinario" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
+                                    @foreach (var c in MockStore.ClientesRuta)
+                                    {
+                                        <MudSelectItem Value="@c.IdCliente">@c.NombreNegocio (Saldo: $@c.SaldoActual.ToString("N0") / Lím: $@c.LimiteCredito.ToString("N0"))</MudSelectItem>
+                                    }
+                                </MudSelect>
+
+                                <MudNumericField T="decimal" @bind-Value="_pinMontoExtra" Immediate="true" Label="Monto extra autorizado para este pedido ($)" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" data-testid="input-pin-monto" />
+
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           FullWidth="true"
+                                           StartIcon="@Icons.Material.Rounded.VpnKey"
+                                           data-testid="btn-generar-pin-offline"
+                                           OnClick="GenerarPinOffline">
+                                    Generar PIN Offline de 6 Dígitos
+                                </MudButton>
+                            </MudPaper>
+                        </MudItem>
+
+                        <MudItem xs="12" md="6">
+                            <MudPaper Class="pa-4 glass-card" Elevation="0" data-testid="lista-pines-emitidos">
+                                <MudText Typo="Typo.subtitle1" Style="font-weight: 800;" Class="mb-2">Bitácora de PINes Emitidos Hoy</MudText>
+                                @foreach (var p in MockStore.PinesCredito)
+                                {
+                                    <div class="d-flex align-center justify-space-between py-2" style="border-bottom: 1px dashed var(--border-subtle);">
+                                        <div>
+                                            <span class="mono-font px-2 py-1 rounded" style="background: #121212; color: #ffffff; font-weight: 800; font-size: 0.95rem;">
+                                                @p.CodigoPin6Digitos
+                                            </span>
+                                            <strong class="ml-2">@p.NombreCliente</strong>
+                                            <div class="mud-text-secondary" style="font-size: 0.76rem;">
+                                                Hasta +$@p.MontoExtraAutorizado.ToString("N2") · Chofer: @p.Repartidor
+                                            </div>
+                                        </div>
+                                        <MudChip T="string" Size="Size.Small" Color="@(p.ConsumidoEnRuta ? Color.Default : Color.Success)">
+                                            @(p.ConsumidoEnRuta ? "Usado" : "Vigente")
+                                        </MudChip>
+                                    </div>
+                                }
+                            </MudPaper>
+                        </MudItem>
+                    </MudGrid>
+                </div>
+            </MudTabPanel>
+        </MudTabs>
+    }
+</div>
+
+@code {
+    private ModoEscenarioMock _escenario = ModoEscenarioMock.Datos;
+    private string _feedback = string.Empty;
+    private bool _error;
+
+    private int _abonoIdCliente = 101;
+    private decimal _abonoMonto = 300m;
+    private string _abonoMetodo = "EFECTIVO";
+
+    private ClienteOperativoMock? _clienteEditandoLimite;
+    private bool _editCreditoHabilitado;
+    private decimal _editLimite;
+    private int _editDias;
+    private bool _editBloqueado;
+
+    private int _libretaIdCliente = 105;
+    private decimal _libretaMonto = 640m;
+    private int _libretaDias = 10;
+    private string _libretaNota = "NOTA-LIB-44";
+
+    private int _pinIdCliente = 104;
+    private decimal _pinMontoExtra = 450m;
+
+    protected override void OnInitialized()
+    {
+        MockStore.OnStateChanged += HandleStoreChanged;
+        var uri = Navigation.Uri;
+        if (uri.Contains("escenario=vacio", StringComparison.OrdinalIgnoreCase)) _escenario = ModoEscenarioMock.Vacio;
+        else if (uri.Contains("escenario=error", StringComparison.OrdinalIgnoreCase)) _escenario = ModoEscenarioMock.Error;
+    }
+
+    private void SeleccionarClienteAbono(int id)
+    {
+        _abonoIdCliente = id;
+    }
+
+    private void AplicarAbonoOficina()
+    {
+        var (ok, msg) = MockStore.RegistrarAbonoCobranza(_abonoIdCliente, _abonoMonto, _abonoMetodo, "Jonathan Mora (Oficina)", enRutaMovil: false);
+        Notificar(ok, msg);
+    }
+
+    private void PrepararEdicionLimite(ClienteOperativoMock c)
+    {
+        _clienteEditandoLimite = c;
+        _editCreditoHabilitado = c.CreditoHabilitado;
+        _editLimite = c.LimiteCredito > 0 ? c.LimiteCredito : 1500m;
+        _editDias = c.DiasCredito;
+        _editBloqueado = c.BloqueadoCredito;
+    }
+
+    private void GuardarEdicionLimite()
+    {
+        if (_clienteEditandoLimite is null) return;
+        var (ok, msg) = MockStore.ConfigurarCreditoCliente(_clienteEditandoLimite.IdCliente, _editCreditoHabilitado, _editLimite, _editDias, _editBloqueado);
+        Notificar(ok, msg);
+        if (ok) _clienteEditandoLimite = null;
+    }
+
+    private void RegistrarSaldoLibreta()
+    {
+        var (ok, msg) = MockStore.RegistrarSaldoInicialLibreta(_libretaIdCliente, _libretaMonto, _libretaDias, _libretaNota);
+        Notificar(ok, msg);
+    }
+
+    private void GenerarPinOffline()
+    {
+        var (ok, msg, _) = MockStore.GenerarPinOfflineCredito(_pinIdCliente, _pinMontoExtra);
+        Notificar(ok, msg);
+    }
+
+    private void Notificar(bool ok, string msg)
+    {
+        _error = !ok;
+        _feedback = msg;
+        Snackbar.Add(msg, ok ? Severity.Success : Severity.Error);
+    }
+
+    private void HandleStoreChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        MockStore.OnStateChanged -= HandleStoreChanged;
+    }
+}

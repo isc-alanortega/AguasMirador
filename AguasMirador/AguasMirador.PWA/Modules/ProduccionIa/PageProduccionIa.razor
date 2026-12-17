@@ -1,0 +1,230 @@
+@page "/produccion-ia"
+@inherits EngramaWorkspaceComponent
+@implements IDisposable
+@inject MiradorOperacionMockService MockStore
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<div class="dashboard-inteligencia" data-testid="page-produccion-ia">
+    <div class="d-flex align-center justify-space-between flex-wrap gap-3 mb-3">
+        <div class="d-flex align-center gap-3">
+            <span class="icon-orb-lg orb-orange">
+                <MudIcon Icon="@Icons.Material.Rounded.PrecisionManufacturing" Size="Size.Medium" />
+            </span>
+            <div>
+                <MudText Typo="Typo.h5" Class="mb-0" Style="font-weight: 800;">
+                    Planificación Diaria de Producción con IA (Anti-Mermas)
+                </MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Estimación de botellas a producir para mañana por sabor y presentación cruzando YoY, clima en Durango y stock en Cámara Fría
+                </MudText>
+            </div>
+        </div>
+
+        <MockScenarioToolbar @bind-Escenario="_escenario"
+                             TituloVacio="Sin insumos históricos para generar plan de producción"
+                             MensajeVacio="No se encontraron curvas de demanda ni existencias de Cámara Fría para calcular mañana."
+                             TituloError="Error simulado en motor de pronóstico climático y demanda" />
+    </div>
+
+    @if (_escenario == ModoEscenarioMock.Datos)
+    {
+        var totalSugerido = MockStore.PlanProduccionActual.Sum(x => x.SugeridoProducirIA);
+        var totalAprobado = MockStore.PlanProduccionActual.Sum(x => x.AprobadoJefePlanta);
+        var stockDescontado = MockStore.PlanProduccionActual.Sum(x => x.StockSanoCamaraFria);
+
+        <ComparativaYoYBanner ClaveModulo="PRODUCCION" />
+
+        @* Barra de Pronóstico Climático y Simulador de Elasticidad Térmica *@
+        <MudPaper Class="pa-4 mb-4 glass-card" Elevation="0" data-testid="panel-clima-produccion">
+            <div class="d-flex align-center justify-space-between flex-wrap gap-3">
+                <div>
+                    <MudText Typo="Typo.subtitle1" Style="font-weight: 800;">
+                        Clima Pronosticado Mañana (Santiago Papasquiaro / Rutas Durango):
+                        <span class="mono-font" style="color: var(--accent-deep);">@MockStore.TempMaxMananaC°C · Lluvia @MockStore.ProbabilidadLluviaMananaPct%</span>
+                    </MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Simula escenarios meteorológicos para validar cómo el algoritmo protege contra mermas (base láctea) y quiebres de stock (cítricos/frutales):
+                    </MudText>
+                </div>
+
+                <MudButtonGroup Size="Size.Small">
+                    <MudButton Variant="@(MockStore.EscenarioClimaSeleccionado == "CALOR_31C" ? Variant.Filled : Variant.Outlined)"
+                               Color="Color.Warning"
+                               data-testid="btn-clima-calor"
+                               OnClick="@(() => MockStore.RecalcularPronosticoProduccionIA("CALOR_31C"))">
+                        Calor 31.5°C
+                    </MudButton>
+                    <MudButton Variant="@(MockStore.EscenarioClimaSeleccionado == "TEMPLADO_24C" ? Variant.Filled : Variant.Outlined)"
+                               Color="Color.Primary"
+                               data-testid="btn-clima-templado"
+                               OnClick="@(() => MockStore.RecalcularPronosticoProduccionIA("TEMPLADO_24C"))">
+                        Templado 24°C
+                    </MudButton>
+                    <MudButton Variant="@(MockStore.EscenarioClimaSeleccionado == "FRIO_LLUVIA_15C" ? Variant.Filled : Variant.Outlined)"
+                               Color="Color.Info"
+                               data-testid="btn-clima-frio"
+                               OnClick="@(() => MockStore.RecalcularPronosticoProduccionIA("FRIO_LLUVIA_15C"))">
+                        Frente Frío / Lluvia 15.5°C
+                    </MudButton>
+                </MudButtonGroup>
+            </div>
+        </MudPaper>
+
+        @* KPIs de Orden de Producción *@
+        <MudGrid Spacing="3" Class="mb-4">
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">SUGERENCIA IA MAÑANA</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800;" data-testid="kpi-sugerido-ia">@totalSugerido.ToString("N0") botellas</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Primary">19 presentaciones evaluadas</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">ORDEN APROBADA PLANTA</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800;" data-testid="kpi-aprobado-planta">@totalAprobado.ToString("N0") botellas</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Success">Editable por jefe de producción</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">DESCONTADO CÁMARA FRÍA</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800;">@stockDescontado.ToString("N0") sanas</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Info">Evita sobreproducción y caducidad</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">ESTATUS DE ORDEN</MudText>
+                    <MudText Typo="Typo.h6" Style="font-weight: 800;" data-testid="kpi-estatus-produccion">@MockStore.EstatusOrdenProduccionManana</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Meta merma &lt; 2.0%</MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        @if (!string.IsNullOrWhiteSpace(_feedback))
+        {
+            <MudAlert Severity="@(_error ? Severity.Error : Severity.Success)"
+                      Variant="Variant.Filled"
+                      Dense="true"
+                      Class="mb-3"
+                      data-testid="produccion-feedback-alert"
+                      ShowCloseIcon="true"
+                      CloseIconClicked="@(() => _feedback = string.Empty)">
+                @_feedback
+            </MudAlert>
+        }
+
+        <MudPaper Class="pa-4 glass-card" Elevation="0" data-testid="section-tabla-produccion">
+            <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+                <div class="d-flex align-center gap-2 flex-wrap">
+                    <MudText Typo="Typo.subtitle1" Style="font-weight: 800;">
+                        Hoja Maestra de Producción por Sabor y Presentación (1 L · 500 ml · Caja 1/4 L)
+                    </MudText>
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(_filtroPresentacion == "" ? Color.Primary : Color.Default)" OnClick="@(() => _filtroPresentacion = "")">Todas</MudChip>
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(_filtroPresentacion == "1 L" ? Color.Primary : Color.Default)" OnClick="@(() => _filtroPresentacion = "1 L")">1 L</MudChip>
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(_filtroPresentacion == "500 ml" ? Color.Primary : Color.Default)" OnClick="@(() => _filtroPresentacion = "500 ml")">500 ml</MudChip>
+                </div>
+
+                <div class="d-flex align-center gap-2 flex-wrap">
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Rounded.Rule"
+                               data-testid="btn-aprobar-orden-produccion"
+                               OnClick="AprobarOrden">
+                        1. Aprobar Orden para Planta
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Success"
+                               Disabled="@(MockStore.EstatusOrdenProduccionManana != "ORDEN_APROBADA")"
+                               StartIcon="@Icons.Material.Rounded.Inventory"
+                               data-testid="btn-ingresar-produccion-camara"
+                               OnClick="CerrarEIngresarACamara">
+                        2. Ingresar Lote Terminado a Cámara Fría
+                    </MudButton>
+                </div>
+            </div>
+
+            <MudTable Items="FilasFiltradas" Hover="true" Dense="true" Elevation="0">
+                <HeaderContent>
+                    <MudTh>SKU</MudTh>
+                    <MudTh>Sabor / Presentación</MudTh>
+                    <MudTh>Demanda Base</MudTh>
+                    <MudTh>Factor Clima</MudTh>
+                    <MudTh>Cámara Fría</MudTh>
+                    <MudTh>Sugerido IA</MudTh>
+                    <MudTh Style="width: 145px;">Orden Planta</MudTh>
+                    <MudTh>Justificación IA Anti-Merma</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd Class="mono-font"><strong>@context.Codigo</strong></MudTd>
+                    <MudTd>
+                        <strong>@context.Sabor (@context.Presentacion)</strong>
+                        <div>
+                            <MudChip T="string" Size="Size.Small" Color="@(context.BaseLactea ? Color.Warning : Color.Success)" Variant="Variant.Outlined" Class="ma-0">
+                                @(context.BaseLactea ? "Base Láctea" : "Frutal")
+                            </MudChip>
+                        </div>
+                    </MudTd>
+                    <MudTd Class="mono-font">@context.DemandaBaseDiaSemana</MudTd>
+                    <MudTd Class="mono-font">x@(context.FactorClimaEstacional.ToString("0.00"))</MudTd>
+                    <MudTd Class="mono-font">-@context.StockSanoCamaraFria</MudTd>
+                    <MudTd Class="mono-font"><strong>@context.SugeridoProducirIA uds</strong></MudTd>
+                    <MudTd>
+                        <MudNumericField T="int"
+                                         @bind-Value="context.AprobadoJefePlanta"
+                                         Min="0"
+                                         Immediate="true"
+                                         Variant="Variant.Outlined"
+                                         Margin="Margin.Dense"
+                                         data-testid="@($"input-orden-sku-{context.Codigo}")" />
+                    </MudTd>
+                    <MudTd Style="font-size: 0.78rem; color: var(--muted);">@context.ExplicacionIA</MudTd>
+                </RowTemplate>
+            </MudTable>
+        </MudPaper>
+    }
+</div>
+
+@code {
+    private ModoEscenarioMock _escenario = ModoEscenarioMock.Datos;
+    private string _filtroPresentacion = string.Empty;
+    private string _feedback = string.Empty;
+    private bool _error;
+
+    private IEnumerable<ProduccionSkuPlanMock> FilasFiltradas =>
+        MockStore.PlanProduccionActual.Where(x =>
+            string.IsNullOrEmpty(_filtroPresentacion) || x.Presentacion == _filtroPresentacion);
+
+    protected override void OnInitialized()
+    {
+        MockStore.OnStateChanged += HandleStoreChanged;
+        var uri = Navigation.Uri;
+        if (uri.Contains("escenario=vacio", StringComparison.OrdinalIgnoreCase)) _escenario = ModoEscenarioMock.Vacio;
+        else if (uri.Contains("escenario=error", StringComparison.OrdinalIgnoreCase)) _escenario = ModoEscenarioMock.Error;
+    }
+
+    private void AprobarOrden()
+    {
+        var (ok, msg) = MockStore.AprobarOrdenProduccionManana();
+        _error = !ok;
+        _feedback = msg;
+        Snackbar.Add(msg, ok ? Severity.Success : Severity.Error);
+    }
+
+    private void CerrarEIngresarACamara()
+    {
+        var (ok, msg) = MockStore.IngresarProduccionTerminadaACamaraFria();
+        _error = !ok;
+        _feedback = msg;
+        Snackbar.Add(msg, ok ? Severity.Success : Severity.Error);
+    }
+
+    private void HandleStoreChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        MockStore.OnStateChanged -= HandleStoreChanged;
+    }
+}

@@ -1,0 +1,292 @@
+@page "/optimizador-rutas"
+@using AguasMirador.Share.Objects.DistribuidoresRutas
+@inherits EngramaWorkspaceComponent
+@implements IDisposable
+@inject MiradorOperacionMockService MockStore
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<div class="dashboard-inteligencia" data-testid="page-optimizador-rutas">
+    <div class="d-flex align-center justify-space-between flex-wrap gap-3 mb-3">
+        <div class="d-flex align-center gap-3">
+            <span class="icon-orb-lg orb-water">
+                <MudIcon Icon="@Icons.Material.Rounded.AltRoute" Size="Size.Medium" />
+            </span>
+            <div>
+                <MudText Typo="Typo.h5" Class="mb-0" Style="font-weight: 800;">
+                    Optimizador Inteligente de Rutas (#1..#N) y Monitor GPS en Vivo
+                </MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Secuenciación automática 2-Opt para ahorro de gasolina desde Planta El Mirador y rastreo continuo en 2do plano
+                </MudText>
+            </div>
+        </div>
+
+        <MockScenarioToolbar @bind-Escenario="_escenario"
+                             TituloVacio="Sin rutas activas ni coordenadas para optimizar"
+                             MensajeVacio="No se encontraron paradas asignadas para la zona o fecha seleccionada."
+                             TituloError="Error simulado al calcular la matriz vial de distancias" />
+    </div>
+
+    @if (_escenario == ModoEscenarioMock.Datos)
+    {
+        <ComparativaYoYBanner ClaveModulo="RUTEO" />
+
+        @if (!string.IsNullOrWhiteSpace(_feedback))
+        {
+            <MudAlert Severity="Severity.Success"
+                      Variant="Variant.Filled"
+                      Dense="true"
+                      Class="mb-3"
+                      data-testid="ruteo-feedback-alert"
+                      ShowCloseIcon="true"
+                      CloseIconClicked="@(() => _feedback = string.Empty)">
+                @_feedback
+            </MudAlert>
+        }
+
+        <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" Color="Color.Primary">
+            @* ================= TAB 1: OPTIMIZADOR DE SECUENCIA #1..#N ================= *@
+            <MudTabPanel Text="1. Optimizador de Secuencia (#1..#N)" Icon="@Icons.Material.Rounded.Route">
+                <div class="pt-4" data-testid="section-optimizador-tsp">
+                    <MudPaper Class="pa-4 glass-card mb-4" Elevation="0">
+                        <div class="d-flex align-center justify-space-between flex-wrap gap-3">
+                            <div class="d-flex align-center gap-3 flex-wrap">
+                                <MudSelect T="int"
+                                           Value="_idChoferSeleccionado"
+                                           ValueChanged="CambiarChoferRutaAsync"
+                                           Label="Distribuidor a optimizar"
+                                           Variant="Variant.Outlined"
+                                           Margin="Margin.Dense"
+                                           Style="min-width: 260px;">
+                                    @foreach (var u in MockStore.Usuarios.Where(x => x.OperaRutaMovil))
+                                    {
+                                        <MudSelectItem Value="@u.IdUsuario">@u.Nombre</MudSelectItem>
+                                    }
+                                </MudSelect>
+
+                                <div>
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">AHORRO ESTIMADO POR CORRIDA</MudText>
+                                    <div style="font-weight: 800; color: var(--limon);" data-testid="lbl-ahorro-ruta">
+                                        @(_kmAntes > _kmOptimo ? $"-{(_kmAntes - _kmOptimo):0.0} km (-{_minutosAhorrados} min · Ruta optimizada: {_kmOptimo:0.0} km vs {_kmAntes:0.0} km)" : $"Recorrido actual: {_kmOptimo:0.0} km · Pulsa Calcular Ruta Óptima")
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="d-flex align-center gap-2 flex-wrap">
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           StartIcon="@Icons.Material.Rounded.AutoFixHigh"
+                                           data-testid="btn-calcular-ruta-optima"
+                                           OnClick="EjecutarOptimizacionAsync">
+                                    Calcular Ruta Óptima (#1..#N)
+                                </MudButton>
+                                <MudButton Variant="Variant.Outlined"
+                                           Color="Color.Success"
+                                           StartIcon="@Icons.Material.Rounded.SendToMobile"
+                                           data-testid="btn-publicar-ruta-movil"
+                                           OnClick="PublicarRutaAlCelular">
+                                    Publicar Orden a App Móvil
+                                </MudButton>
+                            </div>
+                        </div>
+                    </MudPaper>
+
+                    <MudGrid Spacing="3">
+                        <MudItem xs="12" lg="5">
+                            <MudPaper Class="pa-4 glass-card" Elevation="0">
+                                <MudText Typo="Typo.subtitle1" Style="font-weight: 800;" Class="mb-2">
+                                    Orden de Visitas Sugerido (@ParadasChofer.Count paradas)
+                                </MudText>
+                                @for (int idx = 0; idx < ParadasChofer.Count; idx++)
+                                {
+                                    var cli = ParadasChofer[idx];
+                                    int pos = idx;
+                                    <div class="d-flex align-center justify-space-between py-2 px-2 mb-2 rounded-lg"
+                                         style="border: 1px solid var(--border-subtle); background: #ffffff;">
+                                        <div>
+                                            <span class="mono-font" style="font-weight: 800; color: var(--accent-deep);">#@(idx + 1)</span>
+                                            <strong class="ml-1">@cli.NombreNegocio</strong>
+                                            @if (cli.OrdenFijoPrioritario)
+                                            {
+                                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Class="ml-1">Ventana @cli.VentanaHoraria</MudChip>
+                                            }
+                                            <div class="mud-text-secondary" style="font-size: 0.75rem;">@cli.Direccion</div>
+                                        </div>
+                                        <div class="d-flex align-center">
+                                            <MudIconButton Icon="@(cli.OrdenFijoPrioritario ? Icons.Material.Rounded.Lock : Icons.Material.Rounded.LockOpen)"
+                                                           Size="Size.Small"
+                                                           Color="@(cli.OrdenFijoPrioritario ? Color.Warning : Color.Default)"
+                                                           OnClick="@(() => AlternarCandadoPrioridad(cli))" />
+                                            <MudIconButton Icon="@Icons.Material.Rounded.KeyboardArrowUp"
+                                                           Size="Size.Small"
+                                                           Disabled="@(pos == 0)"
+                                                           OnClick="@(() => MoverParadaManualAsync(pos, -1))" />
+                                            <MudIconButton Icon="@Icons.Material.Rounded.KeyboardArrowDown"
+                                                           Size="Size.Small"
+                                                           Disabled="@(pos == ParadasChofer.Count - 1)"
+                                                           OnClick="@(() => MoverParadaManualAsync(pos, 1))" />
+                                        </div>
+                                    </div>
+                                }
+                            </MudPaper>
+                        </MudItem>
+
+                        <MudItem xs="12" lg="7">
+                            <RutaMapaLeaflet @ref="_mapaRef"
+                                             TituloRuta="@($"Secuencia Óptima #1..#{ParadasChofer.Count} — {MockStore.ObtenerNombreUsuario(_idChoferSeleccionado)}")"
+                                             Paradas="@_paradasLeaflet" />
+                        </MudItem>
+                    </MudGrid>
+                </div>
+            </MudTabPanel>
+
+            @* ================= TAB 2: MONITOR GPS EN TIEMPO REAL ================= *@
+            <MudTabPanel Text="2. Monitor GPS Camiones en Vivo" Icon="@Icons.Material.Rounded.GpsFixed">
+                <div class="pt-4" data-testid="section-monitor-gps">
+                    <MudGrid Spacing="3" Class="mb-4">
+                        @foreach (var rep in MockStore.Usuarios.Where(u => u.OperaRutaMovil))
+                        {
+                            var paradasRep = MockStore.ClientesRuta.Where(c => c.IdRepartidorTitular == rep.IdUsuario).ToList();
+                            int visitadas = paradasRep.Count(p => p.EstatusVisitaHoy != "PENDIENTE");
+                            <MudItem xs="12" sm="6" md="3">
+                                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                                    <div class="d-flex align-center justify-space-between mb-2">
+                                        <strong>@rep.Nombre</strong>
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Success">GPS Activo</MudChip>
+                                    </div>
+                                    <div class="mud-text-secondary" style="font-size: 0.80rem;">@rep.UltimoReporteGps</div>
+                                    <div class="mono-font mt-2" style="font-size: 0.80rem;">
+                                        Batería: <strong>@rep.NivelBateriaPct%</strong> · Vel: <strong>@rep.VelocidadKmh km/h</strong>
+                                    </div>
+                                    <div class="mt-2" style="font-size: 0.82rem;">
+                                        Avance hoy: <strong>@visitadas / @paradasRep.Count</strong> paradas
+                                    </div>
+                                </MudPaper>
+                            </MudItem>
+                        }
+                    </MudGrid>
+
+                    <MudPaper Class="pa-4 glass-card" Elevation="0">
+                        <MudText Typo="Typo.subtitle1" Style="font-weight: 800;" Class="mb-2">
+                            Alertas de Geocerca (&lt; @(MockStore.ReglasMovil.RadioGeocercaUrbanoM) m), Mock Location y Rotación en Campo
+                        </MudText>
+                        <MudTable Items="MockStore.AlertasGps" Hover="true" Dense="true" Elevation="0">
+                            <HeaderContent>
+                                <MudTh>Hora</MudTh>
+                                <MudTh>Severidad</MudTh>
+                                <MudTh>Repartidor / Cliente</MudTh>
+                                <MudTh>Detalle</MudTh>
+                                <MudTh>Acción</MudTh>
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd Class="mono-font">@context.Hora.ToString("HH:mm")</MudTd>
+                                <MudTd>
+                                    <MudChip T="string" Size="Size.Small" Color="@(context.Severidad == "ALTA" ? Color.Error : Color.Warning)">
+                                        @context.Severidad
+                                    </MudChip>
+                                </MudTd>
+                                <MudTd><strong>@context.Repartidor</strong> · @context.Cliente</MudTd>
+                                <MudTd>
+                                    <strong>@context.Titulo</strong>
+                                    <div class="mud-text-secondary" style="font-size: 0.76rem;">@context.Detalle</div>
+                                </MudTd>
+                                <MudTd>
+                                    @if (context.Atendida)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Success">Atendida</MudChip>
+                                    }
+                                    else
+                                    {
+                                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
+                                                   data-testid="@($"btn-atender-alerta-{context.IdAlerta}")"
+                                                   OnClick="@(() => { context.Atendida = true; })">
+                                            Atender
+                                        </MudButton>
+                                    }
+                                </MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    </MudPaper>
+                </div>
+            </MudTabPanel>
+        </MudTabs>
+    }
+</div>
+
+@code {
+    private ModoEscenarioMock _escenario = ModoEscenarioMock.Datos;
+    private int _idChoferSeleccionado = 2; // Aram Morquecho
+    private decimal _kmAntes = 14.8m;
+    private decimal _kmOptimo = 14.8m;
+    private int _minutosAhorrados;
+    private string _feedback = string.Empty;
+    private RutaMapaLeaflet? _mapaRef;
+    private List<DistribuidorParadaRow> _paradasLeaflet = new();
+
+    private List<ClienteOperativoMock> ParadasChofer =>
+        MockStore.ClientesRuta
+            .Where(c => c.IdRepartidorTitular == _idChoferSeleccionado)
+            .OrderBy(c => c.OrdenRutaActual)
+            .ToList();
+
+    protected override void OnInitialized()
+    {
+        MockStore.OnStateChanged += HandleStoreChanged;
+        var uri = Navigation.Uri;
+        if (uri.Contains("escenario=vacio", StringComparison.OrdinalIgnoreCase)) _escenario = ModoEscenarioMock.Vacio;
+        else if (uri.Contains("escenario=error", StringComparison.OrdinalIgnoreCase)) _escenario = ModoEscenarioMock.Error;
+
+        _paradasLeaflet = MockStore.ObtenerParadasMapaLeaflet(_idChoferSeleccionado);
+    }
+
+    private async Task CambiarChoferRutaAsync(int nuevoId)
+    {
+        _idChoferSeleccionado = nuevoId;
+        _paradasLeaflet = MockStore.ObtenerParadasMapaLeaflet(_idChoferSeleccionado);
+        if (_mapaRef is not null) await _mapaRef.ActualizarMapaAsync();
+    }
+
+    private async Task EjecutarOptimizacionAsync()
+    {
+        var (_, antes, despues, min) = MockStore.OptimizarRutaDistribuidor(_idChoferSeleccionado);
+        _kmAntes = antes;
+        _kmOptimo = despues;
+        _minutosAhorrados = min;
+        _paradasLeaflet = MockStore.ObtenerParadasMapaLeaflet(_idChoferSeleccionado);
+        _feedback = $"Secuencia óptima #1..#{ParadasChofer.Count} calculada: ahorro de {(_kmAntes - _kmOptimo):0.1} km y {_minutosAhorrados} minutos.";
+        Snackbar.Add(_feedback, Severity.Success);
+        if (_mapaRef is not null) await _mapaRef.ActualizarMapaAsync();
+    }
+
+    private void AlternarCandadoPrioridad(ClienteOperativoMock cli)
+    {
+        cli.OrdenFijoPrioritario = !cli.OrdenFijoPrioritario;
+    }
+
+    private async Task MoverParadaManualAsync(int indexActual, int delta)
+    {
+        var lista = ParadasChofer;
+        int destino = indexActual + delta;
+        if (destino < 0 || destino >= lista.Count) return;
+
+        (lista[indexActual].OrdenRutaActual, lista[destino].OrdenRutaActual) =
+            (lista[destino].OrdenRutaActual, lista[indexActual].OrdenRutaActual);
+
+        _paradasLeaflet = MockStore.ObtenerParadasMapaLeaflet(_idChoferSeleccionado);
+        if (_mapaRef is not null) await _mapaRef.ActualizarMapaAsync();
+    }
+
+    private void PublicarRutaAlCelular()
+    {
+        _feedback = $"Hoja de ruta optimizada (#1..#{ParadasChofer.Count}) publicada por Push a la App Móvil de {MockStore.ObtenerNombreUsuario(_idChoferSeleccionado)}.";
+        Snackbar.Add(_feedback, Severity.Success);
+    }
+
+    private void HandleStoreChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        MockStore.OnStateChanged -= HandleStoreChanged;
+    }
+}

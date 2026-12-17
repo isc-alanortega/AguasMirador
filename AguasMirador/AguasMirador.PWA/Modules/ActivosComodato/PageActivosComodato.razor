@@ -1,0 +1,384 @@
+@page "/activos-comodato"
+@inherits EngramaWorkspaceComponent
+@implements IDisposable
+@inject MiradorOperacionMockService MockStore
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<div class="dashboard-inteligencia" data-testid="page-activos-comodato">
+    <div class="d-flex align-center justify-space-between flex-wrap gap-3 mb-3">
+        <div class="d-flex align-center gap-3">
+            <span class="icon-orb-lg orb-water">
+                <MudIcon Icon="@Icons.Material.Rounded.Kitchen" Size="Size.Medium" />
+            </span>
+            <div>
+                <MudText Typo="Typo.h5" Class="mb-0" Style="font-weight: 800;">
+                    Refrigeradores y Hieleras en Comodato + Analítica YoY
+                </MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Padrón por etiqueta QR, solicitudes y cotizaciones desde campo con foto de instalación, bitácora fotográfica y YoY transversal
+                </MudText>
+            </div>
+        </div>
+
+        <MockScenarioToolbar @bind-Escenario="_escenario"
+                             TituloVacio="Sin refrigeradores ni solicitudes registradas"
+                             MensajeVacio="Aún no se han censado refrigeradores ni recibido requisiciones desde la App Móvil."
+                             TituloError="Error simulado al consultar el padrón de activos en comodato" />
+    </div>
+
+    @if (_escenario == ModoEscenarioMock.Datos)
+    {
+        var totalActivos = MockStore.ActivosComodato.Count;
+        var asignados = MockStore.ActivosComodato.Count(a => a.Estatus == "ASIGNADO_CLIENTE");
+        var enRiesgo = MockStore.ActivosComodato.Count(a => a.EnRiesgoInactividad);
+        var solicitudesAbiertas = MockStore.SolicitudesComodato.Count(s => s.Estatus is "NUEVA" or "EN_COTIZACION");
+
+        <ComparativaYoYBanner ClaveModulo="COMODATOS" />
+
+        <MudGrid Spacing="3" Class="mb-4">
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">PARQUE TOTAL ACTIVOS</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800;" data-testid="kpi-total-activos">@totalActivos equipos</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Info">@asignados instalados · @(totalActivos - asignados) en planta</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">ALERTAS ROI / SIN COMPRA</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800; color: var(--jamaica);">@enRiesgo en riesgo</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Error">&gt; @MockStore.ReglasMovil.DiasAlertaComodatoSinCompra días sin compra o baja rotación</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">SOLICITUDES POR COTIZAR</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800;" data-testid="kpi-solicitudes-abiertas">@solicitudesAbiertas abiertas</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Warning">Levantadas por repartidores con foto</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">BITÁCORA FOTOGRÁFICA</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800;">@MockStore.BitacoraFotosComodato.Count auditorías</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Success">Revisión cada @MockStore.ReglasMovil.DiasFrecuenciaFotoRefri días en visita</MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        @if (!string.IsNullOrWhiteSpace(_feedback))
+        {
+            <MudAlert Severity="@(_error ? Severity.Error : Severity.Success)"
+                      Variant="Variant.Filled"
+                      Dense="true"
+                      Class="mb-3"
+                      data-testid="comodato-feedback-alert"
+                      ShowCloseIcon="true"
+                      CloseIconClicked="@(() => _feedback = string.Empty)">
+                @_feedback
+            </MudAlert>
+        }
+
+        <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" Color="Color.Primary">
+            @* ================= TAB 1: PADRÓN QR Y ALERTAS ROI ================= *@
+            <MudTabPanel Text="1. Padrón QR y Rentabilidad" Icon="@Icons.Material.Rounded.QrCode2">
+                <div class="pt-4" data-testid="section-padron-comodatos">
+                    <MudPaper Class="pa-4 glass-card mb-4" Elevation="0">
+                        <MudText Typo="Typo.subtitle1" Style="font-weight: 800;" Class="mb-3">
+                            Registrar Nuevo Refrigerador o Hielera con Etiqueta QR
+                        </MudText>
+                        <MudGrid Spacing="2" Class="align-center">
+                            <MudItem xs="6" sm="2">
+                                <MudTextField T="string" @bind-Value="_nuevoQr" Label="Etiqueta QR" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-activo-qr" />
+                            </MudItem>
+                            <MudItem xs="6" sm="3">
+                                <MudSelect T="string" @bind-Value="_nuevoTipo" Label="Tipo de equipo" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                    <MudSelectItem Value="@("REFRI_1_PUERTA")">Refrigerador 1 Puerta</MudSelectItem>
+                                    <MudSelectItem Value="@("REFRI_2_PUERTAS")">Refrigerador 2 Puertas</MudSelectItem>
+                                    <MudSelectItem Value="@("HIELERA_GRANDE")">Hielera Grande Rotulada</MudSelectItem>
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="12" sm="3">
+                                <MudTextField T="string" @bind-Value="_nuevaMarca" Label="Marca / Modelo" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-activo-marca" />
+                            </MudItem>
+                            <MudItem xs="6" sm="2">
+                                <MudNumericField T="decimal" @bind-Value="_nuevaMetaLitros" Immediate="true" Label="Cuota mín. (L/sem)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                            </MudItem>
+                            <MudItem xs="6" sm="2">
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           FullWidth="true"
+                                           data-testid="btn-guardar-activo-qr"
+                                           OnClick="DarDeAltaActivo">
+                                    Registrar QR
+                                </MudButton>
+                            </MudItem>
+                        </MudGrid>
+                    </MudPaper>
+
+                    <MudPaper Class="pa-4 glass-card" Elevation="0">
+                        <MudTable Items="MockStore.ActivosComodato" Hover="true" Dense="true" Elevation="0">
+                            <HeaderContent>
+                                <MudTh>Código QR</MudTh>
+                                <MudTh>Equipo / Serie</MudTh>
+                                <MudTh>Cliente Asignado</MudTh>
+                                <MudTh>Rotación vs Meta</MudTh>
+                                <MudTh>Días s/Compra</MudTh>
+                                <MudTh>Diagnóstico</MudTh>
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd Class="mono-font"><strong>@context.CodigoQr</strong></MudTd>
+                                <MudTd>
+                                    <strong>@context.MarcaModelo</strong>
+                                    <div class="mud-text-secondary mono-font" style="font-size:0.74rem;">@context.TipoActivo · @context.NumeroSerie</div>
+                                </MudTd>
+                                <MudTd>
+                                    <strong>@context.NombreClienteAsignado</strong>
+                                    <div class="mud-text-secondary" style="font-size:0.75rem;">@context.ZonaCliente</div>
+                                </MudTd>
+                                <MudTd Class="mono-font">
+                                    @context.LitrosPromedioActualSemana L / @context.MetaMinimaLitrosSemana L sem
+                                </MudTd>
+                                <MudTd Class="mono-font">@context.DiasSinCompraCliente d</MudTd>
+                                <MudTd>
+                                    @if (context.EnRiesgoInactividad)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Error">RESCATE / REUBICAR</MudChip>
+                                    }
+                                    else
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="@(context.Estatus == "DISPONIBLE_PLANTA" ? Color.Info : Color.Success)">
+                                            @context.Estatus
+                                        </MudChip>
+                                    }
+                                </MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    </MudPaper>
+                </div>
+            </MudTabPanel>
+
+            @* ================= TAB 2: BANDEJA DE SOLICITUDES Y COTIZACIONES ================= *@
+            <MudTabPanel Text="2. Solicitudes y Cotizaciones (Campo)" Icon="@Icons.Material.Rounded.RequestQuote">
+                <div class="pt-4" data-testid="section-solicitudes-comodato">
+                    <MudGrid Spacing="3">
+                        @foreach (var sol in MockStore.SolicitudesComodato)
+                        {
+                            <MudItem xs="12" md="6">
+                                <MudPaper Class="pa-4 glass-card" Elevation="0" data-testid="@($"card-solicitud-{sol.IdSolicitud}")">
+                                    <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-2">
+                                        <div>
+                                            <span class="mono-font" style="font-weight:800;">@sol.Folio</span> · <strong>@sol.NombreCliente</strong>
+                                            @if (sol.ClienteEsProspecto)
+                                            {
+                                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Class="ml-1">Prospecto</MudChip>
+                                            }
+                                        </div>
+                                        <MudChip T="string" Size="Size.Small"
+                                                 Color="@(sol.Estatus == "APROBADA_INSTALADA" ? Color.Success : (sol.Estatus == "NUEVA" ? Color.Warning : Color.Info))">
+                                            @sol.Estatus
+                                        </MudChip>
+                                    </div>
+
+                                    <div style="font-size: 0.84rem;" Class="mb-2">
+                                        <strong>Solicita:</strong> @sol.TipoEquipoSolicitado · <strong>Compromiso:</strong> @sol.LitrosCompromisoSemanal L/sem<br />
+                                        <strong>Repartidor:</strong> @sol.SolicitadoPorRepartidor · <strong>Zona:</strong> @sol.Zona<br />
+                                        <strong>Nota de campo:</strong> @sol.ComentarioCampo
+                                    </div>
+
+                                    <MudPaper Class="pa-2 mb-3 rounded-lg d-flex align-center gap-2" Elevation="0"
+                                              Style="background: rgba(242,122,26,0.08); font-size: 0.80rem;">
+                                        <MudIcon Icon="@Icons.Material.Rounded.PhotoCamera" Size="Size.Small" Color="Color.Primary" />
+                                        <span>Evidencia espacio a instalar: <strong class="mono-font">@sol.EtiquetaFotoEspacio</strong></span>
+                                    </MudPaper>
+
+                                    <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+                                        <MudButton Size="Size.Small"
+                                                   Variant="Variant.Outlined"
+                                                   Color="Color.Success"
+                                                   StartIcon="@Icons.Material.Rounded.Chat"
+                                                   Href="@($"https://wa.me/52{new string(sol.TelefonoCliente.Where(char.IsDigit).ToArray())}")"
+                                                   Target="_blank">
+                                            Contactar / Cotizar WhatsApp
+                                        </MudButton>
+
+                                        @if (sol.Estatus != "APROBADA_INSTALADA")
+                                        {
+                                            <div class="d-flex gap-2">
+                                                <MudButton Size="Size.Small"
+                                                           Variant="Variant.Outlined"
+                                                           Color="Color.Info"
+                                                           OnClick="@(() => DictaminarSolicitud(sol.IdSolicitud, "EN_COTIZACION"))">
+                                                    En Cotización
+                                                </MudButton>
+                                                <MudButton Size="Size.Small"
+                                                           Variant="Variant.Filled"
+                                                           Color="Color.Primary"
+                                                           data-testid="@($"btn-aprobar-solicitud-{sol.IdSolicitud}")"
+                                                           OnClick="@(() => DictaminarSolicitud(sol.IdSolicitud, "APROBADA_INSTALADA"))">
+                                                    Aprobar y Asignar QR
+                                                </MudButton>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="mono-font" style="color: var(--limon); font-weight: 800;">
+                                                Instalado: @sol.CodigoQrAsignado
+                                            </span>
+                                        }
+                                    </div>
+                                </MudPaper>
+                            </MudItem>
+                        }
+                    </MudGrid>
+                </div>
+            </MudTabPanel>
+
+            @* ================= TAB 3: BITÁCORA FOTOGRÁFICA Y CENSO ================= *@
+            <MudTabPanel Text="3. Bitácora Fotográfica y Censo" Icon="@Icons.Material.Rounded.PhotoLibrary">
+                <div class="pt-4" data-testid="section-bitacora-fotos">
+                    <MudGrid Spacing="3" Class="mb-4">
+                        <MudItem xs="6" sm="3">
+                            <MudPaper Class="pa-3 glass-card" Elevation="0">
+                                <MudText Typo="Typo.caption" Class="mono-font">CON COMODATO MIRADOR</MudText>
+                                <MudText Typo="Typo.h6" Style="font-weight: 800;">@MockStore.ClientesRuta.Count(c => c.EstatusCensoFrio == "COMODATO_MIRADOR") clientes</MudText>
+                            </MudPaper>
+                        </MudItem>
+                        <MudItem xs="6" sm="3">
+                            <MudPaper Class="pa-3 glass-card" Elevation="0">
+                                <MudText Typo="Typo.caption" Class="mono-font">REFRI / HIELERA PROPIA</MudText>
+                                <MudText Typo="Typo.h6" Style="font-weight: 800;">@MockStore.ClientesRuta.Count(c => c.EstatusCensoFrio == "EQUIPO_PROPIO") clientes</MudText>
+                            </MudPaper>
+                        </MudItem>
+                        <MudItem xs="6" sm="3">
+                            <MudPaper Class="pa-3 glass-card" Elevation="0">
+                                <MudText Typo="Typo.caption" Class="mono-font">SIN EQUIPO DE FRÍO</MudText>
+                                <MudText Typo="Typo.h6" Style="font-weight: 800;">@MockStore.ClientesRuta.Count(c => c.EstatusCensoFrio == "SIN_EQUIPO") clientes</MudText>
+                            </MudPaper>
+                        </MudItem>
+                        <MudItem xs="6" sm="3">
+                            <MudPaper Class="pa-3 glass-card" Elevation="0">
+                                <MudText Typo="Typo.caption" Class="mono-font">PENDIENTES DE CENSO</MudText>
+                                <MudText Typo="Typo.h6" Style="font-weight: 800;">@MockStore.ClientesRuta.Count(c => c.EstatusCensoFrio == "PENDIENTE_CENSO") clientes</MudText>
+                            </MudPaper>
+                        </MudItem>
+                    </MudGrid>
+
+                    <MudPaper Class="pa-4 glass-card" Elevation="0">
+                        <MudText Typo="Typo.subtitle1" Style="font-weight: 800;" Class="mb-2">
+                            Historial Completo de Fotografías de Refrigeradores Capturadas en Ruta
+                        </MudText>
+                        <MudTable Items="MockStore.BitacoraFotosComodato" Hover="true" Dense="true" Elevation="0">
+                            <HeaderContent>
+                                <MudTh>Fecha</MudTh>
+                                <MudTh>QR Activo</MudTh>
+                                <MudTh>Cliente</MudTh>
+                                <MudTh>Estado Exhibición</MudTh>
+                                <MudTh>Archivo Evidencia</MudTh>
+                                <MudTh>Observación</MudTh>
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd Class="mono-font">@context.FechaHora.ToString("dd/MM HH:mm")</MudTd>
+                                <MudTd Class="mono-font"><strong>@context.CodigoQr</strong></MudTd>
+                                <MudTd><strong>@context.NombreCliente</strong></MudTd>
+                                <MudTd>
+                                    <MudChip T="string" Size="Size.Small"
+                                             Color="@(context.EstadoFisico == "INVADIDO_OTRA_MARCA" || context.EstadoFisico == "FALLA_ENFRIAMIENTO" ? Color.Error : Color.Success)">
+                                        @context.EstadoFisico
+                                    </MudChip>
+                                </MudTd>
+                                <MudTd Class="mono-font">@context.DescripcionFoto</MudTd>
+                                <MudTd>@context.Observacion</MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    </MudPaper>
+                </div>
+            </MudTabPanel>
+
+            @* ================= TAB 4: CENTRO TRANSVERSAL YoY & HISTÓRICO 2025 ================= *@
+            <MudTabPanel Text="4. Comparativa Anual Transversal (YoY)" Icon="@Icons.Material.Rounded.Insights">
+                <div class="pt-4" data-testid="section-centro-yoy">
+                    <MudPaper Class="pa-4 glass-card mb-4" Elevation="0">
+                        <div class="d-flex align-center justify-space-between flex-wrap gap-3">
+                            <div>
+                                <MudText Typo="Typo.subtitle1" Style="font-weight: 800;">
+                                    Gobierno de Comparativa Mes vs. Mismo Mes del Año Anterior (YoY)
+                                </MudText>
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                    Controla cómo responden todos los módulos del Backoffice cuando hay cierres históricos 2025 importados vs. primer año base en TAMIA.
+                                </MudText>
+                            </div>
+                            <MudButtonGroup Size="Size.Small">
+                                <MudButton Variant="@(MockStore.HistoricoContable2025Cargado ? Variant.Filled : Variant.Outlined)"
+                                           Color="Color.Primary"
+                                           data-testid="btn-yoy-con-2025"
+                                           OnClick="@(() => MockStore.SimularImportacionHistorico2025(true))">
+                                    Cierres Excel 2025 (YoY Exacto)
+                                </MudButton>
+                                <MudButton Variant="@(!MockStore.HistoricoContable2025Cargado ? Variant.Filled : Variant.Outlined)"
+                                           Color="Color.Primary"
+                                           data-testid="btn-yoy-base-2026"
+                                           OnClick="@(() => MockStore.SimularImportacionHistorico2025(false))">
+                                    Solo Base 2026 (1er año TAMIA)
+                                </MudButton>
+                            </MudButtonGroup>
+                        </div>
+                    </MudPaper>
+
+                    <MudGrid Spacing="3">
+                        @foreach (var clave in new[] { "GENERAL", "ALMACEN", "RUTEO", "CREDITO", "PRODUCCION", "COMODATOS" })
+                        {
+                            <MudItem xs="12">
+                                <ComparativaYoYBanner ClaveModulo="@clave" />
+                            </MudItem>
+                        }
+                    </MudGrid>
+                </div>
+            </MudTabPanel>
+        </MudTabs>
+    }
+</div>
+
+@code {
+    private ModoEscenarioMock _escenario = ModoEscenarioMock.Datos;
+    private string _feedback = string.Empty;
+    private bool _error;
+
+    private string _nuevoQr = "MIR-REF-007";
+    private string _nuevoTipo = "REFRI_1_PUERTA";
+    private string _nuevaMarca = "Imbera VR-19 LED Naranja";
+    private decimal _nuevaMetaLitros = 45m;
+
+    protected override void OnInitialized()
+    {
+        MockStore.OnStateChanged += HandleStoreChanged;
+        var uri = Navigation.Uri;
+        if (uri.Contains("escenario=vacio", StringComparison.OrdinalIgnoreCase)) _escenario = ModoEscenarioMock.Vacio;
+        else if (uri.Contains("escenario=error", StringComparison.OrdinalIgnoreCase)) _escenario = ModoEscenarioMock.Error;
+    }
+
+    private void DarDeAltaActivo()
+    {
+        var (ok, msg) = MockStore.RegistrarActivoComodatoNuevo(_nuevoQr, _nuevoTipo, _nuevaMarca, string.Empty, 14200m, _nuevaMetaLitros);
+        _error = !ok;
+        _feedback = msg;
+        Snackbar.Add(msg, ok ? Severity.Success : Severity.Error);
+        if (ok) _nuevoQr = $"MIR-REF-{MockStore.ActivosComodato.Count + 1:000}";
+    }
+
+    private void DictaminarSolicitud(int idSolicitud, string estatus)
+    {
+        var (ok, msg) = MockStore.DictaminarSolicitudComodato(idSolicitud, estatus, 0m, "Revisado en Backoffice PWA", string.Empty);
+        _error = !ok;
+        _feedback = msg;
+        Snackbar.Add(msg, ok ? Severity.Success : Severity.Error);
+    }
+
+    private void HandleStoreChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        MockStore.OnStateChanged -= HandleStoreChanged;
+    }
+}

@@ -1,0 +1,778 @@
+@page "/administracion-operativa"
+@inherits EngramaWorkspaceComponent
+@implements IDisposable
+@inject MiradorOperacionMockService MockStore
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<div class="dashboard-inteligencia" data-testid="page-administracion-operativa">
+    @* Encabezado del Módulo 1: Administración, Catálogos y Reglas Móviles *@
+    <div class="d-flex align-center justify-space-between flex-wrap gap-3 mb-4">
+        <div class="d-flex align-center gap-3">
+            <span class="icon-orb-lg orb-orange">
+                <MudIcon Icon="@Icons.Material.Rounded.AdminPanelSettings" Size="Size.Medium" />
+            </span>
+            <div>
+                <MudText Typo="Typo.h5" Class="mb-0" Style="font-weight: 800;">
+                    Administración, Catálogos y Gobierno Móvil
+                </MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Usuarios por rol, unidades térmicas, 11 zonas de Durango, precios reales LP003 (19 SKUs) y geocerca móvil (&lt; @(MockStore.ReglasMovil.RadioGeocercaUrbanoM) m)
+                </MudText>
+            </div>
+        </div>
+
+        <MockScenarioToolbar @bind-Escenario="_escenario"
+                             TituloVacio="Sin catálogos operativos configurados"
+                             MensajeVacio="Aún no se han cargado usuarios, zonas ni listas de precios en esta vista de prueba."
+                             TituloError="Error simulado al consultar catálogos maestros" />
+    </div>
+
+    @if (_escenario == ModoEscenarioMock.Datos)
+    {
+        @* Franja de KPIs Maestros *@
+        <MudGrid Spacing="3" Class="mb-4">
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">EQUIPO Y REPARTIDORES</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800;">@MockStore.Usuarios.Count(u => u.Activo) activos</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Success">
+                        @MockStore.Usuarios.Count(u => u.OperaRutaMovil && u.Activo) habilitados en App Móvil
+                    </MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">ZONAS Y FLOTA FRÍA</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800;">@MockStore.Zonas.Count(z => z.Activa) zonas · @MockStore.Unidades.Count(u => u.Activo) camiones</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @MockStore.Zonas.Count(z => z.EsRutaSierraSinRed) rutas foráneas modo Sierra Offline
+                    </MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">CATÁLOGO LP003 SANEADO</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800;">@MockStore.Productos.Count(p => p.Activo) SKUs</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Primary">
+                        @MockStore.Productos.Count(p => p.PrecioListaGeneral <= 0) en $0.00 · @MockStore.Productos.Count(p => p.BaseLactea) base láctea
+                    </MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">GEOCERCA Y ANTIFRAUDE</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800;" data-testid="kpi-geocerca-urbana">
+                        @MockStore.ReglasMovil.RadioGeocercaUrbanoM m / @MockStore.ReglasMovil.RadioGeocercaSierraM m
+                    </MudText>
+                    <MudText Typo="Typo.caption" Color="@(MockStore.ReglasMovil.BloquearFakeGpsMockLocation ? Color.Success : Color.Warning)">
+                        @(MockStore.ReglasMovil.BloquearFakeGpsMockLocation ? "Anti-Fake GPS activo" : "Anti-Fake GPS desactivado")
+                    </MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        @if (!string.IsNullOrWhiteSpace(_mensajeFeedback))
+        {
+            <MudAlert Severity="@(_esErrorValidacion ? Severity.Error : Severity.Success)"
+                      Variant="Variant.Filled"
+                      Dense="true"
+                      Class="mb-3"
+                      data-testid="admin-feedback-alert"
+                      ShowCloseIcon="true"
+                      CloseIconClicked="@(() => _mensajeFeedback = string.Empty)">
+                @_mensajeFeedback
+            </MudAlert>
+        }
+
+        <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" Color="Color.Primary" Class="mt-2">
+            @* ================= TAB 1: USUARIOS Y ROLES ================= *@
+            <MudTabPanel Text="Usuarios y Roles" Icon="@Icons.Material.Rounded.Badge" ID="@("tab-usuarios")">
+                <MudPaper Class="pa-4 glass-card" Elevation="0" data-testid="section-usuarios">
+                    <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+                        <MudTextField T="string"
+                                      @bind-Value="_filtroUsuario"
+                                      Placeholder="Buscar por nombre, usuario o rol..."
+                                      Adornment="Adornment.Start"
+                                      AdornmentIcon="@Icons.Material.Rounded.Search"
+                                      Variant="Variant.Outlined"
+                                      Margin="Margin.Dense"
+                                      Immediate="true"
+                                      Style="max-width: 340px;" />
+
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Rounded.PersonAdd"
+                                   data-testid="btn-nuevo-usuario"
+                                   OnClick="AbrirAltaUsuario">
+                            Nuevo Usuario / Repartidor
+                        </MudButton>
+                    </div>
+
+                    @if (_editandoUsuario)
+                    {
+                        <MudPaper Class="pa-4 mb-4 rounded-xl" Elevation="0" data-testid="form-usuario"
+                                  Style="background: rgba(242,122,26,0.06); border: 1.5px solid rgba(242,122,26,0.3);">
+                            <MudText Typo="Typo.subtitle1" Style="font-weight: 800;" Class="mb-3">
+                                @(_draftUsuario.IdUsuario == 0 ? "Registrar Nuevo Usuario Operativo" : $"Editar Usuario #{_draftUsuario.IdUsuario}")
+                            </MudText>
+                            <MudGrid Spacing="2">
+                                <MudItem xs="12" sm="4">
+                                    <MudTextField T="string" @bind-Value="_draftUsuario.Nombre" Label="Nombre completo" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-usuario-nombre" />
+                                </MudItem>
+                                <MudItem xs="12" sm="3">
+                                    <MudTextField T="string" @bind-Value="_draftUsuario.Username" Label="Usuario login" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-usuario-login" />
+                                </MudItem>
+                                <MudItem xs="12" sm="3">
+                                    <MudSelect T="string" @bind-Value="_draftUsuario.Rol" Label="Rol en el sistema" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                        <MudSelectItem Value="@("ADMIN")">ADMIN (Dirección / Total)</MudSelectItem>
+                                        <MudSelectItem Value="@("SUPERVISOR")">SUPERVISOR (Monitoreo / Crédito)</MudSelectItem>
+                                        <MudSelectItem Value="@("ALMACEN_LIQUIDADOR")">ALMACEN_LIQUIDADOR (Cargas / Corte)</MudSelectItem>
+                                        <MudSelectItem Value="@("REPARTIDOR")">REPARTIDOR (App Móvil en Ruta)</MudSelectItem>
+                                    </MudSelect>
+                                </MudItem>
+                                <MudItem xs="12" sm="2">
+                                    <MudTextField T="string" @bind-Value="_draftUsuario.PinOffline" Label="PIN Móvil (4 díg.)" MaxLength="4" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-usuario-pin" />
+                                </MudItem>
+                                <MudItem xs="12" sm="4">
+                                    <MudTextField T="string" @bind-Value="_draftUsuario.Telefono" Label="Teléfono / WhatsApp" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                </MudItem>
+                                <MudItem xs="12" sm="4">
+                                    <MudTextField T="string" @bind-Value="_draftUsuario.Dispositivo" Label="Dispositivo autorizado" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                </MudItem>
+                                <MudItem xs="12" sm="4" Class="d-flex align-center gap-3">
+                                    <MudSwitch T="bool" @bind-Value="_draftUsuario.OperaRutaMovil" Color="Color.Primary" Label="Opera App Móvil" />
+                                    <MudSwitch T="bool" @bind-Value="_draftUsuario.Activo" Color="Color.Success" Label="Activo" />
+                                </MudItem>
+                            </MudGrid>
+                            <div class="d-flex justify-end gap-2 mt-3">
+                                <MudButton Variant="Variant.Text" OnClick="@(() => _editandoUsuario = false)">Cancelar</MudButton>
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Save" data-testid="btn-guardar-usuario" OnClick="GuardarUsuario">
+                                    Guardar usuario
+                                </MudButton>
+                            </div>
+                        </MudPaper>
+                    }
+
+                    <MudTable Items="UsuariosFiltrados" Hover="true" Dense="true" Elevation="0">
+                        <HeaderContent>
+                            <MudTh>Nombre</MudTh>
+                            <MudTh>Rol RBAC</MudTh>
+                            <MudTh>App Móvil</MudTh>
+                            <MudTh>PIN Offline</MudTh>
+                            <MudTh>Dispositivo</MudTh>
+                            <MudTh>Estatus</MudTh>
+                            <MudTh></MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd DataLabel="Nombre">
+                                <strong>@context.Nombre</strong>
+                                <div class="mud-text-secondary mono-font" style="font-size:0.75rem;">@@@context.Username · @context.Telefono</div>
+                            </MudTd>
+                            <MudTd DataLabel="Rol">
+                                <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">@context.Rol</MudChip>
+                            </MudTd>
+                            <MudTd DataLabel="App Móvil">
+                                @(context.OperaRutaMovil ? "Habilitado" : "Solo Web")
+                            </MudTd>
+                            <MudTd DataLabel="PIN"><span class="mono-font">@context.PinOffline</span></MudTd>
+                            <MudTd DataLabel="Dispositivo">@context.Dispositivo</MudTd>
+                            <MudTd DataLabel="Estatus">
+                                <MudChip T="string" Size="Size.Small" Color="@(context.Activo && !context.SesionBloqueada ? Color.Success : Color.Error)">
+                                    @(context.SesionBloqueada ? "Bloqueado" : (context.Activo ? "Activo" : "Inactivo"))
+                                </MudChip>
+                            </MudTd>
+                            <MudTd>
+                                <MudIconButton Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" OnClick="@(() => EditarUsuario(context))" />
+                            </MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                </MudPaper>
+            </MudTabPanel>
+
+            @* ================= TAB 2: CAMIONES Y UNIDADES ================= *@
+            <MudTabPanel Text="Camiones y Unidades" Icon="@Icons.Material.Rounded.LocalShipping" ID="@("tab-unidades")">
+                <MudPaper Class="pa-4 glass-card" Elevation="0" data-testid="section-unidades">
+                    <div class="d-flex align-center justify-space-between mb-3">
+                        <MudText Typo="Typo.subtitle1" Style="font-weight: 800;">Padrón de Unidades de Reparto</MudText>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Add" data-testid="btn-nueva-unidad" OnClick="AbrirAltaUnidad">
+                            Agregar Camión
+                        </MudButton>
+                    </div>
+
+                    @if (_editandoUnidad)
+                    {
+                        <MudPaper Class="pa-4 mb-4 rounded-xl" Elevation="0" Style="background: rgba(2,132,199,0.06); border: 1.5px solid rgba(2,132,199,0.25);">
+                            <MudGrid Spacing="2">
+                                <MudItem xs="12" sm="2">
+                                    <MudTextField T="string" @bind-Value="_draftUnidad.NumeroEconomico" Label="No. Económico" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-unidad-eco" />
+                                </MudItem>
+                                <MudItem xs="12" sm="4">
+                                    <MudTextField T="string" @bind-Value="_draftUnidad.Descripcion" Label="Marca / Modelo / Caja" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-unidad-desc" />
+                                </MudItem>
+                                <MudItem xs="12" sm="2">
+                                    <MudTextField T="string" @bind-Value="_draftUnidad.Placas" Label="Placas" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-unidad-placas" />
+                                </MudItem>
+                                <MudItem xs="12" sm="2">
+                                    <MudNumericField T="int" @bind-Value="_draftUnidad.CapacidadBotellasEq1L" Label="Capacidad (botellas 1L)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                </MudItem>
+                                <MudItem xs="12" sm="2" Class="d-flex align-center">
+                                    <MudSwitch T="bool" @bind-Value="_draftUnidad.CajaRefrigerada" Color="Color.Info" Label="Caja Fría" />
+                                </MudItem>
+                            </MudGrid>
+                            <div class="d-flex justify-end gap-2 mt-3">
+                                <MudButton Variant="Variant.Text" OnClick="@(() => _editandoUnidad = false)">Cancelar</MudButton>
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" data-testid="btn-guardar-unidad" OnClick="GuardarUnidad">Guardar camión</MudButton>
+                            </div>
+                        </MudPaper>
+                    }
+
+                    <MudTable Items="MockStore.Unidades" Hover="true" Dense="true" Elevation="0">
+                        <HeaderContent>
+                            <MudTh>Económico</MudTh>
+                            <MudTh>Unidad</MudTh>
+                            <MudTh>Placas</MudTh>
+                            <MudTh>Capacidad</MudTh>
+                            <MudTh>Cadena de Frío</MudTh>
+                            <MudTh>Distribuidor Habitual</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd><strong class="mono-font">@context.NumeroEconomico</strong></MudTd>
+                            <MudTd>@context.Descripcion</MudTd>
+                            <MudTd><span class="mono-font">@context.Placas</span></MudTd>
+                            <MudTd>@context.CapacidadBotellasEq1L botellas</MudTd>
+                            <MudTd>
+                                <MudChip T="string" Size="Size.Small" Color="@(context.CajaRefrigerada ? Color.Info : Color.Default)">
+                                    @(context.CajaRefrigerada ? "Isotérmica / Fría" : "Estándar")
+                                </MudChip>
+                            </MudTd>
+                            <MudTd>@MockStore.ObtenerNombreUsuario(context.IdUsuarioHabitual)</MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                </MudPaper>
+            </MudTabPanel>
+
+            @* ================= TAB 3: ZONAS GEOGRÁFICAS (11 REALES) ================= *@
+            <MudTabPanel Text="Zonas (11)" Icon="@Icons.Material.Rounded.Map" ID="@("tab-zonas")">
+                <MudPaper Class="pa-4 glass-card" Elevation="0" data-testid="section-zonas">
+                    <div class="d-flex align-center justify-space-between mb-3">
+                        <MudText Typo="Typo.subtitle1" Style="font-weight: 800;">Zonas de Distribución y Geocerca por Territorio</MudText>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.AddLocationAlt" data-testid="btn-nueva-zona" OnClick="AbrirAltaZona">
+                            Nueva Zona
+                        </MudButton>
+                    </div>
+
+                    @if (_editandoZona)
+                    {
+                        <MudPaper Class="pa-4 mb-4 rounded-xl" Elevation="0" Style="background: rgba(94,158,40,0.07); border: 1.5px solid rgba(94,158,40,0.3);">
+                            <MudGrid Spacing="2">
+                                <MudItem xs="12" sm="3">
+                                    <MudTextField T="string" @bind-Value="_draftZona.Nombre" Label="Nombre de Zona" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-zona-nombre" />
+                                </MudItem>
+                                <MudItem xs="12" sm="3">
+                                    <MudTextField T="string" @bind-Value="_draftZona.MunicipioCabecera" Label="Municipio / Cabecera" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                </MudItem>
+                                <MudItem xs="12" sm="2">
+                                    <MudNumericField T="int" @bind-Value="_draftZona.RadioGeocercaMetros" Label="Geocerca (m)" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-zona-radio" />
+                                </MudItem>
+                                <MudItem xs="12" sm="2">
+                                    <MudTextField T="string" @bind-Value="_draftZona.DiasVisita" Label="Días de visita" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                </MudItem>
+                                <MudItem xs="12" sm="2" Class="d-flex align-center">
+                                    <MudSwitch T="bool" @bind-Value="_draftZona.EsRutaSierraSinRed" Color="Color.Warning" Label="Ruta Sierra (Offline)" />
+                                </MudItem>
+                            </MudGrid>
+                            <div class="d-flex justify-end gap-2 mt-3">
+                                <MudButton Variant="Variant.Text" OnClick="@(() => _editandoZona = false)">Cancelar</MudButton>
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" data-testid="btn-guardar-zona" OnClick="GuardarZona">Guardar zona</MudButton>
+                            </div>
+                        </MudPaper>
+                    }
+
+                    <MudTable Items="MockStore.Zonas" Hover="true" Dense="true" Elevation="0">
+                        <HeaderContent>
+                            <MudTh>Zona</MudTh>
+                            <MudTh>Cabecera</MudTh>
+                            <MudTh>Geocerca</MudTh>
+                            <MudTh>Clientes</MudTh>
+                            <MudTh>Frecuencia</MudTh>
+                            <MudTh>Cobertura Celular</MudTh>
+                            <MudTh></MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd><strong>@context.Nombre</strong></MudTd>
+                            <MudTd>@context.MunicipioCabecera</MudTd>
+                            <MudTd><span class="mono-font">@context.RadioGeocercaMetros m</span></MudTd>
+                            <MudTd>@context.ClientesActivos</MudTd>
+                            <MudTd>@context.DiasVisita</MudTd>
+                            <MudTd>
+                                <MudChip T="string" Size="Size.Small" Color="@(context.EsRutaSierraSinRed ? Color.Warning : Color.Success)">
+                                    @(context.EsRutaSierraSinRed ? "Sierra · Cola SQLite Offline" : "4G / Online")
+                                </MudChip>
+                            </MudTd>
+                            <MudTd>
+                                <MudIconButton Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" OnClick="@(() => EditarZona(context))" />
+                            </MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                </MudPaper>
+            </MudTabPanel>
+
+            @* ================= TAB 4: PRODUCTOS Y LISTA DE PRECIOS LP003 ================= *@
+            <MudTabPanel Text="Productos y Precios LP003" Icon="@Icons.Material.Rounded.LocalDrink" ID="@("tab-productos")">
+                <MudPaper Class="pa-4 glass-card" Elevation="0" data-testid="section-productos">
+                    <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+                        <div class="d-flex align-center gap-2 flex-wrap">
+                            <MudTextField T="string"
+                                          @bind-Value="_filtroProducto"
+                                          Placeholder="Filtrar sabor o código SKU..."
+                                          Adornment="Adornment.Start"
+                                          AdornmentIcon="@Icons.Material.Rounded.Search"
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense"
+                                          Immediate="true"
+                                          Style="min-width: 260px;" />
+                            <MudChip T="string" Color="@(_soloLacteos ? Color.Primary : Color.Default)" Variant="Variant.Outlined" OnClick="@(() => _soloLacteos = !_soloLacteos)">
+                                Solo Base Láctea (@MockStore.Productos.Count(p => p.BaseLactea))
+                            </MudChip>
+                        </div>
+
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Add" data-testid="btn-nuevo-producto" OnClick="AbrirAltaProducto">
+                            Nuevo SKU / Presentación
+                        </MudButton>
+                    </div>
+
+                    @if (_editandoProducto)
+                    {
+                        <MudPaper Class="pa-4 mb-4 rounded-xl" Elevation="0" data-testid="form-producto"
+                                  Style="background: rgba(242,122,26,0.07); border: 1.5px solid rgba(242,122,26,0.3);">
+                            <MudText Typo="Typo.subtitle1" Style="font-weight: 800;" Class="mb-2">
+                                @(_draftProducto.IdProducto == 0 ? "Alta de Nuevo Producto" : $"Editar Precio LP003 — {_draftProducto.Descripcion}")
+                            </MudText>
+                            <MudGrid Spacing="2">
+                                <MudItem xs="6" sm="2">
+                                    <MudTextField T="string" @bind-Value="_draftProducto.Codigo" Label="Código SKU" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-prod-codigo" />
+                                </MudItem>
+                                <MudItem xs="12" sm="4">
+                                    <MudTextField T="string" @bind-Value="_draftProducto.Descripcion" Label="Descripción comercial" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-prod-desc" />
+                                </MudItem>
+                                <MudItem xs="6" sm="2">
+                                    <MudTextField T="string" @bind-Value="_draftProducto.Sabor" Label="Sabor" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                </MudItem>
+                                <MudItem xs="6" sm="2">
+                                    <MudSelect T="string" @bind-Value="_draftProducto.Presentacion" Label="Presentación" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                        <MudSelectItem Value="@("1 L")">1 L</MudSelectItem>
+                                        <MudSelectItem Value="@("500 ml")">500 ml</MudSelectItem>
+                                        <MudSelectItem Value="@("Caja 1/4 L")">Caja 1/4 L</MudSelectItem>
+                                    </MudSelect>
+                                </MudItem>
+                                <MudItem xs="6" sm="2">
+                                    <MudNumericField T="int" @bind-Value="_draftProducto.DiasVidaAnaquel" Label="Vida anaquel (días)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                </MudItem>
+                                <MudItem xs="6" sm="3">
+                                    <MudNumericField T="decimal" @bind-Value="_draftProducto.CostoProduccion" Label="Costo Planta ($)" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-prod-costo" />
+                                </MudItem>
+                                <MudItem xs="6" sm="3">
+                                    <MudNumericField T="decimal" @bind-Value="_draftProducto.PrecioListaGeneral" Label="Precio Lista LP003 ($)" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-prod-precio" />
+                                </MudItem>
+                                <MudItem xs="6" sm="3">
+                                    <MudNumericField T="decimal" @bind-Value="_draftProducto.PrecioMayorista" Label="Precio Mayorista ($)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                </MudItem>
+                                <MudItem xs="6" sm="3" Class="d-flex align-center">
+                                    <MudSwitch T="bool" @bind-Value="_draftProducto.BaseLactea" Color="Color.Warning" Label="Base Láctea (Frío estricto)" />
+                                </MudItem>
+                            </MudGrid>
+                            <div class="d-flex justify-end gap-2 mt-3">
+                                <MudButton Variant="Variant.Text" OnClick="@(() => _editandoProducto = false)">Cancelar</MudButton>
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" data-testid="btn-guardar-producto" OnClick="GuardarProducto">
+                                    Guardar en Lista LP003
+                                </MudButton>
+                            </div>
+                        </MudPaper>
+                    }
+
+                    <MudTable Items="ProductosFiltrados" Hover="true" Dense="true" Elevation="0">
+                        <HeaderContent>
+                            <MudTh>SKU</MudTh>
+                            <MudTh>Producto</MudTh>
+                            <MudTh>Presentación</MudTh>
+                            <MudTh>Tipo / Anaquel</MudTh>
+                            <MudTh>Costo</MudTh>
+                            <MudTh>Precio LP003</MudTh>
+                            <MudTh>Mayorista</MudTh>
+                            <MudTh></MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd><span class="mono-font" style="font-weight:700;">@context.Codigo</span></MudTd>
+                            <MudTd><strong>@context.Descripcion</strong></MudTd>
+                            <MudTd>@context.Presentacion (@context.LitrosPorUnidad.ToString("0.##") L)</MudTd>
+                            <MudTd>
+                                <MudChip T="string" Size="Size.Small" Color="@(context.BaseLactea ? Color.Warning : Color.Success)" Variant="Variant.Outlined">
+                                    @(context.BaseLactea ? "Base Láctea" : "Frutal / Natural") · @context.DiasVidaAnaquel d
+                                </MudChip>
+                            </MudTd>
+                            <MudTd Class="mono-font">$@context.CostoProduccion.ToString("N2")</MudTd>
+                            <MudTd Class="mono-font"><strong>$@context.PrecioListaGeneral.ToString("N2")</strong></MudTd>
+                            <MudTd Class="mono-font">$@context.PrecioMayorista.ToString("N2")</MudTd>
+                            <MudTd>
+                                <MudIconButton Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" OnClick="@(() => EditarProducto(context))" />
+                            </MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                </MudPaper>
+            </MudTabPanel>
+
+            @* ================= TAB 5: MOTIVOS NO VENTA Y MERMA ================= *@
+            <MudTabPanel Text="Motivos Visita / Merma" Icon="@Icons.Material.Rounded.AssignmentLate" ID="@("tab-motivos")">
+                <MudPaper Class="pa-4 glass-card" Elevation="0" data-testid="section-motivos">
+                    <div class="d-flex align-center justify-space-between mb-3">
+                        <MudText Typo="Typo.subtitle1" Style="font-weight: 800;">Catálogo de Motivos de No Venta, Devolución Sana y Merma (Ullage)</MudText>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Add" data-testid="btn-nuevo-motivo" OnClick="AbrirAltaMotivo">
+                            Nuevo Motivo
+                        </MudButton>
+                    </div>
+
+                    @if (_editandoMotivo)
+                    {
+                        <MudPaper Class="pa-4 mb-3 rounded-xl" Elevation="0" Style="background: rgba(194,59,74,0.06);">
+                            <MudGrid Spacing="2">
+                                <MudItem xs="12" sm="3">
+                                    <MudSelect T="string" @bind-Value="_draftMotivo.Categoria" Label="Categoría" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                        <MudSelectItem Value="@("NO_VENTA")">Visita Sin Venta</MudSelectItem>
+                                        <MudSelectItem Value="@("DEVOLUCION_SANA")">Devolución Sana (return)</MudSelectItem>
+                                        <MudSelectItem Value="@("MERMA_ULLAGE")">Merma / Caducado / Roto (ullage)</MudSelectItem>
+                                    </MudSelect>
+                                </MudItem>
+                                <MudItem xs="12" sm="6">
+                                    <MudTextField T="string" @bind-Value="_draftMotivo.Descripcion" Label="Descripción visible en App Móvil" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-motivo-desc" />
+                                </MudItem>
+                                <MudItem xs="12" sm="3" Class="d-flex align-center">
+                                    <MudSwitch T="bool" @bind-Value="_draftMotivo.ExigeFotoEvidencia" Color="Color.Error" Label="Exigir foto en vivo" />
+                                </MudItem>
+                            </MudGrid>
+                            <div class="d-flex justify-end gap-2 mt-3">
+                                <MudButton Variant="Variant.Text" OnClick="@(() => _editandoMotivo = false)">Cancelar</MudButton>
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" data-testid="btn-guardar-motivo" OnClick="GuardarMotivo">Guardar motivo</MudButton>
+                            </div>
+                        </MudPaper>
+                    }
+
+                    <MudTable Items="MockStore.Motivos" Hover="true" Dense="true" Elevation="0">
+                        <HeaderContent>
+                            <MudTh>Tipo</MudTh>
+                            <MudTh>Código</MudTh>
+                            <MudTh>Descripción en App Móvil</MudTh>
+                            <MudTh>Evidencia Fotográfica</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd>
+                                <MudChip T="string" Size="Size.Small"
+                                         Color="@(context.Categoria == "MERMA_ULLAGE" ? Color.Error : (context.Categoria == "DEVOLUCION_SANA" ? Color.Info : Color.Warning))">
+                                    @context.Categoria
+                                </MudChip>
+                            </MudTd>
+                            <MudTd Class="mono-font">@context.Codigo</MudTd>
+                            <MudTd><strong>@context.Descripcion</strong></MudTd>
+                            <MudTd>@(context.ExigeFotoEvidencia ? "Obligatoria cámara en vivo" : "Opcional")</MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                </MudPaper>
+            </MudTabPanel>
+
+            @* ================= TAB 6: GOBIERNO Y REGLAS DE APP MÓVIL ================= *@
+            <MudTabPanel Text="Reglas App Móvil (Geocerca)" Icon="@Icons.Material.Rounded.GpsFixed" ID="@("tab-reglas-moviles")">
+                <MudPaper Class="pa-5 glass-card" Elevation="0" data-testid="section-reglas-moviles">
+                    <MudText Typo="Typo.h6" Style="font-weight: 800;" Class="mb-1">
+                        Panel Modular de Control Operativo sobre Repartidores
+                    </MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+                        Estas políticas se descargan en el Paquete Matutino SQLite de cada teléfono al iniciar jornada.
+                    </MudText>
+
+                    <MudGrid Spacing="3">
+                        <MudItem xs="12" md="6">
+                            <MudPaper Class="pa-4 rounded-xl" Elevation="0" Style="border: 1px solid var(--border-subtle);">
+                                <MudText Typo="Typo.subtitle1" Style="font-weight: 800;" Class="mb-3">1. Geocerca GPS y Antifraude en Visitas</MudText>
+                                <MudGrid Spacing="2">
+                                    <MudItem xs="6">
+                                        <MudNumericField T="int" @bind-Value="_draftReglas.RadioGeocercaUrbanoM" Label="Radio Geocerca Urbano (metros)" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-regla-geocerca-urbana" />
+                                    </MudItem>
+                                    <MudItem xs="6">
+                                        <MudNumericField T="int" @bind-Value="_draftReglas.RadioGeocercaSierraM" Label="Radio Geocerca Sierra (metros)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                    </MudItem>
+                                    <MudItem xs="12">
+                                        <MudSelect T="string" @bind-Value="_draftReglas.PoliticaFueraGeocerca" Label="Acción si el repartidor está fuera del radio permitido" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                            <MudSelectItem Value="@("BLOQUEO_ESTRICTO")">Bloqueo estricto (No puede registrar visita a más de N metros)</MudSelectItem>
+                                            <MudSelectItem Value="@("FOTO_FACHADA_AUDITADA")">Permitir excepción tomando foto de fachada en vivo + alerta a Supervisión</MudSelectItem>
+                                        </MudSelect>
+                                    </MudItem>
+                                    <MudItem xs="4">
+                                        <MudTextField T="string" @bind-Value="_draftReglas.HoraInicioGps" Label="Inicio GPS 2do plano" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                    </MudItem>
+                                    <MudItem xs="4">
+                                        <MudTextField T="string" @bind-Value="_draftReglas.HoraFinGps" Label="Fin GPS 2do plano" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                    </MudItem>
+                                    <MudItem xs="4">
+                                        <MudNumericField T="int" @bind-Value="_draftReglas.IntervaloGpsSegundos" Label="Muestreo (seg)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                    </MudItem>
+                                    <MudItem xs="12">
+                                        <MudSwitch T="bool" @bind-Value="_draftReglas.BloquearFakeGpsMockLocation" Color="Color.Error" Label="Bloquear automáticamente apps de GPS Falso (Android Location.IsMock)" />
+                                    </MudItem>
+                                </MudGrid>
+                            </MudPaper>
+                        </MudItem>
+
+                        <MudItem xs="12" md="6">
+                            <MudPaper Class="pa-4 rounded-xl" Elevation="0" Style="border: 1px solid var(--border-subtle);">
+                                <MudText Typo="Typo.subtitle1" Style="font-weight: 800;" Class="mb-3">2. Evidencias, Crédito y Refrigeradores</MudText>
+                                <div class="d-flex flex-column gap-2">
+                                    <MudSwitch T="bool" @bind-Value="_draftReglas.FotoObligatoriaEnMerma" Color="Color.Primary" Label="Exigir foto obligatoria en cada botella de merma (ullage)" />
+                                    <MudSwitch T="bool" @bind-Value="_draftReglas.FotoObligatoriaAltaProspecto" Color="Color.Primary" Label="Exigir foto de fachada al dar de alta un Prospecto nuevo" />
+                                    <MudSwitch T="bool" @bind-Value="_draftReglas.BloquearVentaSiExcedeCredito" Color="Color.Warning" Label="Bloquear venta a crédito cuando rebase límite o tenga saldo vencido" />
+                                    <MudSwitch T="bool" @bind-Value="_draftReglas.PermitirDesbloqueoPinOffline" Color="Color.Info" Label="Habilitar desbloqueo extraordinario mediante PIN offline de 6 dígitos" />
+
+                                    <MudGrid Spacing="2" Class="mt-2">
+                                        <MudItem xs="6">
+                                            <MudNumericField T="int" @bind-Value="_draftReglas.DiasFrecuenciaFotoRefri" Label="Bitácora foto refri (días)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                        </MudItem>
+                                        <MudItem xs="6">
+                                            <MudNumericField T="int" @bind-Value="_draftReglas.DiasAlertaComodatoSinCompra" Label="Alerta refri sin venta (días)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                        </MudItem>
+                                    </MudGrid>
+                                </div>
+                            </MudPaper>
+                        </MudItem>
+                    </MudGrid>
+
+                    <div class="d-flex justify-end mt-4">
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   Size="Size.Large"
+                                   StartIcon="@Icons.Material.Rounded.PublishedWithChanges"
+                                   data-testid="btn-guardar-reglas"
+                                   OnClick="GuardarReglasMoviles">
+                            Publicar Reglas Operativas a Flota Móvil
+                        </MudButton>
+                    </div>
+                </MudPaper>
+            </MudTabPanel>
+        </MudTabs>
+    }
+</div>
+
+@code {
+    private ModoEscenarioMock _escenario = ModoEscenarioMock.Datos;
+    private string _filtroUsuario = string.Empty;
+    private string _filtroProducto = string.Empty;
+    private bool _soloLacteos;
+    private string _mensajeFeedback = string.Empty;
+    private bool _esErrorValidacion;
+
+    private bool _editandoUsuario;
+    private UsuarioOperativoMock _draftUsuario = new();
+
+    private bool _editandoUnidad;
+    private CamionUnidadMock _draftUnidad = new();
+
+    private bool _editandoZona;
+    private ZonaOperativaMock _draftZona = new();
+
+    private bool _editandoProducto;
+    private ProductoOperativoMock _draftProducto = new();
+
+    private bool _editandoMotivo;
+    private MotivoOperativoMock _draftMotivo = new();
+
+    private ReglasGobiernoMovilMock _draftReglas = new();
+
+    private IEnumerable<UsuarioOperativoMock> UsuariosFiltrados =>
+        MockStore.Usuarios.Where(u =>
+            string.IsNullOrWhiteSpace(_filtroUsuario)
+            || u.Nombre.Contains(_filtroUsuario, StringComparison.OrdinalIgnoreCase)
+            || u.Username.Contains(_filtroUsuario, StringComparison.OrdinalIgnoreCase)
+            || u.Rol.Contains(_filtroUsuario, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<ProductoOperativoMock> ProductosFiltrados =>
+        MockStore.Productos.Where(p =>
+            (!_soloLacteos || p.BaseLactea)
+            && (string.IsNullOrWhiteSpace(_filtroProducto)
+                || p.Descripcion.Contains(_filtroProducto, StringComparison.OrdinalIgnoreCase)
+                || p.Codigo.Contains(_filtroProducto, StringComparison.OrdinalIgnoreCase)
+                || p.Sabor.Contains(_filtroProducto, StringComparison.OrdinalIgnoreCase)));
+
+    protected override void OnInitialized()
+    {
+        MockStore.OnStateChanged += HandleStoreChanged;
+        SincronizarDraftReglas();
+        AplicarQueryEscenario();
+    }
+
+    private void AplicarQueryEscenario()
+    {
+        var uri = Navigation.Uri;
+        if (uri.Contains("escenario=vacio", StringComparison.OrdinalIgnoreCase))
+            _escenario = ModoEscenarioMock.Vacio;
+        else if (uri.Contains("escenario=error", StringComparison.OrdinalIgnoreCase))
+            _escenario = ModoEscenarioMock.Error;
+    }
+
+    private void SincronizarDraftReglas()
+    {
+        _draftReglas = new ReglasGobiernoMovilMock
+        {
+            RadioGeocercaUrbanoM = MockStore.ReglasMovil.RadioGeocercaUrbanoM,
+            RadioGeocercaSierraM = MockStore.ReglasMovil.RadioGeocercaSierraM,
+            PoliticaFueraGeocerca = MockStore.ReglasMovil.PoliticaFueraGeocerca,
+            BloquearFakeGpsMockLocation = MockStore.ReglasMovil.BloquearFakeGpsMockLocation,
+            HoraInicioGps = MockStore.ReglasMovil.HoraInicioGps,
+            HoraFinGps = MockStore.ReglasMovil.HoraFinGps,
+            IntervaloGpsSegundos = MockStore.ReglasMovil.IntervaloGpsSegundos,
+            FotoObligatoriaEnMerma = MockStore.ReglasMovil.FotoObligatoriaEnMerma,
+            FotoObligatoriaAltaProspecto = MockStore.ReglasMovil.FotoObligatoriaAltaProspecto,
+            BloquearVentaSiExcedeCredito = MockStore.ReglasMovil.BloquearVentaSiExcedeCredito,
+            PermitirDesbloqueoPinOffline = MockStore.ReglasMovil.PermitirDesbloqueoPinOffline,
+            DiasFrecuenciaFotoRefri = MockStore.ReglasMovil.DiasFrecuenciaFotoRefri,
+            DiasAlertaComodatoSinCompra = MockStore.ReglasMovil.DiasAlertaComodatoSinCompra
+        };
+    }
+
+    private void AbrirAltaUsuario()
+    {
+        _draftUsuario = new UsuarioOperativoMock { Rol = "REPARTIDOR", OperaRutaMovil = true, PinOffline = "2026", Activo = true, Dispositivo = "Android Corporativo" };
+        _editandoUsuario = true;
+    }
+
+    private void EditarUsuario(UsuarioOperativoMock u)
+    {
+        _draftUsuario = new UsuarioOperativoMock
+        {
+            IdUsuario = u.IdUsuario,
+            Nombre = u.Nombre,
+            Username = u.Username,
+            Telefono = u.Telefono,
+            Rol = u.Rol,
+            OperaRutaMovil = u.OperaRutaMovil,
+            PinOffline = u.PinOffline,
+            Dispositivo = u.Dispositivo,
+            Activo = u.Activo,
+            SesionBloqueada = u.SesionBloqueada
+        };
+        _editandoUsuario = true;
+    }
+
+    private void GuardarUsuario()
+    {
+        var (ok, msg) = MockStore.GuardarUsuario(_draftUsuario);
+        MostrarResultado(ok, msg);
+        if (ok) _editandoUsuario = false;
+    }
+
+    private void AbrirAltaUnidad()
+    {
+        _draftUnidad = new CamionUnidadMock { NumeroEconomico = $"CAM-0{MockStore.Unidades.Count + 1}", CapacidadBotellasEq1L = 600, CajaRefrigerada = true, Activo = true };
+        _editandoUnidad = true;
+    }
+
+    private void GuardarUnidad()
+    {
+        var (ok, msg) = MockStore.GuardarUnidad(_draftUnidad);
+        MostrarResultado(ok, msg);
+        if (ok) _editandoUnidad = false;
+    }
+
+    private void AbrirAltaZona()
+    {
+        _draftZona = new ZonaOperativaMock { RadioGeocercaMetros = 25, DiasVisita = "Mar, Vie", Activa = true };
+        _editandoZona = true;
+    }
+
+    private void EditarZona(ZonaOperativaMock z)
+    {
+        _draftZona = new ZonaOperativaMock
+        {
+            IdZona = z.IdZona,
+            Nombre = z.Nombre,
+            MunicipioCabecera = z.MunicipioCabecera,
+            RadioGeocercaMetros = z.RadioGeocercaMetros,
+            ClientesActivos = z.ClientesActivos,
+            DiasVisita = z.DiasVisita,
+            EsRutaSierraSinRed = z.EsRutaSierraSinRed,
+            Activa = z.Activa
+        };
+        _editandoZona = true;
+    }
+
+    private void GuardarZona()
+    {
+        var (ok, msg) = MockStore.GuardarZona(_draftZona);
+        MostrarResultado(ok, msg);
+        if (ok) _editandoZona = false;
+    }
+
+    private void AbrirAltaProducto()
+    {
+        _draftProducto = new ProductoOperativoMock { Presentacion = "1 L", LitrosPorUnidad = 1.0m, DiasVidaAnaquel = 14, CostoProduccion = 10.50m, PrecioListaGeneral = 23.00m, PrecioMayorista = 20.50m, Activo = true };
+        _editandoProducto = true;
+    }
+
+    private void EditarProducto(ProductoOperativoMock p)
+    {
+        _draftProducto = new ProductoOperativoMock
+        {
+            IdProducto = p.IdProducto,
+            Codigo = p.Codigo,
+            Descripcion = p.Descripcion,
+            Sabor = p.Sabor,
+            Presentacion = p.Presentacion,
+            LitrosPorUnidad = p.LitrosPorUnidad,
+            BaseLactea = p.BaseLactea,
+            DiasVidaAnaquel = p.DiasVidaAnaquel,
+            CostoProduccion = p.CostoProduccion,
+            PrecioListaGeneral = p.PrecioListaGeneral,
+            PrecioMayorista = p.PrecioMayorista,
+            StockCamaraFria = p.StockCamaraFria,
+            Activo = p.Activo
+        };
+        _editandoProducto = true;
+    }
+
+    private void GuardarProducto()
+    {
+        var (ok, msg) = MockStore.GuardarProductoPrecio(_draftProducto);
+        MostrarResultado(ok, msg);
+        if (ok) _editandoProducto = false;
+    }
+
+    private void AbrirAltaMotivo()
+    {
+        _draftMotivo = new MotivoOperativoMock { Categoria = "NO_VENTA", Activo = true };
+        _editandoMotivo = true;
+    }
+
+    private void GuardarMotivo()
+    {
+        var (ok, msg) = MockStore.GuardarMotivo(_draftMotivo);
+        MostrarResultado(ok, msg);
+        if (ok) _editandoMotivo = false;
+    }
+
+    private void GuardarReglasMoviles()
+    {
+        var (ok, msg) = MockStore.GuardarReglasGobiernoMovil(_draftReglas);
+        MostrarResultado(ok, msg);
+    }
+
+    private void MostrarResultado(bool ok, string msg)
+    {
+        _esErrorValidacion = !ok;
+        _mensajeFeedback = msg;
+        Snackbar.Add(msg, ok ? Severity.Success : Severity.Error);
+    }
+
+    private void HandleStoreChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        MockStore.OnStateChanged -= HandleStoreChanged;
+    }
+}

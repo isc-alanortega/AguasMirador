@@ -1,0 +1,90 @@
+@using AguasMirador.PWA.Modules.OperacionMocks.Models
+
+<div class="d-flex align-center flex-wrap gap-2" data-testid="mock-scenario-bar">
+    <span class="mono-font" style="font-size: 0.72rem; font-weight: 700; color: var(--muted); letter-spacing: 0.04em;">
+        MODO AFINACIÓN UI:
+    </span>
+    <MudButtonGroup Size="Size.Small" OverrideStyles="false">
+        <MudButton Size="Size.Small"
+                   Variant="@(Escenario == ModoEscenarioMock.Datos ? Variant.Filled : Variant.Outlined)"
+                   Color="Color.Primary"
+                   data-testid="btn-escenario-datos"
+                   OnClick="@(() => CambiarAsync(ModoEscenarioMock.Datos))">
+            Datos Mock
+        </MudButton>
+        <MudButton Size="Size.Small"
+                   Variant="@(Escenario == ModoEscenarioMock.Vacio ? Variant.Filled : Variant.Outlined)"
+                   Color="Color.Primary"
+                   data-testid="btn-escenario-vacio"
+                   OnClick="@(() => CambiarAsync(ModoEscenarioMock.Vacio))">
+            Vacío
+        </MudButton>
+        <MudButton Size="Size.Small"
+                   Variant="@(Escenario == ModoEscenarioMock.Error ? Variant.Filled : Variant.Outlined)"
+                   Color="Color.Error"
+                   data-testid="btn-escenario-error"
+                   OnClick="@(() => CambiarAsync(ModoEscenarioMock.Error))">
+            Error
+        </MudButton>
+    </MudButtonGroup>
+</div>
+
+@if (Escenario == ModoEscenarioMock.Error)
+{
+    <MudPaper Class="pa-6 mt-4 glass-card text-center" Elevation="0" data-testid="mock-panel-error"
+              Style="border: 1.5px solid rgba(194, 59, 74, 0.35); background: rgba(194, 59, 74, 0.05);">
+        <span class="icon-orb-lg orb-jamaica mx-auto mb-3">
+            <MudIcon Icon="@Icons.Material.Rounded.CloudOff" Size="Size.Medium" />
+        </span>
+        <MudText Typo="Typo.h6" Style="font-weight: 800;">@TituloError</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1 mb-4">
+            @MensajeError
+        </MudText>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Rounded.Refresh"
+                   data-testid="mock-btn-reintentar"
+                   OnClick="@(() => CambiarAsync(ModoEscenarioMock.Datos))">
+            Reintentar carga del módulo
+        </MudButton>
+    </MudPaper>
+}
+else if (Escenario == ModoEscenarioMock.Vacio)
+{
+    <MudPaper Class="pa-6 mt-4 glass-card text-center" Elevation="0" data-testid="mock-panel-vacio">
+        <span class="icon-orb-lg orb-orange mx-auto mb-3">
+            <MudIcon Icon="@Icons.Material.Rounded.Inbox" Size="Size.Medium" />
+        </span>
+        <MudText Typo="Typo.h6" Style="font-weight: 800;">@TituloVacio</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1 mb-4">
+            @MensajeVacio
+        </MudText>
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Rounded.Restore"
+                   data-testid="mock-btn-restaurar-datos"
+                   OnClick="@(() => CambiarAsync(ModoEscenarioMock.Datos))">
+            Cargar datos de demostración El Mirador
+        </MudButton>
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public ModoEscenarioMock Escenario { get; set; }
+    [Parameter] public EventCallback<ModoEscenarioMock> EscenarioChanged { get; set; }
+
+    [Parameter] public string TituloVacio { get; set; } = "Aún no hay registros en esta sección";
+    [Parameter] public string MensajeVacio { get; set; } = "Cuando se registren operaciones en Aguas Frescas El Mirador aparecerán aquí.";
+
+    [Parameter] public string TituloError { get; set; } = "No fue posible sincronizar la información operativa";
+    [Parameter] public string MensajeError { get; set; } = "Simulación de interrupción temporal de red o servicio para validar resiliencia de la interfaz.";
+
+    private async Task CambiarAsync(ModoEscenarioMock nuevo)
+    {
+        Escenario = nuevo;
+        if (EscenarioChanged.HasDelegate)
+        {
+            await EscenarioChanged.InvokeAsync(nuevo);
+        }
+    }
+}

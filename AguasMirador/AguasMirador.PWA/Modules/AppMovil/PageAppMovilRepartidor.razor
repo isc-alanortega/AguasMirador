@@ -1,0 +1,749 @@
+@page "/app-movil"
+@inherits EngramaWorkspaceComponent
+@implements IDisposable
+@inject MiradorOperacionMockService MockStore
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<div class="dashboard-inteligencia" data-testid="page-app-movil">
+    <div class="d-flex align-center justify-space-between flex-wrap gap-3 mb-3">
+        <div class="d-flex align-center gap-3">
+            <span class="icon-orb-lg orb-limon">
+                <MudIcon Icon="@Icons.Material.Rounded.PhoneAndroid" Size="Size.Medium" />
+            </span>
+            <div>
+                <MudText Typo="Typo.h5" Class="mb-0" Style="font-weight: 800;">
+                    App Móvil del Repartidor (.NET MAUI Preview)
+                </MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Flujo táctil completo de ruta: aceptación de carga, geocerca &lt; @(MockStore.ReglasMovil.RadioGeocercaUrbanoM) m, prospectos, ventas, mermas, refrigeradores y modo Sierra sin señal
+                </MudText>
+            </div>
+        </div>
+
+        <MockScenarioToolbar @bind-Escenario="_escenario"
+                             TituloVacio="Sin ruta ni paquete matutino asignado al dispositivo"
+                             MensajeVacio="El repartidor aún no tiene clientes ni cargas programadas para hoy."
+                             TituloError="Error simulado de lectura en almacenamiento local móvil" />
+    </div>
+
+    @if (_escenario == ModoEscenarioMock.Datos)
+    {
+        @* Barra de Simulación de Condiciones de Campo (GPS / Red Sierra / Repartidor) *@
+        <MudPaper Class="pa-3 mb-4 glass-card" Elevation="0" data-testid="movil-simulador-campo"
+                  Style="border: 1.5px solid rgba(242,122,26,0.28); background: rgba(242,122,26,0.04);">
+            <MudGrid Spacing="2" Class="align-center">
+                <MudItem xs="12" sm="3">
+                    <MudSelect T="int"
+                               Value="_idRepartidorActivo"
+                               ValueChanged="CambiarRepartidor"
+                               Label="Repartidor en teléfono"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense">
+                        @foreach (var u in MockStore.Usuarios.Where(x => x.OperaRutaMovil))
+                        {
+                            <MudSelectItem Value="@u.IdUsuario">@u.Nombre</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudSelect T="int"
+                               @bind-Value="_distanciaGpsSimuladaM"
+                               Label="Distancia GPS simulada al local"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               data-testid="select-distancia-gps">
+                        <MudSelectItem Value="12">12 m · Frente al mostrador (Dentro de geocerca)</MudSelectItem>
+                        <MudSelectItem Value="24">24 m · Rebote bajo techo de lámina (Precisión 18m)</MudSelectItem>
+                        <MudSelectItem Value="85">85 m · Lejos del establecimiento (Fuera de geocerca)</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="6" sm="2">
+                    <MudSwitch T="bool"
+                               @bind-Value="_simularFakeGps"
+                               Color="Color.Error"
+                               Label="Fake GPS"
+                               data-testid="switch-fake-gps" />
+                </MudItem>
+                <MudItem xs="6" sm="3">
+                    <MudSwitch T="bool"
+                               @bind-Value="_modoSierraSinRed"
+                               Color="Color.Warning"
+                               Label="Modo Sierra (Sin Red)"
+                               data-testid="switch-modo-sierra" />
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        @* Contenedor tipo Teléfono Móvil Responsivo *@
+        <div class="mx-auto" style="max-width: 520px;">
+            <MudPaper Class="overflow-hidden rounded-xl" Elevation="3"
+                      Style="border: 3px solid #18181b; background: #fffdf9;">
+
+                @* Barra de estado superior nativa de la App Móvil *@
+                <div class="pa-3 d-flex align-center justify-space-between"
+                     style="background: #121212; color: #ffffff;">
+                    <div class="d-flex align-center gap-2">
+                        <MudIcon Icon="@Icons.Material.Rounded.MyLocation" Size="Size.Small" Color="Color.Primary" />
+                        <div>
+                            <div style="font-weight: 800; font-size: 0.88rem;">El Mirador® Ruta Móvil</div>
+                            <div class="mono-font" style="font-size: 0.70rem; opacity: 0.82;">
+                                @MockStore.ObtenerNombreUsuario(_idRepartidorActivo) · GPS 2do plano ACTIVO
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (_modoSierraSinRed)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled" data-testid="chip-estado-red">
+                            SIN RED · Cola (@PendientesOfflineCount)
+                        </MudChip>
+                    }
+                    else
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled" data-testid="chip-estado-red">
+                            4G EN LÍNEA
+                        </MudChip>
+                    }
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(_alertaMovil))
+                {
+                    <div class="px-3 pt-3">
+                        <MudAlert Severity="@(_alertaEsError ? Severity.Error : Severity.Success)"
+                                  Variant="Variant.Filled"
+                                  Dense="true"
+                                  data-testid="movil-alert"
+                                  ShowCloseIcon="true"
+                                  CloseIconClicked="@(() => _alertaMovil = string.Empty)">
+                            @_alertaMovil
+                        </MudAlert>
+                    </div>
+                }
+
+                @* Navegación Táctil de 4 Secciones Móviles *@
+                <div class="d-flex justify-space-around pa-2" style="background: #ffffff; border-bottom: 1px solid var(--border-subtle);">
+                    <MudButton Size="Size.Small"
+                               Variant="@(_tabMovil == "CARGA" ? Variant.Filled : Variant.Text)"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Rounded.Inventory"
+                               data-testid="movil-nav-carga"
+                               OnClick="@(() => _tabMovil = "CARGA")">
+                        1. Carga
+                    </MudButton>
+                    <MudButton Size="Size.Small"
+                               Variant="@(_tabMovil == "RUTA" ? Variant.Filled : Variant.Text)"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Rounded.Route"
+                               data-testid="movil-nav-ruta"
+                               OnClick="@(() => _tabMovil = "RUTA")">
+                        2. Ruta (@ParadasChofer.Count)
+                    </MudButton>
+                    <MudButton Size="Size.Small"
+                               Variant="@(_tabMovil == "VISITA" ? Variant.Filled : Variant.Text)"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Rounded.Storefront"
+                               data-testid="movil-nav-visita"
+                               Disabled="@(_clienteEnVisita is null)"
+                               OnClick="@(() => _tabMovil = "VISITA")">
+                        3. Visita
+                    </MudButton>
+                    <MudButton Size="Size.Small"
+                               Variant="@(_tabMovil == "CIERRE" ? Variant.Filled : Variant.Text)"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Rounded.Sync"
+                               data-testid="movil-nav-cierre"
+                               OnClick="@(() => _tabMovil = "CIERRE")">
+                        4. Sync/Cierre
+                    </MudButton>
+                </div>
+
+                <div class="pa-4" style="min-height: 510px;">
+                    @* ================= SECCIÓN 1: SEMÁFORO Y ACEPTACIÓN DE CARGA ================= *@
+                    @if (_tabMovil == "CARGA")
+                    {
+                        <div data-testid="movil-view-carga">
+                            <MudPaper Class="pa-3 mb-3 rounded-xl" Elevation="0" Style="background: rgba(94,158,40,0.08); border: 1px solid rgba(94,158,40,0.28);">
+                                <MudText Typo="Typo.subtitle2" Style="font-weight: 800;">Semáforo Nativo de Inicio de Ruta</MudText>
+                                <div class="mt-1" style="font-size: 0.80rem;">
+                                    <div>✓ GPS FusedLocation en Alta Precisión</div>
+                                    <div>✓ Permiso Android: "Permitir todo el tiempo"</div>
+                                    <div>✓ Sin restricción de ahorro de batería (ForegroundService activo)</div>
+                                    <div>✓ Catálogo LP003 y geocercas descargadas en SQLite WAL</div>
+                                </div>
+                            </MudPaper>
+
+                            @if (CargaDelChofer is null)
+                            {
+                                <MudAlert Severity="Severity.Info">No tienes hojas de carga asignadas desde Cámara Fría en este momento.</MudAlert>
+                            }
+                            else
+                            {
+                                <MudPaper Class="pa-3 rounded-xl" Elevation="0" Style="border: 1.5px solid var(--border-accent);">
+                                    <div class="d-flex align-center justify-space-between mb-2">
+                                        <div>
+                                            <strong class="mono-font">@CargaDelChofer.Folio</strong>
+                                            <div class="mud-text-secondary" style="font-size: 0.76rem;">@CargaDelChofer.NombreUnidad</div>
+                                        </div>
+                                        <MudChip T="string" Size="Size.Small"
+                                                 data-testid="chip-estatus-carga-movil"
+                                                 Color="@(CargaDelChofer.Estatus == "ACEPTADA" ? Color.Success : Color.Warning)">
+                                            @CargaDelChofer.Estatus
+                                        </MudChip>
+                                    </div>
+
+                                    @foreach (var lin in CargaDelChofer.Lineas)
+                                    {
+                                        <div class="d-flex justify-space-between py-1" style="border-bottom: 1px dashed var(--border-subtle); font-size: 0.84rem;">
+                                            <span><strong>@lin.Producto</strong></span>
+                                            <span class="mono-font">
+                                                @(CargaDelChofer.Estatus == "ACEPTADA" ? $"Disp: {lin.DisponibleEnCamion} / {lin.CantidadAceptada}" : $"{lin.CantidadAsignada} botellas")
+                                            </span>
+                                        </div>
+                                    }
+
+                                    @if (CargaDelChofer.Estatus == "NOTIFICADA")
+                                    {
+                                        <MudTextField T="string"
+                                                      @bind-Value="_observacionCargaChofer"
+                                                      Label="Observación (obligatoria si rechazas por diferencia)"
+                                                      Variant="Variant.Outlined"
+                                                      Margin="Margin.Dense"
+                                                      Class="mt-3"
+                                                      data-testid="input-obs-carga-movil" />
+                                        <div class="d-flex gap-2 mt-3">
+                                            <MudButton Variant="Variant.Outlined"
+                                                       Color="Color.Error"
+                                                       FullWidth="true"
+                                                       OnClick="@(() => ResponderCarga(false))">
+                                                Observar
+                                            </MudButton>
+                                            <MudButton Variant="Variant.Filled"
+                                                       Color="Color.Primary"
+                                                       FullWidth="true"
+                                                       StartIcon="@Icons.Material.Rounded.CheckCircle"
+                                                       data-testid="btn-movil-aceptar-carga"
+                                                       OnClick="@(() => ResponderCarga(true))">
+                                                Aceptar Carga
+                                            </MudButton>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <MudButton Variant="Variant.Filled"
+                                                   Color="Color.Primary"
+                                                   FullWidth="true"
+                                                   Class="mt-3"
+                                                   EndIcon="@Icons.Material.Rounded.ArrowForward"
+                                                   OnClick="@(() => _tabMovil = "RUTA")">
+                                            Ir a Hoja de Ruta (#1..#@ParadasChofer.Count)
+                                        </MudButton>
+                                    }
+                                </MudPaper>
+                            }
+                        </div>
+                    }
+
+                    @* ================= SECCIÓN 2: HOJA DE RUTA #1..#N Y PROSPECTOS ================= *@
+                    @if (_tabMovil == "RUTA")
+                    {
+                        <div data-testid="movil-view-ruta">
+                            <div class="d-flex align-center justify-space-between mb-3">
+                                <MudText Typo="Typo.subtitle1" Style="font-weight: 800;">Paradas Optimizadas de Hoy</MudText>
+                                <MudButton Size="Size.Small"
+                                           Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           StartIcon="@Icons.Material.Rounded.AddBusiness"
+                                           data-testid="btn-movil-nuevo-prospecto"
+                                           OnClick="@(() => _mostrandoAltaProspecto = !_mostrandoAltaProspecto)">
+                                    + Prospecto
+                                </MudButton>
+                            </div>
+
+                            @if (_mostrandoAltaProspecto)
+                            {
+                                <MudPaper Class="pa-3 mb-3 rounded-xl" Elevation="0" data-testid="form-movil-prospecto"
+                                          Style="background: rgba(242,122,26,0.08); border: 1.5px solid rgba(242,122,26,0.32);">
+                                    <MudText Typo="Typo.subtitle2" Style="font-weight: 800;" Class="mb-2">
+                                        Alta de Prospecto en Calle (GPS Capturado: 25.0471, -105.4198)
+                                    </MudText>
+                                    <MudTextField T="string" @bind-Value="_prosNombre" Label="Nombre del negocio" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" data-testid="input-pros-nombre" />
+                                    <MudTextField T="string" @bind-Value="_prosEncargado" Label="Encargado / Tendero" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" data-testid="input-pros-encargado" />
+                                    <MudTextField T="string" @bind-Value="_prosTelefono" Label="Teléfono / WhatsApp" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" />
+                                    <MudSelect T="string" @bind-Value="_prosGiro" Label="Giro comercial" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2">
+                                        <MudSelectItem Value="@("Miscelánea / Abarrotes")">Miscelánea / Abarrotes</MudSelectItem>
+                                        <MudSelectItem Value="@("Gorditas / Taquería")">Gorditas / Taquería</MudSelectItem>
+                                        <MudSelectItem Value="@("Comedor / Lonchería")">Comedor / Lonchería</MudSelectItem>
+                                    </MudSelect>
+                                    <div class="d-flex justify-end gap-2 mt-2">
+                                        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => _mostrandoAltaProspecto = false)">Cancelar</MudButton>
+                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" data-testid="btn-guardar-prospecto" OnClick="GuardarProspectoMovil">
+                                            Registrar Prospecto
+                                        </MudButton>
+                                    </div>
+                                </MudPaper>
+                            }
+
+                            @foreach (var parada in ParadasChofer)
+                            {
+                                <MudPaper Class="pa-3 mb-2 rounded-xl" Elevation="0"
+                                          data-testid="@($"parada-card-{parada.IdCliente}")"
+                                          Style="border: 1px solid var(--border-subtle); background: #ffffff;">
+                                    <div class="d-flex align-center justify-space-between">
+                                        <div>
+                                            <span class="mono-font" style="font-weight: 800; color: var(--accent-deep);">#@parada.OrdenRutaActual</span>
+                                            <strong class="ml-1">@parada.NombreNegocio</strong>
+                                        </div>
+                                        <MudChip T="string"
+                                                 Size="Size.Small"
+                                                 data-testid="@($"badge-tipo-cliente-{parada.IdCliente}")"
+                                                 Color="@(parada.EsProspecto ? Color.Warning : Color.Success)">
+                                            @(parada.EsProspecto ? "PROSPECTO" : "CLIENTE DIRECTO")
+                                        </MudChip>
+                                    </div>
+                                    <div class="mud-text-secondary mt-1" style="font-size: 0.78rem;">
+                                        @parada.Direccion · @parada.Encargado
+                                    </div>
+                                    <div class="d-flex align-center justify-space-between flex-wrap gap-1 mt-2">
+                                        <div class="d-flex align-center gap-1 flex-wrap">
+                                            @if (parada.CreditoHabilitado)
+                                            {
+                                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(parada.BloqueadoCredito ? Color.Error : Color.Info)" Class="ma-0">
+                                                    @(parada.BloqueadoCredito ? "Crédito Bloqueado" : $"Disp: ${parada.CreditoDisponible:N0}")
+                                                </MudChip>
+                                            }
+                                            @if (!string.IsNullOrEmpty(parada.CodigoQrActivoAsignado))
+                                            {
+                                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="ma-0">
+                                                    Refri @parada.CodigoQrActivoAsignado
+                                                </MudChip>
+                                            }
+                                            @if (parada.EstatusVisitaHoy != "PENDIENTE")
+                                            {
+                                                <MudChip T="string" Size="Size.Small" Color="Color.Success" Class="ma-0">
+                                                    @parada.ResumenUltimaAccionHoy
+                                                </MudChip>
+                                            }
+                                        </div>
+
+                                        <MudButton Size="Size.Small"
+                                                   Variant="Variant.Filled"
+                                                   Color="Color.Primary"
+                                                   StartIcon="@Icons.Material.Rounded.WhereToVote"
+                                                   data-testid="@($"btn-checkin-{parada.IdCliente}")"
+                                                   OnClick="@(() => IntentarCheckInCliente(parada))">
+                                            Check-in GPS
+                                        </MudButton>
+                                    </div>
+                                </MudPaper>
+                            }
+                        </div>
+                    }
+
+                    @* ================= SECCIÓN 3: EJECUCIÓN DE VISITA EN SITIO ================= *@
+                    @if (_tabMovil == "VISITA" && _clienteEnVisita is not null)
+                    {
+                        var cli = _clienteEnVisita;
+                        <div data-testid="movil-panel-visita">
+                            <div class="d-flex align-center justify-space-between mb-2">
+                                <div>
+                                    <MudText Typo="Typo.subtitle1" Style="font-weight: 800;">@cli.NombreNegocio</MudText>
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                        Check-in validado a @_distanciaGpsSimuladaM m · @(cli.EsProspecto ? "PROSPECTO (1ra venta lo convierte a Cliente)" : $"Saldo: ${cli.SaldoActual:N2} / Límite: ${cli.LimiteCredito:N2}")
+                                    </MudText>
+                                </div>
+                                <MudChip T="string" Size="Size.Small" Color="@(cli.EsProspecto ? Color.Warning : Color.Success)">
+                                    @(cli.EsProspecto ? "PROSPECTO" : "CLIENTE")
+                                </MudChip>
+                            </div>
+
+                            <MudButtonGroup Size="Size.Small" Class="mb-3 d-flex">
+                                <MudButton Variant="@(_subModoVisita == "VENTA" ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" data-testid="btn-submodo-venta" OnClick="@(() => _subModoVisita = "VENTA")">
+                                    Surtir / Venta
+                                </MudButton>
+                                <MudButton Variant="@(_subModoVisita == "NOVENTA" ? Variant.Filled : Variant.Outlined)" Color="Color.Warning" data-testid="btn-submodo-noventa" OnClick="@(() => _subModoVisita = "NOVENTA")">
+                                    Sin Venta
+                                </MudButton>
+                                <MudButton Variant="@(_subModoVisita == "REFRI" ? Variant.Filled : Variant.Outlined)" Color="Color.Info" data-testid="btn-submodo-refri" OnClick="@(() => _subModoVisita = "REFRI")">
+                                    Refri / Hielera
+                                </MudButton>
+                            </MudButtonGroup>
+
+                            @if (_subModoVisita == "VENTA")
+                            {
+                                @foreach (var prod in MockStore.Productos.Take(4))
+                                {
+                                    int cantActual = _carritoBotellas.GetValueOrDefault(prod.IdProducto, 0);
+                                    <div class="d-flex align-center justify-space-between py-2" style="border-bottom: 1px solid var(--border-subtle);">
+                                        <div>
+                                            <div style="font-weight: 700; font-size: 0.86rem;">@prod.Descripcion</div>
+                                            <div class="mono-font mud-text-secondary" style="font-size: 0.75rem;">$@prod.PrecioListaGeneral.ToString("N2") c/u</div>
+                                        </div>
+                                        <div class="d-flex align-center gap-1">
+                                            <MudIconButton Icon="@Icons.Material.Rounded.RemoveCircleOutline" Size="Size.Small" OnClick="@(() => AjustarCarrito(prod.IdProducto, -1))" />
+                                            <span class="mono-font px-2" style="font-weight: 800;" data-testid="@($"qty-sku-{prod.Codigo}")">@cantActual</span>
+                                            <MudIconButton Icon="@Icons.Material.Rounded.AddCircle" Size="Size.Small" Color="Color.Primary" data-testid="@($"btn-add-{prod.Codigo}")" OnClick="@(() => AjustarCarrito(prod.IdProducto, 5))" />
+                                        </div>
+                                    </div>
+                                }
+
+                                <MudGrid Spacing="2" Class="mt-2">
+                                    <MudItem xs="6">
+                                        <MudNumericField T="int" @bind-Value="_devolucionSanaUds" Min="0" Immediate="true" Label="Devolución sana (uds)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                    </MudItem>
+                                    <MudItem xs="6">
+                                        <MudNumericField T="int" @bind-Value="_mermaUllageUds" Min="0" Immediate="true" Label="Merma / Rota (uds)" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-movil-merma" />
+                                    </MudItem>
+                                    @if (_mermaUllageUds > 0)
+                                    {
+                                        <MudItem xs="12">
+                                            <MudCheckBox T="bool" @bind-Value="_fotoMermaTomada" Color="Color.Primary" Label="Evidencia fotográfica de merma capturada con cámara" data-testid="chk-foto-merma" />
+                                        </MudItem>
+                                    }
+                                    <MudItem xs="6">
+                                        <MudNumericField T="decimal" @bind-Value="_pagoEfectivoCaptura" Min="0" Immediate="true" Label="Pago Efectivo ($)" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-pago-efectivo" />
+                                    </MudItem>
+                                    <MudItem xs="6">
+                                        <MudTextField T="string" @bind-Value="_pinCreditoCaptura" Label="PIN Crédito 6 díg." MaxLength="6" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-pin-credito-movil" />
+                                    </MudItem>
+                                </MudGrid>
+
+                                <div class="d-flex align-center justify-space-between mt-3 pa-2 rounded-lg" style="background: rgba(242,122,26,0.1);">
+                                    <span>Total Pedido:</span>
+                                    <strong class="mono-font" style="font-size: 1.05rem;">$@TotalCarritoActual.ToString("N2")</strong>
+                                </div>
+
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           FullWidth="true"
+                                           Class="mt-3"
+                                           StartIcon="@Icons.Material.Rounded.Check"
+                                           data-testid="btn-movil-confirmar-venta"
+                                           OnClick="ConfirmarVentaMovil">
+                                    Confirmar Entrega y Emitir Ticket
+                                </MudButton>
+                            }
+                            else if (_subModoVisita == "NOVENTA")
+                            {
+                                <MudText Typo="Typo.subtitle2" Style="font-weight: 800;" Class="mb-2">
+                                    Selecciona por qué no se dejó surtido en el establecimiento
+                                </MudText>
+                                <MudSelect T="string" @bind-Value="_motivoNoVentaSel" Label="Motivo obligatorio" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" data-testid="select-motivo-noventa">
+                                    @foreach (var m in MockStore.Motivos.Where(x => x.Categoria == "NO_VENTA"))
+                                    {
+                                        <MudSelectItem Value="@m.Descripcion">@m.Descripcion</MudSelectItem>
+                                    }
+                                </MudSelect>
+                                <MudTextField T="string" @bind-Value="_comentarioNoVenta" Label="Observación opcional" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Warning"
+                                           FullWidth="true"
+                                           data-testid="btn-movil-confirmar-noventa"
+                                           OnClick="ConfirmarSinVentaMovil">
+                                    Registrar Visita Sin Venta
+                                </MudButton>
+                            }
+                            else if (_subModoVisita == "REFRI")
+                            {
+                                <MudText Typo="Typo.subtitle2" Style="font-weight: 800;" Class="mb-2">
+                                    Censo y Gestión de Refrigeradores / Hieleras en Punto de Venta
+                                </MudText>
+                                <div class="d-flex flex-wrap gap-1 mb-3">
+                                    <MudChip T="string" Size="Size.Small" Color="@(cli.EstatusCensoFrio == "SIN_EQUIPO" ? Color.Primary : Color.Default)" OnClick="@(() => MockStore.ActualizarCensoFrioCliente(cli.IdCliente, "SIN_EQUIPO"))">No tiene equipo</MudChip>
+                                    <MudChip T="string" Size="Size.Small" Color="@(cli.EstatusCensoFrio == "EQUIPO_PROPIO" ? Color.Primary : Color.Default)" OnClick="@(() => MockStore.ActualizarCensoFrioCliente(cli.IdCliente, "EQUIPO_PROPIO"))">Tiene refri propio</MudChip>
+                                    <MudChip T="string" Size="Size.Small" Color="@(cli.EstatusCensoFrio == "COMODATO_MIRADOR" ? Color.Primary : Color.Default)" OnClick="@(() => MockStore.ActualizarCensoFrioCliente(cli.IdCliente, "COMODATO_MIRADOR"))">Comodato El Mirador</MudChip>
+                                </div>
+
+                                @if (!string.IsNullOrEmpty(cli.CodigoQrActivoAsignado))
+                                {
+                                    <MudPaper Class="pa-3 mb-3 rounded-xl" Elevation="0" Style="background: rgba(2,132,199,0.07);">
+                                        <MudText Typo="Typo.subtitle2" Style="font-weight: 800;">Bitácora de Equipo Asignado (@cli.CodigoQrActivoAsignado)</MudText>
+                                        <MudSelect T="string" @bind-Value="_estadoFisicoRefri" Label="Estado observado" Variant="Variant.Outlined" Margin="Margin.Dense" Class="my-2">
+                                            <MudSelectItem Value="@("OPTIMO")">Óptimo · Limpio y bien surtido</MudSelectItem>
+                                            <MudSelectItem Value="@("FALLA_ENFRIAMIENTO")">Falla de enfriamiento / mantenimiento</MudSelectItem>
+                                            <MudSelectItem Value="@("INVADIDO_OTRA_MARCA")">Invadido con producto ajeno</MudSelectItem>
+                                        </MudSelect>
+                                        <MudButton Size="Size.Small"
+                                                   Variant="Variant.Filled"
+                                                   Color="Color.Info"
+                                                   FullWidth="true"
+                                                   StartIcon="@Icons.Material.Rounded.PhotoCamera"
+                                                   data-testid="btn-movil-guardar-bitacora-refri"
+                                                   OnClick="GuardarFotoBitacoraRefri">
+                                            Tomar Foto del Refrigerador y Guardar Bitácora
+                                        </MudButton>
+                                    </MudPaper>
+                                }
+
+                                <MudPaper Class="pa-3 rounded-xl" Elevation="0" Style="border: 1px solid var(--border-subtle);">
+                                    <MudText Typo="Typo.subtitle2" Style="font-weight: 800;">Levantar Requisición de Refrigerador o Hielera</MudText>
+                                    <MudSelect T="string" @bind-Value="_tipoRefriSolicitado" Label="Equipo requerido" Variant="Variant.Outlined" Margin="Margin.Dense" Class="my-2">
+                                        <MudSelectItem Value="@("REFRI_1_PUERTA")">Refrigerador Vitrina 1 Puerta</MudSelectItem>
+                                        <MudSelectItem Value="@("REFRI_2_PUERTAS")">Refrigerador Doble Puerta</MudSelectItem>
+                                        <MudSelectItem Value="@("HIELERA_GRANDE")">Hielera Rotulada El Mirador</MudSelectItem>
+                                    </MudSelect>
+                                    <MudNumericField T="decimal" @bind-Value="_compromisoLitrosRefri" Label="Compromiso semanal estimado (Litros)" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" />
+                                    <MudCheckBox T="bool" @bind-Value="_fotoEspacioRefriTomada" Color="Color.Primary" Label="Foto capturada del espacio donde se instalaría" data-testid="chk-foto-espacio-refri" />
+                                    <MudButton Size="Size.Small"
+                                               Variant="Variant.Filled"
+                                               Color="Color.Primary"
+                                               FullWidth="true"
+                                               data-testid="btn-movil-solicitar-refri"
+                                               OnClick="EnviarSolicitudRefriMovil">
+                                        Enviar Solicitud a Backoffice para Cotizar
+                                    </MudButton>
+                                </MudPaper>
+                            }
+                        </div>
+                    }
+
+                    @* ================= SECCIÓN 4: COLA OFFLINE Y PRE-CIERRE ================= *@
+                    @if (_tabMovil == "CIERRE")
+                    {
+                        <div data-testid="movil-view-cierre">
+                            <MudText Typo="Typo.subtitle1" Style="font-weight: 800;" Class="mb-2">
+                                Cola SQLite Offline y Pre-Cierre de Jornada
+                            </MudText>
+                            <MudPaper Class="pa-3 mb-3 rounded-xl" Elevation="0" Style="background: rgba(242,122,26,0.06);">
+                                <div class="d-flex justify-space-between">
+                                    <span>Operaciones pendientes por subir:</span>
+                                    <strong class="mono-font" data-testid="lbl-pendientes-offline">@PendientesOfflineCount</strong>
+                                </div>
+                                <div class="d-flex justify-space-between mt-1">
+                                    <span>Clientes visitados hoy:</span>
+                                    <strong class="mono-font">@ParadasChofer.Count(p => p.EstatusVisitaHoy != "PENDIENTE") / @ParadasChofer.Count</strong>
+                                </div>
+                            </MudPaper>
+
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Success"
+                                       FullWidth="true"
+                                       Disabled="@(PendientesOfflineCount == 0)"
+                                       StartIcon="@Icons.Material.Rounded.CloudUpload"
+                                       data-testid="btn-sincronizar-cola-offline"
+                                       OnClick="ReconectarYSincronizar">
+                                Reconectar 4G y Sincronizar Cola SQLite (@PendientesOfflineCount)
+                            </MudButton>
+
+                            <div class="mt-3">
+                                @foreach (var op in MockStore.ColaOfflineMovil.Take(6))
+                                {
+                                    <div class="d-flex align-center justify-space-between py-2" style="border-bottom: 1px dashed var(--border-subtle); font-size: 0.80rem;">
+                                        <div>
+                                            <strong>@op.TipoOperacion</strong> · @op.ClienteNombre
+                                            <div class="mud-text-secondary">@op.Resumen</div>
+                                        </div>
+                                        <MudChip T="string" Size="Size.Small" Color="@(op.Sincronizado ? Color.Success : Color.Warning)">
+                                            @(op.Sincronizado ? "Subido" : "En teléfono")
+                                        </MudChip>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </MudPaper>
+        </div>
+    }
+</div>
+
+@code {
+    private ModoEscenarioMock _escenario = ModoEscenarioMock.Datos;
+    private int _idRepartidorActivo = 2; // Aram Morquecho
+    private int _distanciaGpsSimuladaM = 12;
+    private bool _simularFakeGps;
+    private bool _modoSierraSinRed;
+
+    private string _tabMovil = "CARGA";
+    private string _alertaMovil = string.Empty;
+    private bool _alertaEsError;
+    private string _observacionCargaChofer = string.Empty;
+
+    private bool _mostrandoAltaProspecto;
+    private string _prosNombre = string.Empty;
+    private string _prosEncargado = string.Empty;
+    private string _prosTelefono = string.Empty;
+    private string _prosGiro = "Miscelánea / Abarrotes";
+
+    private ClienteOperativoMock? _clienteEnVisita;
+    private string _subModoVisita = "VENTA";
+    private readonly Dictionary<int, int> _carritoBotellas = new();
+    private int _devolucionSanaUds;
+    private int _mermaUllageUds;
+    private bool _fotoMermaTomada;
+    private decimal _pagoEfectivoCaptura;
+    private string _pinCreditoCaptura = string.Empty;
+
+    private string _motivoNoVentaSel = "Todavía tiene producto en refrigerador";
+    private string _comentarioNoVenta = string.Empty;
+
+    private string _estadoFisicoRefri = "OPTIMO";
+    private string _tipoRefriSolicitado = "REFRI_1_PUERTA";
+    private decimal _compromisoLitrosRefri = 45m;
+    private bool _fotoEspacioRefriTomada = true;
+
+    private RutaCargaCamionMock? CargaDelChofer =>
+        MockStore.CargasRuta.FirstOrDefault(c => c.IdUsuarioChofer == _idRepartidorActivo && c.Estatus != "LIQUIDADA");
+
+    private List<ClienteOperativoMock> ParadasChofer =>
+        MockStore.ClientesRuta
+            .Where(c => c.IdRepartidorTitular == _idRepartidorActivo)
+            .OrderBy(c => c.OrdenRutaActual)
+            .ToList();
+
+    private int PendientesOfflineCount => MockStore.ColaOfflineMovil.Count(o => !o.Sincronizado);
+
+    private decimal TotalCarritoActual =>
+        _carritoBotellas.Sum(kv =>
+        {
+            var prod = MockStore.Productos.FirstOrDefault(p => p.IdProducto == kv.Key);
+            return (prod?.PrecioListaGeneral ?? 0m) * kv.Value;
+        });
+
+    protected override void OnInitialized()
+    {
+        MockStore.OnStateChanged += HandleStoreChanged;
+        var uri = Navigation.Uri;
+        if (uri.Contains("escenario=vacio", StringComparison.OrdinalIgnoreCase)) _escenario = ModoEscenarioMock.Vacio;
+        else if (uri.Contains("escenario=error", StringComparison.OrdinalIgnoreCase)) _escenario = ModoEscenarioMock.Error;
+    }
+
+    private void CambiarRepartidor(int nuevoId)
+    {
+        _idRepartidorActivo = nuevoId;
+        _clienteEnVisita = null;
+        _tabMovil = "CARGA";
+    }
+
+    private void ResponderCarga(bool aceptar)
+    {
+        if (CargaDelChofer is null) return;
+        var (ok, msg) = MockStore.ResponderCargaDesdeMovil(CargaDelChofer.IdRutaCarga, aceptar, _observacionCargaChofer);
+        MostrarAlerta(ok, msg);
+        if (ok && aceptar) _tabMovil = "RUTA";
+    }
+
+    private void GuardarProspectoMovil()
+    {
+        var (ok, msg, creado) = MockStore.RegistrarProspectoEnCalle(
+            _prosNombre, _prosEncargado, _prosTelefono, _prosGiro, 1, _idRepartidorActivo, _modoSierraSinRed);
+        MostrarAlerta(ok, msg);
+        if (ok && creado is not null)
+        {
+            _prosNombre = string.Empty;
+            _prosEncargado = string.Empty;
+            _prosTelefono = string.Empty;
+            _mostrandoAltaProspecto = false;
+        }
+    }
+
+    private void IntentarCheckInCliente(ClienteOperativoMock parada)
+    {
+        int precision = _distanciaGpsSimuladaM == 24 ? 18 : 6;
+        var (permitido, titulo, detalle) = MockStore.ValidarCheckInGeocerca(
+            parada, _distanciaGpsSimuladaM, precision, _simularFakeGps, adjuntoFotoFachadaExcepcion: false);
+
+        if (!permitido)
+        {
+            MostrarAlerta(false, $"{titulo}: {detalle}");
+            return;
+        }
+
+        _clienteEnVisita = parada;
+        _carritoBotellas.Clear();
+        _carritoBotellas[1] = 5; // Preselección ágil de 5 Limón-Chía 1L
+        _pagoEfectivoCaptura = TotalCarritoActual;
+        _devolucionSanaUds = 0;
+        _mermaUllageUds = 0;
+        _fotoMermaTomada = false;
+        _pinCreditoCaptura = string.Empty;
+        _subModoVisita = "VENTA";
+        _tabMovil = "VISITA";
+        MostrarAlerta(true, $"{titulo} — {detalle}");
+    }
+
+    private void AjustarCarrito(int idProducto, int delta)
+    {
+        int nuevo = Math.Max(0, _carritoBotellas.GetValueOrDefault(idProducto, 0) + delta);
+        _carritoBotellas[idProducto] = nuevo;
+        _pagoEfectivoCaptura = TotalCarritoActual;
+    }
+
+    private void ConfirmarVentaMovil()
+    {
+        if (_clienteEnVisita is null) return;
+        var (ok, msg) = MockStore.RegistrarVentaVisitaMovil(
+            _clienteEnVisita.IdCliente,
+            _idRepartidorActivo,
+            _carritoBotellas,
+            _devolucionSanaUds,
+            _mermaUllageUds,
+            _mermaUllageUds > 0 ? "Envase dañado / merma" : "Devolución sana",
+            _fotoMermaTomada,
+            _pagoEfectivoCaptura,
+            0m,
+            _pinCreditoCaptura,
+            _modoSierraSinRed);
+
+        MostrarAlerta(ok, msg);
+        if (ok) _tabMovil = "RUTA";
+    }
+
+    private void ConfirmarSinVentaMovil()
+    {
+        if (_clienteEnVisita is null) return;
+        var (ok, msg) = MockStore.RegistrarVisitaSinVentaMovil(
+            _clienteEnVisita.IdCliente, _idRepartidorActivo, _motivoNoVentaSel, _comentarioNoVenta, _modoSierraSinRed);
+        MostrarAlerta(ok, msg);
+        if (ok) _tabMovil = "RUTA";
+    }
+
+    private void GuardarFotoBitacoraRefri()
+    {
+        if (_clienteEnVisita is null) return;
+        var (ok, msg) = MockStore.RegistrarBitacoraFotoActivo(
+            _clienteEnVisita.IdCliente,
+            _clienteEnVisita.CodigoQrActivoAsignado,
+            _estadoFisicoRefri,
+            $"Foto_{_clienteEnVisita.CodigoQrActivoAsignado}_{DateTime.Now:HHmm}.jpg",
+            "Fotografía tomada desde App Móvil en visita",
+            MockStore.ObtenerNombreUsuario(_idRepartidorActivo));
+        MostrarAlerta(ok, msg);
+    }
+
+    private void EnviarSolicitudRefriMovil()
+    {
+        if (_clienteEnVisita is null) return;
+        string etiquetaFoto = _fotoEspacioRefriTomada ? $"Espacio_Instalacion_{_clienteEnVisita.IdCliente}.jpg" : string.Empty;
+        var (ok, msg) = MockStore.LevantarSolicitudRefrigeradorCampo(
+            _clienteEnVisita.IdCliente,
+            _tipoRefriSolicitado,
+            _compromisoLitrosRefri,
+            "Solicitado desde visita en ruta con foto del contacto eléctrico",
+            etiquetaFoto,
+            MockStore.ObtenerNombreUsuario(_idRepartidorActivo),
+            _modoSierraSinRed);
+        MostrarAlerta(ok, msg);
+    }
+
+    private void ReconectarYSincronizar()
+    {
+        _modoSierraSinRed = false;
+        int subidos = MockStore.SincronizarColaOfflineMovil();
+        MostrarAlerta(true, $"Conexión 4G restablecida: {subidos} operaciones sincronizadas sin duplicados (uIdClientGuid).");
+    }
+
+    private void MostrarAlerta(bool ok, string msg)
+    {
+        _alertaEsError = !ok;
+        _alertaMovil = msg;
+        Snackbar.Add(msg, ok ? Severity.Success : Severity.Error);
+    }
+
+    private void HandleStoreChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        MockStore.OnStateChanged -= HandleStoreChanged;
+    }
+}

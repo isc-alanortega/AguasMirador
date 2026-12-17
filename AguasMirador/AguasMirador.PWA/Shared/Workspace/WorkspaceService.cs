@@ -71,10 +71,32 @@ namespace AguasMirador.PWA.Shared.Workspace
         /// <summary>Solicita mostrar la portada de Inicio.</summary>
         public void RequestHome() => OnHomeRequest?.Invoke();
 
-        /// <summary>Evento para abrir el modal hub de Módulos del Sistema desde cualquier vista.</summary>
+        /// <summary>Evento para solicitar abrir el diálogo flotante de Módulos del Sistema desde cualquier vista.</summary>
         public event Action? OnOpenMenuHubRequest;
 
         /// <summary>Solicita abrir el diálogo flotante de Módulos del Sistema.</summary>
         public void RequestOpenMenuHub() => OnOpenMenuHubRequest?.Invoke();
+
+        // === Eventos de Módulos Operativos Fase 2 (Mocks Reemplazo Handy — Sección 8) ===
+        public event Action? OnAdministracionOperativaRequest;
+        public void RequestAdministracionOperativa() => OnAdministracionOperativaRequest?.Invoke();
+
+        public event Action? OnAlmacenCargasRequest;
+        public void RequestAlmacenCargas() => OnAlmacenCargasRequest?.Invoke();
+
+        public event Action? OnAppMovilRepartidorRequest;
+        public void RequestAppMovilRepartidor() => OnAppMovilRepartidorRequest?.Invoke();
+
+        public event Action? OnOptimizadorRutasRequest;
+        public void RequestOptimizadorRutas() => OnOptimizadorRutasRequest?.Invoke();
+
+        public event Action? OnCreditoCobranzaRequest;
+        public void RequestCreditoCobranza() => OnCreditoCobranzaRequest?.Invoke();
+
+        public event Action? OnProduccionIaRequest;
+        public void RequestProduccionIa() => OnProduccionIaRequest?.Invoke();
+
+        public event Action? OnActivosComodatoRequest;
+        public void RequestActivosComodato() => OnActivosComodatoRequest?.Invoke();
     }
 }

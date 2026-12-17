@@ -169,6 +169,209 @@
                 </MudCardContent>
             </MudCard>
         </MudItem>
+
+        <MudItem xs="12" md="4">
+            <MudCard Class="mirador-module-card" Elevation="0" data-testid="home-card-administracion">
+                <MudCardContent Class="pa-5 d-flex flex-column justify-space-between" Style="height: 100%;">
+                    <div>
+                        <div class="d-flex align-center justify-space-between mb-4">
+                            <span class="icon-orb-lg orb-orange">
+                                <MudIcon Icon="@Icons.Material.Rounded.AdminPanelSettings" Size="Size.Medium" />
+                            </span>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="ma-0">
+                                Gobierno + Geocerca
+                            </MudChip>
+                        </div>
+                        <MudText Typo="Typo.h6" Class="mb-2" Style="font-weight: 800;">Administración y Reglas</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+                            Alta de repartidores y roles, camiones, 11 zonas, precios reales LP003 y geocerca estricta de 20 m.
+                        </MudText>
+                    </div>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               FullWidth="true"
+                               StartIcon="@Icons.Material.Rounded.AdminPanelSettings"
+                               EndIcon="@Icons.Material.Rounded.ArrowForward"
+                               OnClick="@(() => WorkspaceService.RequestAdministracionOperativa())">
+                        Configurar catálogos y reglas
+                    </MudButton>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <MudItem xs="12" md="4">
+            <MudCard Class="mirador-module-card" Elevation="0" data-testid="home-card-almacen">
+                <MudCardContent Class="pa-5 d-flex flex-column justify-space-between" Style="height: 100%;">
+                    <div>
+                        <div class="d-flex align-center justify-space-between mb-4">
+                            <span class="icon-orb-lg orb-water">
+                                <MudIcon Icon="@Icons.Material.Rounded.Inventory2" Size="Size.Medium" />
+                            </span>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Class="ma-0">
+                                Cámara Fría + Cargas
+                            </MudChip>
+                        </div>
+                        <MudText Typo="Typo.h6" Class="mb-2" Style="font-weight: 800;">Almacén, Cargas y Liquidación</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+                            Stock FEFO en cámara fría, asignación de botellas al camión del repartidor y corte físico/monetario.
+                        </MudText>
+                    </div>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               FullWidth="true"
+                               StartIcon="@Icons.Material.Rounded.Inventory2"
+                               EndIcon="@Icons.Material.Rounded.ArrowForward"
+                               OnClick="@(() => WorkspaceService.RequestAlmacenCargas())">
+                        Abrir almacén y cargas
+                    </MudButton>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <MudItem xs="12" md="4">
+            <MudCard Class="mirador-module-card" Elevation="0" data-testid="home-card-app-movil">
+                <MudCardContent Class="pa-5 d-flex flex-column justify-space-between" Style="height: 100%;">
+                    <div>
+                        <div class="d-flex align-center justify-space-between mb-4">
+                            <span class="icon-orb-lg orb-limon">
+                                <MudIcon Icon="@Icons.Material.Rounded.PhoneAndroid" Size="Size.Medium" />
+                            </span>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success" Class="ma-0">
+                                .NET MAUI + Offline
+                            </MudChip>
+                        </div>
+                        <MudText Typo="Typo.h6" Class="mb-2" Style="font-weight: 800;">App Móvil Repartidor</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+                            Recorrido móvil de venta en ruta: aceptar carga, geocerca 20m, prospectos a clientes, mermas, refris y modo sin red.
+                        </MudText>
+                    </div>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               FullWidth="true"
+                               StartIcon="@Icons.Material.Rounded.PhoneAndroid"
+                               EndIcon="@Icons.Material.Rounded.ArrowForward"
+                               OnClick="@(() => WorkspaceService.RequestAppMovilRepartidor())">
+                        Probar app móvil de ruta
+                    </MudButton>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <MudItem xs="12" md="4">
+            <MudCard Class="mirador-module-card" Elevation="0" data-testid="home-card-optimizador">
+                <MudCardContent Class="pa-5 d-flex flex-column justify-space-between" Style="height: 100%;">
+                    <div>
+                        <div class="d-flex align-center justify-space-between mb-4">
+                            <span class="icon-orb-lg orb-water">
+                                <MudIcon Icon="@Icons.Material.Rounded.AltRoute" Size="Size.Medium" />
+                            </span>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Class="ma-0">
+                                TSP 2-Opt + GPS Vivo
+                            </MudChip>
+                        </div>
+                        <MudText Typo="Typo.h6" Class="mb-2" Style="font-weight: 800;">Optimizador de Rutas y GPS</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+                            Orden óptimo #1..#N por cercanía para ahorrar gasolina y monitor de camiones en segundo plano.
+                        </MudText>
+                    </div>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               FullWidth="true"
+                               StartIcon="@Icons.Material.Rounded.AltRoute"
+                               EndIcon="@Icons.Material.Rounded.ArrowForward"
+                               OnClick="@(() => WorkspaceService.RequestOptimizadorRutas())">
+                        Optimizar rutas y ver GPS
+                    </MudButton>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <MudItem xs="12" md="4">
+            <MudCard Class="mirador-module-card" Elevation="0" data-testid="home-card-credito">
+                <MudCardContent Class="pa-5 d-flex flex-column justify-space-between" Style="height: 100%;">
+                    <div>
+                        <div class="d-flex align-center justify-space-between mb-4">
+                            <span class="icon-orb-lg orb-jamaica">
+                                <MudIcon Icon="@Icons.Material.Rounded.AccountBalanceWallet" Size="Size.Medium" />
+                            </span>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Tertiary" Class="ma-0">
+                                Límites + Cobranza
+                            </MudChip>
+                        </div>
+                        <MudText Typo="Typo.h6" Class="mb-2" Style="font-weight: 800;">Crédito y Cobranza</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+                            Control de crédito por cliente, antigüedad de cartera, libreta inicial y PIN offline de 6 dígitos.
+                        </MudText>
+                    </div>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               FullWidth="true"
+                               StartIcon="@Icons.Material.Rounded.AccountBalanceWallet"
+                               EndIcon="@Icons.Material.Rounded.ArrowForward"
+                               OnClick="@(() => WorkspaceService.RequestCreditoCobranza())">
+                        Administrar crédito y saldos
+                    </MudButton>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <MudItem xs="12" md="4">
+            <MudCard Class="mirador-module-card" Elevation="0" data-testid="home-card-produccion">
+                <MudCardContent Class="pa-5 d-flex flex-column justify-space-between" Style="height: 100%;">
+                    <div>
+                        <div class="d-flex align-center justify-space-between mb-4">
+                            <span class="icon-orb-lg orb-orange">
+                                <MudIcon Icon="@Icons.Material.Rounded.PrecisionManufacturing" Size="Size.Medium" />
+                            </span>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="ma-0">
+                                Pronóstico IA + Clima
+                            </MudChip>
+                        </div>
+                        <MudText Typo="Typo.h6" Class="mb-2" Style="font-weight: 800;">Producción Diaria IA</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+                            Cálculo exacto de botellas a producir mañana por sabor/presentación descontando Cámara Fría para evitar mermas.
+                        </MudText>
+                    </div>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               FullWidth="true"
+                               StartIcon="@Icons.Material.Rounded.PrecisionManufacturing"
+                               EndIcon="@Icons.Material.Rounded.ArrowForward"
+                               OnClick="@(() => WorkspaceService.RequestProduccionIa())">
+                        Planificar producción mañana
+                    </MudButton>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <MudItem xs="12" md="4">
+            <MudCard Class="mirador-module-card" Elevation="0" data-testid="home-card-comodatos">
+                <MudCardContent Class="pa-5 d-flex flex-column justify-space-between" Style="height: 100%;">
+                    <div>
+                        <div class="d-flex align-center justify-space-between mb-4">
+                            <span class="icon-orb-lg orb-water">
+                                <MudIcon Icon="@Icons.Material.Rounded.Kitchen" Size="Size.Medium" />
+                            </span>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Class="ma-0">
+                                QR + Fotos + YoY
+                            </MudChip>
+                        </div>
+                        <MudText Typo="Typo.h6" Class="mb-2" Style="font-weight: 800;">Refrigeradores y Hieleras</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+                            Censo de equipos de frío, solicitudes de refrigerador con foto desde campo, bitácora y comparativa anual YoY.
+                        </MudText>
+                    </div>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               FullWidth="true"
+                               StartIcon="@Icons.Material.Rounded.Kitchen"
+                               EndIcon="@Icons.Material.Rounded.ArrowForward"
+                               OnClick="@(() => WorkspaceService.RequestActivosComodato())">
+                        Gestionar refrigeradores y YoY
+                    </MudButton>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
     </MudGrid>
 
     @* Recordatorio del botón flotante de Módulos (patrón Santiago Conecta PWA) *@

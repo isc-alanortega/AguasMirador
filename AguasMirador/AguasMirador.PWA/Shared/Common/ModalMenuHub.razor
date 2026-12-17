@@ -115,6 +115,55 @@
             "Cartera + GPS",
             Icons.Material.Rounded.Storefront,
             "orb-jamaica",
-            () => WorkspaceService.RequestClientes())
+            () => WorkspaceService.RequestClientes()),
+        new(
+            "Administración y Reglas Móviles",
+            "Usuarios por rol, camiones fríos, 11 zonas, precios LP003 (19 SKUs) y geocerca móvil (<20m).",
+            "Gobierno Handy",
+            Icons.Material.Rounded.AdminPanelSettings,
+            "orb-orange",
+            () => WorkspaceService.RequestAdministracionOperativa()),
+        new(
+            "Almacén, Cargas y Liquidación",
+            "Cámara fría FEFO, despacho de cargas a camiones con notificación push y liquidación ciega al centavo.",
+            "Cámara Fría + Corte",
+            Icons.Material.Rounded.Inventory2,
+            "orb-water",
+            () => WorkspaceService.RequestAlmacenCargas()),
+        new(
+            "App Móvil del Repartidor",
+            "Aceptación de carga, geocerca <20m anti-Fake GPS, alta de prospectos, ventas, mermas, refris y cola Offline Sierra.",
+            "MAUI Preview",
+            Icons.Material.Rounded.PhoneAndroid,
+            "orb-limon",
+            () => WorkspaceService.RequestAppMovilRepartidor()),
+        new(
+            "Optimizador de Rutas y GPS Vivo",
+            "Cálculo matemático #1..#N para ahorro de gasolina con mapa Leaflet y telemetría GPS en tiempo real.",
+            "Ahorro Gasolina",
+            Icons.Material.Rounded.AltRoute,
+            "orb-water",
+            () => WorkspaceService.RequestOptimizadorRutas()),
+        new(
+            "Crédito, Cobranza y Cartera",
+            "Límites por cliente, antigüedad de saldos, abonos, libreta inicial y PIN offline de 6 dígitos.",
+            "Cartera + PIN",
+            Icons.Material.Rounded.AccountBalanceWallet,
+            "orb-jamaica",
+            () => WorkspaceService.RequestCreditoCobranza()),
+        new(
+            "Producción Diaria con IA",
+            "Estimación de botellas por sabor para mañana cruzando YoY, clima en Durango y stock en Cámara Fría.",
+            "IA Anti-Merma",
+            Icons.Material.Rounded.PrecisionManufacturing,
+            "orb-orange",
+            () => WorkspaceService.RequestProduccionIa()),
+        new(
+            "Refrigeradores y Hieleras",
+            "Padrón en comodato por etiqueta QR, solicitudes y cotizaciones con foto, bitácora de visita y YoY anual.",
+            "Comodatos + YoY",
+            Icons.Material.Rounded.Kitchen,
+            "orb-water",
+            () => WorkspaceService.RequestActivosComodato())
     ];
 }

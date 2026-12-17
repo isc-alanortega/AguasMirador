@@ -1,0 +1,568 @@
+@page "/almacen-cargas"
+@inherits EngramaWorkspaceComponent
+@implements IDisposable
+@inject MiradorOperacionMockService MockStore
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<div class="dashboard-inteligencia" data-testid="page-almacen-cargas">
+    <div class="d-flex align-center justify-space-between flex-wrap gap-3 mb-3">
+        <div class="d-flex align-center gap-3">
+            <span class="icon-orb-lg orb-water">
+                <MudIcon Icon="@Icons.Material.Rounded.Inventory2" Size="Size.Medium" />
+            </span>
+            <div>
+                <MudText Typo="Typo.h5" Class="mb-0" Style="font-weight: 800;">
+                    Almacén / Cámara Fría, Cargas y Liquidación Ciega
+                </MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Control FEFO por caducidad, asignación de botellas a camiones con aceptación móvil y corte físico/monetario de ruta
+                </MudText>
+            </div>
+        </div>
+
+        <MockScenarioToolbar @bind-Escenario="_escenario"
+                             TituloVacio="Cámara Fría sin movimientos ni cargas del día"
+                             MensajeVacio="No hay existencias ni hojas de carga registradas para la fecha seleccionada."
+                             TituloError="Error simulado al consultar el inventario de Cámara Fría" />
+    </div>
+
+    @if (_escenario == ModoEscenarioMock.Datos)
+    {
+        <ComparativaYoYBanner ClaveModulo="ALMACEN" />
+
+        @* KPIs de Cámara Fría y Andén *@
+        <MudGrid Spacing="3" Class="mb-4">
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">STOCK CÁMARA FRÍA</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800;" data-testid="kpi-stock-camara">
+                        @MockStore.Productos.Sum(p => p.StockCamaraFria).ToString("N0") uds
+                    </MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Info">
+                        @MockStore.Productos.Sum(p => p.StockCamaraFria * p.LitrosPorUnidad).ToString("N0") litros refrigerados (3°C)
+                    </MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">LOTES FEFO CRÍTICOS (&lt;=4D)</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800;">
+                        @MockStore.Productos.Count(p => p.DiasParaCaducarLote <= 4) SKUs lácteos
+                    </MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Warning">
+                        Priorizar despacho hoy (Horchata / Pinole / Rompope)
+                    </MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">CARGAS DE HOY</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800;" data-testid="kpi-cargas-hoy">
+                        @MockStore.CargasRuta.Count corridas
+                    </MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Primary">
+                        @MockStore.CargasRuta.Count(c => c.Estatus == "NOTIFICADA") por aceptar · @MockStore.CargasRuta.Count(c => c.Estatus == "ACEPTADA") en calle
+                    </MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="pa-4 glass-card" Elevation="0">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mono-font">RUTAS LIQUIDADAS</MudText>
+                    <MudText Typo="Typo.h5" Style="font-weight: 800;" data-testid="kpi-rutas-liquidadas">
+                        @MockStore.CargasRuta.Count(c => c.Estatus == "LIQUIDADA") cerradas
+                    </MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Success">
+                        Cuarto merma: @MockStore.Productos.Sum(p => p.StockCuartoMerma) envases
+                    </MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        @if (!string.IsNullOrWhiteSpace(_feedback))
+        {
+            <MudAlert Severity="@(_error ? Severity.Error : Severity.Success)"
+                      Variant="Variant.Filled"
+                      Dense="true"
+                      Class="mb-3"
+                      data-testid="almacen-feedback-alert"
+                      ShowCloseIcon="true"
+                      CloseIconClicked="@(() => _feedback = string.Empty)">
+                @_feedback
+            </MudAlert>
+        }
+
+        <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" Color="Color.Primary">
+            @* ================= TAB 1: CÁMARA FRÍA Y KARDEX ================= *@
+            <MudTabPanel Text="1. Cámara Fría y Kardex FEFO" Icon="@Icons.Material.Rounded.AcUnit">
+                <div class="pt-4" data-testid="section-camara-fria">
+                    <MudPaper Class="pa-4 glass-card mb-4" Elevation="0">
+                        <MudText Typo="Typo.subtitle1" Style="font-weight: 800;" Class="mb-3">
+                            Registrar Entrada de Producción, Ajuste o Merma en Planta
+                        </MudText>
+                        <MudGrid Spacing="2">
+                            <MudItem xs="12" sm="4">
+                                <MudSelect T="int" @bind-Value="_movIdProducto" Label="Sabor y presentación" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                    @foreach (var p in MockStore.Productos)
+                                    {
+                                        <MudSelectItem Value="@p.IdProducto">@p.Codigo · @p.Descripcion (Disp: @p.StockCamaraFria)</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="12" sm="3">
+                                <MudSelect T="string" @bind-Value="_movTipo" Label="Tipo de movimiento" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                    <MudSelectItem Value="@("ENTRADA_PRODUCCION")">Entrada de Producción a Cámara Fría (+)</MudSelectItem>
+                                    <MudSelectItem Value="@("AJUSTE_POSITIVO")">Ajuste de Conteo Físico (+)</MudSelectItem>
+                                    <MudSelectItem Value="@("BAJA_MERMA_PLANTA")">Baja por Merma / Envase Dañado (-)</MudSelectItem>
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="6" sm="2">
+                                <MudNumericField T="int" @bind-Value="_movCantidad" Label="Botellas" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="input-mov-cantidad" />
+                            </MudItem>
+                            <MudItem xs="6" sm="3" Class="d-flex align-center">
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           FullWidth="true"
+                                           StartIcon="@Icons.Material.Rounded.AddBox"
+                                           data-testid="btn-aplicar-movimiento"
+                                           OnClick="AplicarMovimientoAlmacen">
+                                    Registrar en Kardex
+                                </MudButton>
+                            </MudItem>
+                        </MudGrid>
+                    </MudPaper>
+
+                    <MudGrid Spacing="3">
+                        <MudItem xs="12" lg="7">
+                            <MudPaper Class="pa-4 glass-card" Elevation="0">
+                                <MudText Typo="Typo.subtitle1" Style="font-weight: 800;" Class="mb-2">Existencias Reales por Sabor y Presentación</MudText>
+                                <MudTable Items="MockStore.Productos" Hover="true" Dense="true" Elevation="0">
+                                    <HeaderContent>
+                                        <MudTh>SKU</MudTh>
+                                        <MudTh>Producto</MudTh>
+                                        <MudTh>Lote FEFO</MudTh>
+                                        <MudTh>Cámara Fría</MudTh>
+                                        <MudTh>Merma</MudTh>
+                                    </HeaderContent>
+                                    <RowTemplate>
+                                        <MudTd Class="mono-font"><strong>@context.Codigo</strong></MudTd>
+                                        <MudTd>@context.Descripcion</MudTd>
+                                        <MudTd>
+                                            <MudChip T="string" Size="Size.Small" Color="@(context.DiasParaCaducarLote <= 4 ? Color.Warning : Color.Success)" Variant="Variant.Outlined">
+                                                @context.LoteFefoActivo (@context.DiasParaCaducarLote d)
+                                            </MudChip>
+                                        </MudTd>
+                                        <MudTd Class="mono-font"><strong>@context.StockCamaraFria uds</strong></MudTd>
+                                        <MudTd Class="mono-font">@context.StockCuartoMerma</MudTd>
+                                    </RowTemplate>
+                                </MudTable>
+                            </MudPaper>
+                        </MudItem>
+                        <MudItem xs="12" lg="5">
+                            <MudPaper Class="pa-4 glass-card" Elevation="0">
+                                <MudText Typo="Typo.subtitle1" Style="font-weight: 800;" Class="mb-2">Bitácora Kardex Reciente</MudText>
+                                <MudTable Items="MockStore.Kardex.Take(8)" Hover="true" Dense="true" Elevation="0">
+                                    <HeaderContent>
+                                        <MudTh>Hora</MudTh>
+                                        <MudTh>SKU / Concepto</MudTh>
+                                        <MudTh>Cant.</MudTh>
+                                        <MudTh>Saldo</MudTh>
+                                    </HeaderContent>
+                                    <RowTemplate>
+                                        <MudTd Class="mono-font">@context.FechaHora.ToString("HH:mm")</MudTd>
+                                        <MudTd>
+                                            <strong>@context.ProductoNombre</strong>
+                                            <div class="mud-text-secondary" style="font-size:0.72rem;">@context.Tipo · @context.Observacion</div>
+                                        </MudTd>
+                                        <MudTd Class="mono-font">
+                                            <span style="color:@(context.Cantidad >= 0 ? "var(--limon)" : "var(--jamaica)"); font-weight:700;">
+                                                @(context.Cantidad >= 0 ? $"+{context.Cantidad}" : context.Cantidad.ToString())
+                                            </span>
+                                        </MudTd>
+                                        <MudTd Class="mono-font">@context.SaldoResultante</MudTd>
+                                    </RowTemplate>
+                                </MudTable>
+                            </MudPaper>
+                        </MudItem>
+                    </MudGrid>
+                </div>
+            </MudTabPanel>
+
+            @* ================= TAB 2: ASIGNACIÓN DE CARGAS A CAMIONES ================= *@
+            <MudTabPanel Text="2. Despacho de Cargas a Camiones" Icon="@Icons.Material.Rounded.LocalShipping">
+                <div class="pt-4" data-testid="section-despacho-cargas">
+                    <MudGrid Spacing="3">
+                        <MudItem xs="12" lg="6">
+                            <MudPaper Class="pa-4 glass-card" Elevation="0">
+                                <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+                                    <MudText Typo="Typo.subtitle1" Style="font-weight: 800;">Armar Nueva Hoja de Carga para Unidad</MudText>
+                                    <MudButton Variant="Variant.Outlined"
+                                               Color="Color.Primary"
+                                               Size="Size.Small"
+                                               StartIcon="@Icons.Material.Rounded.AutoAwesome"
+                                               data-testid="btn-prellenar-carga-ia"
+                                               OnClick="PrellenarSugerenciaCargaIA">
+                                        Cargar sugerencia IA
+                                    </MudButton>
+                                </div>
+
+                                <MudGrid Spacing="2" Class="mb-3">
+                                    <MudItem xs="12" sm="4">
+                                        <MudSelect T="int" @bind-Value="_cargaIdChofer" Label="Distribuidor" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                            @foreach (var u in MockStore.Usuarios.Where(x => x.OperaRutaMovil))
+                                            {
+                                                <MudSelectItem Value="@u.IdUsuario">@u.Nombre</MudSelectItem>
+                                            }
+                                        </MudSelect>
+                                    </MudItem>
+                                    <MudItem xs="12" sm="4">
+                                        <MudSelect T="int" @bind-Value="_cargaIdUnidad" Label="Unidad / Camión" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                            @foreach (var c in MockStore.Unidades.Where(x => x.Activo))
+                                            {
+                                                <MudSelectItem Value="@c.IdUnidad">@c.NumeroEconomico · @c.Placas</MudSelectItem>
+                                            }
+                                        </MudSelect>
+                                    </MudItem>
+                                    <MudItem xs="12" sm="4">
+                                        <MudSelect T="string" @bind-Value="_cargaZona" Label="Zona destino" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                            @foreach (var z in MockStore.Zonas)
+                                            {
+                                                <MudSelectItem Value="@z.Nombre">@z.Nombre</MudSelectItem>
+                                            }
+                                        </MudSelect>
+                                    </MudItem>
+                                </MudGrid>
+
+                                <MudTable Items="MockStore.Productos.Take(8)" Dense="true" Hover="true" Elevation="0">
+                                    <HeaderContent>
+                                        <MudTh>Sabor</MudTh>
+                                        <MudTh>Stock Frío</MudTh>
+                                        <MudTh Style="width: 140px;">Asignar a Camión</MudTh>
+                                    </HeaderContent>
+                                    <RowTemplate>
+                                        <MudTd>
+                                            <strong>@context.Descripcion</strong>
+                                            <span class="mud-text-secondary mono-font ml-1">($@context.PrecioListaGeneral.ToString("N2"))</span>
+                                        </MudTd>
+                                        <MudTd Class="mono-font">@context.StockCamaraFria uds</MudTd>
+                                        <MudTd>
+                                            <MudNumericField T="int"
+                                                             Value="@ObtenerCantidadDraftCarga(context.IdProducto)"
+                                                             ValueChanged="@(val => SetCantidadDraftCarga(context.IdProducto, val))"
+                                                             Min="0"
+                                                             Variant="Variant.Outlined"
+                                                             Margin="Margin.Dense"
+                                                             data-testid="@($"input-carga-sku-{context.Codigo}")" />
+                                        </MudTd>
+                                    </RowTemplate>
+                                </MudTable>
+
+                                <div class="d-flex align-center justify-space-between mt-4">
+                                    <MudText Typo="Typo.subtitle2">
+                                        Total a subir al camión: <strong class="mono-font">@_cantidadesCarga.Values.Sum() botellas</strong>
+                                    </MudText>
+                                    <MudButton Variant="Variant.Filled"
+                                               Color="Color.Primary"
+                                               StartIcon="@Icons.Material.Rounded.SendToMobile"
+                                               data-testid="btn-enviar-carga-movil"
+                                               OnClick="EnviarCargaACamion">
+                                        Asignar y Notificar a App Móvil
+                                    </MudButton>
+                                </div>
+                            </MudPaper>
+                        </MudItem>
+
+                        <MudItem xs="12" lg="6">
+                            <MudPaper Class="pa-4 glass-card" Elevation="0" data-testid="lista-cargas-activas">
+                                <MudText Typo="Typo.subtitle1" Style="font-weight: 800;" Class="mb-3">
+                                    Monitoreo de Cargas Enviadas y Respuesta del Distribuidor
+                                </MudText>
+
+                                @foreach (var c in MockStore.CargasRuta)
+                                {
+                                    <MudPaper Class="pa-3 mb-3 rounded-xl" Elevation="0" Style="border: 1px solid var(--border-subtle);">
+                                        <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+                                            <div>
+                                                <strong class="mono-font">@c.Folio</strong> · <strong>@c.NombreChofer</strong>
+                                                <div class="mud-text-secondary" style="font-size: 0.78rem;">@c.NombreUnidad · @c.ZonaPrincipal</div>
+                                            </div>
+                                            <MudChip T="string"
+                                                     Size="Size.Small"
+                                                     Color="@(c.Estatus == "ACEPTADA" ? Color.Success : (c.Estatus == "NOTIFICADA" ? Color.Warning : (c.Estatus == "LIQUIDADA" ? Color.Info : Color.Error)))">
+                                                @c.Estatus
+                                            </MudChip>
+                                        </div>
+                                        <div class="mt-2" style="font-size: 0.82rem;">
+                                            @string.Join(" · ", c.Lineas.Select(l => $"{l.Codigo}: {l.CantidadAsignada} uds"))
+                                        </div>
+                                        @if (c.Estatus == "NOTIFICADA")
+                                        {
+                                            <div class="d-flex align-center justify-space-between mt-2 pt-2" style="border-top: 1px dashed var(--border-subtle);">
+                                                <span class="mud-text-secondary" style="font-size: 0.75rem;">Esperando aceptación en App Móvil...</span>
+                                                <MudButton Size="Size.Small"
+                                                           Variant="Variant.Text"
+                                                           Color="Color.Primary"
+                                                           OnClick="@(() => WorkspaceService.RequestAppMovilRepartidor())">
+                                                    Abrir App Móvil para aceptar
+                                                </MudButton>
+                                            </div>
+                                        }
+                                    </MudPaper>
+                                }
+                            </MudPaper>
+                        </MudItem>
+                    </MudGrid>
+                </div>
+            </MudTabPanel>
+
+            @* ================= TAB 3: LIQUIDACIÓN CIEGA DE RUTA ================= *@
+            <MudTabPanel Text="3. Corte y Liquidación Ciega" Icon="@Icons.Material.Rounded.PointOfSale">
+                <div class="pt-4" data-testid="section-liquidacion-ciega">
+                    <MudPaper Class="pa-4 glass-card" Elevation="0">
+                        <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+                            <div>
+                                <MudText Typo="Typo.subtitle1" Style="font-weight: 800;">
+                                    Conciliación de Retorno en Andén (Inventario Físico + Arqueo de Efectivo)
+                                </MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                    Ecuación: Cargado - Vendido - Cambio 1a1 = Retorno Esperado (Sano + Merma con Evidencia)
+                                </MudText>
+                            </div>
+
+                            <MudSelect T="int"
+                                       Value="_idCargaLiquidar"
+                                       ValueChanged="SeleccionarCargaLiquidar"
+                                       Label="Seleccionar ruta a liquidar"
+                                       Variant="Variant.Outlined"
+                                       Margin="Margin.Dense"
+                                       Style="min-width: 320px;">
+                                @foreach (var crg in MockStore.CargasRuta)
+                                {
+                                    <MudSelectItem Value="@crg.IdRutaCarga">@crg.Folio · @crg.NombreChofer (@crg.Estatus)</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </div>
+
+                        @if (CargaSeleccionadaLiquidacion is not null)
+                        {
+                            var crg = CargaSeleccionadaLiquidacion;
+                            <MudTable Items="crg.Lineas" Dense="true" Hover="true" Elevation="0" Class="mb-4">
+                                <HeaderContent>
+                                    <MudTh>Sabor</MudTh>
+                                    <MudTh>Cargado</MudTh>
+                                    <MudTh>Vendido</MudTh>
+                                    <MudTh>Cambio 1a1</MudTh>
+                                    <MudTh>Esperado Sano</MudTh>
+                                    <MudTh>Merma App</MudTh>
+                                    <MudTh Style="width: 145px;">Conteo Sano Andén</MudTh>
+                                    <MudTh Style="width: 145px;">Envases Merma Andén</MudTh>
+                                </HeaderContent>
+                                <RowTemplate>
+                                    @{
+                                        int espSano = Math.Max(0, context.DisponibleEnCamion + context.CantidadDevueltaSana);
+                                    }
+                                    <MudTd><strong>@context.Producto</strong></MudTd>
+                                    <MudTd Class="mono-font">@context.CantidadAsignada</MudTd>
+                                    <MudTd Class="mono-font">@context.CantidadVendidaRuta</MudTd>
+                                    <MudTd Class="mono-font">@context.CantidadCambioManoAMano</MudTd>
+                                    <MudTd Class="mono-font"><strong>@espSano</strong></MudTd>
+                                    <MudTd Class="mono-font">@context.CantidadMermaReportada</MudTd>
+                                    <MudTd>
+                                        <MudNumericField T="int"
+                                                         Value="@_conteoSanoAnden.GetValueOrDefault(context.IdProducto, espSano)"
+                                                         ValueChanged="@(v => _conteoSanoAnden[context.IdProducto] = v)"
+                                                         Disabled="@(crg.Estatus == "LIQUIDADA")"
+                                                         Variant="Variant.Outlined"
+                                                         Margin="Margin.Dense" />
+                                    </MudTd>
+                                    <MudTd>
+                                        <MudNumericField T="int"
+                                                         Value="@_conteoMermaAnden.GetValueOrDefault(context.IdProducto, context.CantidadMermaReportada)"
+                                                         ValueChanged="@(v => _conteoMermaAnden[context.IdProducto] = v)"
+                                                         Disabled="@(crg.Estatus == "LIQUIDADA")"
+                                                         Variant="Variant.Outlined"
+                                                         Margin="Margin.Dense" />
+                                    </MudTd>
+                                </RowTemplate>
+                            </MudTable>
+
+                            <MudGrid Spacing="3" Class="align-center">
+                                <MudItem xs="12" md="5">
+                                    <MudPaper Class="pa-3 rounded-xl" Elevation="0" Style="background: rgba(242,122,26,0.06);">
+                                        <MudText Typo="Typo.subtitle2" Style="font-weight: 800;">Resumen Financiero Esperado</MudText>
+                                        <div class="d-flex justify-space-between mt-2">
+                                            <span>Ventas Contado en Ruta:</span>
+                                            <strong class="mono-font">$@crg.VentaEfectivoAcumulada.ToString("N2")</strong>
+                                        </div>
+                                        <div class="d-flex justify-space-between">
+                                            <span>Cobranza Efectivo Cartera Previa:</span>
+                                            <strong class="mono-font">$@crg.CobranzaEfectivoRutasPrevias.ToString("N2")</strong>
+                                        </div>
+                                        <div class="d-flex justify-space-between">
+                                            <span>Transferencias Reportadas:</span>
+                                            <strong class="mono-font">$@crg.VentaTransferenciaAcumulada.ToString("N2")</strong>
+                                        </div>
+                                        <div class="d-flex justify-space-between">
+                                            <span>Ventas Otorgadas a Crédito:</span>
+                                            <strong class="mono-font">$@crg.VentaCreditoAcumulada.ToString("N2")</strong>
+                                        </div>
+                                    </MudPaper>
+                                </MudItem>
+
+                                <MudItem xs="12" md="4">
+                                    <MudNumericField T="decimal"
+                                                     @bind-Value="_efectivoRecibidoCaja"
+                                                     Disabled="@(crg.Estatus == "LIQUIDADA")"
+                                                     Label="Efectivo Físico Entregado por Chofer ($)"
+                                                     Variant="Variant.Outlined"
+                                                     Margin="Margin.Dense"
+                                                     Class="mb-2"
+                                                     data-testid="input-liq-efectivo" />
+                                    <MudNumericField T="decimal"
+                                                     @bind-Value="_transferenciasVerificadas"
+                                                     Disabled="@(crg.Estatus == "LIQUIDADA")"
+                                                     Label="Transferencias Verificadas en Banco ($)"
+                                                     Variant="Variant.Outlined"
+                                                     Margin="Margin.Dense"
+                                                     data-testid="input-liq-transferencias" />
+                                </MudItem>
+
+                                <MudItem xs="12" md="3">
+                                    @if (crg.Estatus == "LIQUIDADA")
+                                    {
+                                        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" data-testid="badge-ruta-liquidada">
+                                            Cerrada: <strong>@crg.FolioLiquidacion</strong><br />
+                                            Dif. Caja: $@crg.DiferenciaEfectivo.ToString("N2")<br />
+                                            Faltante Prod: @crg.BotellasFaltantesCargoChofer uds ($@crg.MontoCargoFaltanteProducto.ToString("N2"))
+                                        </MudAlert>
+                                    }
+                                    else
+                                    {
+                                        <MudButton Variant="Variant.Filled"
+                                                   Color="Color.Primary"
+                                                   Size="Size.Large"
+                                                   FullWidth="true"
+                                                   StartIcon="@Icons.Material.Rounded.FactCheck"
+                                                   data-testid="btn-cerrar-liquidacion"
+                                                   OnClick="EjecutarCierreLiquidacion">
+                                            Cerrar y Firmar Liquidación
+                                        </MudButton>
+                                    }
+                                </MudItem>
+                            </MudGrid>
+                        }
+                    </MudPaper>
+                </div>
+            </MudTabPanel>
+        </MudTabs>
+    }
+</div>
+
+@code {
+    private ModoEscenarioMock _escenario = ModoEscenarioMock.Datos;
+    private string _feedback = string.Empty;
+    private bool _error;
+
+    // Tab 1: Movimientos Cámara Fría
+    private int _movIdProducto = 1;
+    private string _movTipo = "ENTRADA_PRODUCCION";
+    private int _movCantidad = 40;
+
+    // Tab 2: Despacho de Cargas
+    private int _cargaIdChofer = 4; // Alfredo Aguirre
+    private int _cargaIdUnidad = 3; // CAM-03
+    private string _cargaZona = "Zona Nuevo Ideal";
+    private readonly Dictionary<int, int> _cantidadesCarga = new();
+
+    // Tab 3: Liquidación Ciega
+    private int _idCargaLiquidar = 2;
+    private readonly Dictionary<int, int> _conteoSanoAnden = new();
+    private readonly Dictionary<int, int> _conteoMermaAnden = new();
+    private decimal _efectivoRecibidoCaja;
+    private decimal _transferenciasVerificadas;
+
+    private RutaCargaCamionMock? CargaSeleccionadaLiquidacion =>
+        MockStore.CargasRuta.FirstOrDefault(c => c.IdRutaCarga == _idCargaLiquidar)
+        ?? MockStore.CargasRuta.FirstOrDefault();
+
+    protected override void OnInitialized()
+    {
+        MockStore.OnStateChanged += HandleStoreChanged;
+        var uri = Navigation.Uri;
+        if (uri.Contains("escenario=vacio", StringComparison.OrdinalIgnoreCase)) _escenario = ModoEscenarioMock.Vacio;
+        else if (uri.Contains("escenario=error", StringComparison.OrdinalIgnoreCase)) _escenario = ModoEscenarioMock.Error;
+
+        SeleccionarCargaLiquidar(_idCargaLiquidar);
+    }
+
+    private int ObtenerCantidadDraftCarga(int idProducto) => _cantidadesCarga.GetValueOrDefault(idProducto, 0);
+
+    private void SetCantidadDraftCarga(int idProducto, int val) => _cantidadesCarga[idProducto] = Math.Max(0, val);
+
+    private void PrellenarSugerenciaCargaIA()
+    {
+        _cantidadesCarga.Clear();
+        _cantidadesCarga[1] = 45; // Limón-Chía 1L
+        _cantidadesCarga[3] = 40; // Horchata 1L
+        _cantidadesCarga[2] = 35; // Jamaica 1L
+        _cantidadesCarga[6] = 30; // Limón-Chía 500ml
+    }
+
+    private void AplicarMovimientoAlmacen()
+    {
+        var (ok, msg) = MockStore.RegistrarMovimientoAlmacen(_movIdProducto, _movTipo, _movCantidad, "Captura directa en Cámara Fría");
+        Notificar(ok, msg);
+    }
+
+    private void EnviarCargaACamion()
+    {
+        var (ok, msg) = MockStore.AsignarCargaCamion(_cargaIdChofer, _cargaIdUnidad, _cargaZona, "INICIAL", _cantidadesCarga);
+        Notificar(ok, msg);
+        if (ok) _cantidadesCarga.Clear();
+    }
+
+    private void SeleccionarCargaLiquidar(int idRutaCarga)
+    {
+        _idCargaLiquidar = idRutaCarga;
+        _conteoSanoAnden.Clear();
+        _conteoMermaAnden.Clear();
+
+        var c = CargaSeleccionadaLiquidacion;
+        if (c is not null)
+        {
+            foreach (var l in c.Lineas)
+            {
+                _conteoSanoAnden[l.IdProducto] = Math.Max(0, l.DisponibleEnCamion + l.CantidadDevueltaSana);
+                _conteoMermaAnden[l.IdProducto] = l.CantidadMermaReportada;
+            }
+            _efectivoRecibidoCaja = c.VentaEfectivoAcumulada + c.CobranzaEfectivoRutasPrevias;
+            _transferenciasVerificadas = c.VentaTransferenciaAcumulada;
+        }
+    }
+
+    private void EjecutarCierreLiquidacion()
+    {
+        if (CargaSeleccionadaLiquidacion is null) return;
+        var (ok, msg) = MockStore.CerrarLiquidacionCiega(
+            CargaSeleccionadaLiquidacion.IdRutaCarga,
+            _conteoSanoAnden,
+            _conteoMermaAnden,
+            _efectivoRecibidoCaja,
+            _transferenciasVerificadas);
+        Notificar(ok, msg);
+    }
+
+    private void Notificar(bool ok, string msg)
+    {
+        _error = !ok;
+        _feedback = msg;
+        Snackbar.Add(msg, ok ? Severity.Success : Severity.Error);
+    }
+
+    private void HandleStoreChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        MockStore.OnStateChanged -= HandleStoreChanged;
+    }
+}

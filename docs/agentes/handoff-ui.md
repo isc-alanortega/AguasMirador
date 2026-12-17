@@ -306,3 +306,76 @@ Script: `database/17_dashboard_detalles_y_kpis.sql` + `18_spGetMotivoSinVentaDet
 - `AguasMirador/AguasMirador.PWA/Modules/DashboardInteligencia/PageDashboardInteligencia.razor`
 - `AguasMirador/AguasMirador.PWA/wwwroot/index.html`
 - `AguasMirador/AguasMirador.PWA/wwwroot/css/app.css`
+
+---
+
+## Segunda Fase (Sección 8 de `PLAN-MAESTRO-002`) — Reemplazo Total de Handy 10x: UI Completa con Mocks Interconectados + Contratos Playwright E2E (Cero Backend / Cero SQL)
+
+- **Fecha:** 2026-12-16 (`America/Mexico_City`)
+- **Estado:** `ui-lista` (7 módulos nuevos + barra transversal YoY navegables de punta a punta con estado compartido en memoria `MiradorOperacionMockService`, **0 cambios** en `TAMIA`, `AguasMirador.API` ni `AguasMirador.Share`)
+- **Suite E2E Contrato (`Test Proyecto/PruebasE2E/aguas-mirador/`):** Proyecto Playwright `aguas-mirador` (`http://localhost:5321`) registrado en `playwright.config.ts` y `ConectaE2E.Admin`.
+
+### Módulos, Rutas, Estados de UI y Contratos Playwright
+
+1. **Módulo 1 — Administración, Catálogos Maestros y Gobierno Móvil (`/administracion-operativa`, `EntityId = "administracion-operativa"`):**
+   - **Sub-tabs:** *Usuarios y Roles RBAC* (`ADMIN`, `SUPERVISOR`, `ALMACEN_LIQUIDADOR`, `REPARTIDOR`, PIN móvil de 4 dígitos), *Camiones y Unidades* (`CAM-01..04`), *Zonas (11 reales de Durango)* con modo Sierra Offline, *Productos y Precios LP003* (19 SKUs saneados sin `$0.00`, bandera Base Láctea y días de anaquel), *Motivos de No Venta / Devolución (`return`) / Merma (`ullage`)* y *Panel Modular de Reglas App Móvil* (Geocerca urbana `20 m` / sierra `65 m`, bloqueo de `Fake GPS`, horario GPS 2do plano, evidencias obligatorias y alertas de refrigeradores).
+   - **Estados UI:** `Datos Mock`, `Vacío` (`?escenario=vacio`), `Error` con botón de reintento (`?escenario=error`) y validaciones de formulario.
+   - **Contrato E2E:** `aguas-mirador/01-administracion-operativa.spec.ts` (`ADM-01`..`ADM-04`).
+
+2. **Módulo 2 — Almacén / Cámara Fría, Despacho de Cargas a Camiones y Liquidación Ciega (`/almacen-cargas`, `EntityId = "almacen-cargas"`):**
+   - **Sub-tabs:** *Cámara Fría y Kardex FEFO* (alertas de lotes lácteos `<= 4d`, entradas/ajustes/bajas), *Despacho de Cargas a Camiones* (validación contra stock disponible, prellenado de sugerencia IA y envío Push en estatus `NOTIFICADA` hacia la App Móvil) y *Corte y Liquidación Ciega* (conciliación física de botellas sanas + envases merma + arqueo de efectivo/transferencias/crédito con emisión de folio `LIQ-*`).
+   - **Contrato E2E:** `aguas-mirador/02-almacen-cargas-liquidacion.spec.ts` (`ALM-01`..`ALM-04`).
+
+3. **Módulo 3 — App Móvil del Repartidor `.NET MAUI` Preview (`/app-movil`, `EntityId = "app-movil-repartidor"`):**
+   - **Simulador de entorno en vivo:** Selector de repartidor, distancia GPS (`12 m`, `24 m` techo lámina, `85 m` fuera de geocerca), switch *Fake GPS (`Mock Location`)* y switch *Modo Sierra Sin Red (`Offline SQLite Outbox`)*.
+   - **Vistas táctiles:** *1. Semáforo nativo y Aceptación/Observación de Carga*, *2. Hoja de Ruta `#1..#N` y Alta de Prospecto en Calle* (que al registrar su 1ra venta se promueve automáticamente a `CLIENTE DIRECTO`), *3. Ejecución de Visita* (Check-in GPS, Autoventa, Devolución/Merma exigiendo foto, Visita Sin Venta con motivo obligatorio, PIN Crédito 6 dígitos, Censo de Frío, Solicitud de Refrigerador con foto del espacio y Bitácora Fotográfica de Refrigerador QR) y *4. Sincronización de Cola SQLite Offline*.
+   - **Contrato E2E (Viewport móvil `412×915`):** `aguas-mirador/03-app-movil-repartidor.spec.ts` (`MOV-01`..`MOV-04`).
+
+4. **Módulo 4 — Optimizador Inteligente de Rutas (`#1..#N`) y Monitor GPS en Vivo (`/optimizador-rutas`, `EntityId = "optimizador-rutas"`):**
+   - **Sub-tabs:** *Optimizador de Secuencia TSP 2-Opt* (calcula km y minutos ahorrados desde Planta El Mirador, respeta candados de ventana horaria, reordena pines en `RutaMapaLeaflet` y publica al celular del chofer) y *Monitor GPS de Camiones en Tiempo Real* (batería, velocidad, avance y bandeja de alertas antifraude/geocerca).
+   - **Contrato E2E:** `aguas-mirador/04-optimizador-rutas-gps.spec.ts` (`RUT-01`..`RUT-03`).
+
+5. **Módulo 5 — Crédito, Cobranza, Migración de Libreta Inicial y PIN Offline (`/credito-cobranza`, `EntityId = "credito-cobranza"`):**
+   - **Sub-tabs:** *Cartera, Límites y Abonos* (validación de abono contra saldo vivo y emisión de recibo `REC-*`), *Asistente de Carga de Saldos Iniciales (Libreta)* y *Generador de PIN Offline de 6 Dígitos* para autorizar pedidos por teléfono en zonas sin señal.
+   - **Contrato E2E:** `aguas-mirador/05-credito-cobranza.spec.ts` (`CRE-01`..`CRE-03`).
+
+6. **Módulo 6 — Planificación Diaria de Producción con IA + Clima + Cámara Fría (`/produccion-ia`, `EntityId = "produccion-ia"`):**
+   - **Flujos:** Simulador climático de Durango (*Calor 31.5°C*, *Templado 24°C*, *Frente Frío / Lluvia 15.5°C*), matriz de los 19 SKUs descontando existencias reales de Cámara Fría, edición manual por Jefe de Planta, aprobación de orden e ingreso de producción terminada a Cámara Fría.
+   - **Contrato E2E:** `aguas-mirador/06-produccion-ia.spec.ts` (`PRD-01`..`PRD-02`).
+
+7. **Módulo 7 — Activos en Comodato (Refrigeradores y Hieleras) + Comparativa Anual Transversal `YoY` (`/activos-comodato`, `EntityId = "activos-comodato"`):**
+   - **Sub-tabs:** *Padrón QR (`MIR-REF-*`) y Alertas de Rescate `>14d` sin compra*, *Bandeja de Solicitudes y Cotizaciones desde Campo* (foto del espacio, enlace directo a WhatsApp y aprobación asignando equipo QR disponible), *Bitácora Fotográfica y Avance de Censo* y *Centro Transversal YoY (Mes vs. Mismo Mes del Año Anterior)* + componente `<ComparativaYoYBanner />` integrado en todos los módulos del PWA.
+   - **Contrato E2E:** `aguas-mirador/07-comodatos-y-yoy-transversal.spec.ts` (`COM-01`..`COM-03`).
+
+### Archivos tocados (exclusivamente Capa UI PWA + Suite E2E)
+
+- `AguasMirador/AguasMirador.PWA/Modules/OperacionMocks/Models/MiradorOperacionMockModels.cs`
+- `AguasMirador/AguasMirador.PWA/Modules/OperacionMocks/Services/MiradorOperacionMockService.cs`
+- `AguasMirador/AguasMirador.PWA/Modules/OperacionMocks/Components/MockScenarioToolbar.razor`
+- `AguasMirador/AguasMirador.PWA/Modules/OperacionMocks/Components/ComparativaYoYBanner.razor`
+- `AguasMirador/AguasMirador.PWA/Modules/AdministracionOperativa/PageAdministracionOperativa.razor`
+- `AguasMirador/AguasMirador.PWA/Modules/AlmacenCargas/PageAlmacenCargas.razor`
+- `AguasMirador/AguasMirador.PWA/Modules/AppMovil/PageAppMovilRepartidor.razor`
+- `AguasMirador/AguasMirador.PWA/Modules/OptimizadorRutas/PageOptimizadorRutas.razor`
+- `AguasMirador/AguasMirador.PWA/Modules/CreditoCobranza/PageCreditoCobranza.razor`
+- `AguasMirador/AguasMirador.PWA/Modules/ProduccionIa/PageProduccionIa.razor`
+- `AguasMirador/AguasMirador.PWA/Modules/ActivosComodato/PageActivosComodato.razor`
+- `AguasMirador/AguasMirador.PWA/Modules/DashboardInteligencia/PageDashboardInteligencia.razor`
+- `AguasMirador/AguasMirador.PWA/Modules/DistribuidoresRutas/PageDistribuidoresRutas.razor`
+- `AguasMirador/AguasMirador.PWA/Modules/Clientes/PageClientes.razor`
+- `AguasMirador/AguasMirador.PWA/Pages/Index.razor`
+- `AguasMirador/AguasMirador.PWA/Shared/Common/ModalMenuHub.razor`
+- `AguasMirador/AguasMirador.PWA/Shared/MainLayout.razor`
+- `AguasMirador/AguasMirador.PWA/Shared/Workspace/WorkspaceService.cs`
+- `AguasMirador/AguasMirador.PWA/Program.cs`
+- `AguasMirador/AguasMirador.PWA/_Imports.razor`
+- `Test Proyecto/PruebasE2E/playwright.config.ts`
+- `Test Proyecto/PruebasE2E/aguas-mirador/01..07-*.spec.ts`
+- `Test Proyecto/e2e-admin/Services/PlaywrightCatalogService.cs`
+- `Test Proyecto/e2e-admin/Services/EnvironmentConfigService.cs`
+
+### Pendientes para la siguiente etapa (solo tras cierre de afinación UI con Alan)
+
+- Afinar visualmente con Dirección cada pantalla y flujo sobre los mocks.
+- Una vez congelada la UI, ejecutar Fases 1 a 8 de Backend (`TAMIA` SQL + `.Share` + `.API` + `.Mobile` MAUI nativo) manteniendo en verde los **23 tests Playwright** de `aguas-mirador`.
+

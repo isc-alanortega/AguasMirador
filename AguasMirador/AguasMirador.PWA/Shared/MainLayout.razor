@@ -13,6 +13,13 @@
 @using AguasMirador.PWA.Modules.DashboardInteligencia.Utiles
 @using AguasMirador.PWA.Modules.DistribuidoresRutas
 @using AguasMirador.PWA.Modules.DistribuidoresRutas.Utiles
+@using AguasMirador.PWA.Modules.AdministracionOperativa
+@using AguasMirador.PWA.Modules.AlmacenCargas
+@using AguasMirador.PWA.Modules.AppMovil
+@using AguasMirador.PWA.Modules.OptimizadorRutas
+@using AguasMirador.PWA.Modules.CreditoCobranza
+@using AguasMirador.PWA.Modules.ProduccionIa
+@using AguasMirador.PWA.Modules.ActivosComodato
 @using AguasMirador.PWA.Shared.Workspace
 @using AguasMirador.PWA.Shared.Common
 @using EngramaCoreStandar.Servicios
@@ -171,8 +178,7 @@
     private bool ShowWorkspaceTabs => tabsList.Count != 0 && !IsDocsRoute && !_forceHomeView;
 
     private bool IsHomeActive => !IsDocsRoute && !ShowWorkspaceTabs
-        && !Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("distribuidores-rutas", StringComparison.OrdinalIgnoreCase)
-        && !Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("clientes", StringComparison.OrdinalIgnoreCase);
+        && string.IsNullOrWhiteSpace(Navigation.ToBaseRelativePath(Navigation.Uri).Split('?')[0]);
 
     private async Task AbrirMenuHubAsync()
     {
@@ -301,6 +307,13 @@
         WorkspaceService.OnClienteExpedienteRequest += OpenClienteExpedienteTab;
         WorkspaceService.OnHomeRequest += GoHome;
         WorkspaceService.OnOpenMenuHubRequest += OnOpenMenuHubRequested;
+        WorkspaceService.OnAdministracionOperativaRequest += OpenAdministracionOperativaTab;
+        WorkspaceService.OnAlmacenCargasRequest += OpenAlmacenCargasTab;
+        WorkspaceService.OnAppMovilRepartidorRequest += OpenAppMovilRepartidorTab;
+        WorkspaceService.OnOptimizadorRutasRequest += OpenOptimizadorRutasTab;
+        WorkspaceService.OnCreditoCobranzaRequest += OpenCreditoCobranzaTab;
+        WorkspaceService.OnProduccionIaRequest += OpenProduccionIaTab;
+        WorkspaceService.OnActivosComodatoRequest += OpenActivosComodatoTab;
     }
 
     public void Dispose()
@@ -317,6 +330,104 @@
         WorkspaceService.OnClienteExpedienteRequest -= OpenClienteExpedienteTab;
         WorkspaceService.OnHomeRequest -= GoHome;
         WorkspaceService.OnOpenMenuHubRequest -= OnOpenMenuHubRequested;
+        WorkspaceService.OnAdministracionOperativaRequest -= OpenAdministracionOperativaTab;
+        WorkspaceService.OnAlmacenCargasRequest -= OpenAlmacenCargasTab;
+        WorkspaceService.OnAppMovilRepartidorRequest -= OpenAppMovilRepartidorTab;
+        WorkspaceService.OnOptimizadorRutasRequest -= OpenOptimizadorRutasTab;
+        WorkspaceService.OnCreditoCobranzaRequest -= OpenCreditoCobranzaTab;
+        WorkspaceService.OnProduccionIaRequest -= OpenProduccionIaTab;
+        WorkspaceService.OnActivosComodatoRequest -= OpenActivosComodatoTab;
+    }
+
+    private void OpenActivosComodatoTab()
+    {
+        var tab = new WorkspaceTab
+        {
+            Icono = Icons.Material.Rounded.Kitchen,
+            Text = "Refrigeradores y Comodatos",
+            TipoControl = typeof(PageActivosComodato),
+            EntityId = "activos-comodato"
+        };
+        if (IsDocsRoute) Navigation.NavigateTo("/");
+        WorkspaceService.AddComponenteTab(tab);
+    }
+
+    private void OpenProduccionIaTab()
+    {
+        var tab = new WorkspaceTab
+        {
+            Icono = Icons.Material.Rounded.PrecisionManufacturing,
+            Text = "Producción IA",
+            TipoControl = typeof(PageProduccionIa),
+            EntityId = "produccion-ia"
+        };
+        if (IsDocsRoute) Navigation.NavigateTo("/");
+        WorkspaceService.AddComponenteTab(tab);
+    }
+
+    private void OpenCreditoCobranzaTab()
+    {
+        var tab = new WorkspaceTab
+        {
+            Icono = Icons.Material.Rounded.AccountBalanceWallet,
+            Text = "Crédito y Cobranza",
+            TipoControl = typeof(PageCreditoCobranza),
+            EntityId = "credito-cobranza"
+        };
+        if (IsDocsRoute) Navigation.NavigateTo("/");
+        WorkspaceService.AddComponenteTab(tab);
+    }
+
+    private void OpenOptimizadorRutasTab()
+    {
+        var tab = new WorkspaceTab
+        {
+            Icono = Icons.Material.Rounded.AltRoute,
+            Text = "Optimizador Rutas y GPS",
+            TipoControl = typeof(PageOptimizadorRutas),
+            EntityId = "optimizador-rutas"
+        };
+        if (IsDocsRoute) Navigation.NavigateTo("/");
+        WorkspaceService.AddComponenteTab(tab);
+    }
+
+    private void OpenAppMovilRepartidorTab()
+    {
+        var tab = new WorkspaceTab
+        {
+            Icono = Icons.Material.Rounded.PhoneAndroid,
+            Text = "App Móvil Repartidor",
+            TipoControl = typeof(PageAppMovilRepartidor),
+            EntityId = "app-movil-repartidor"
+        };
+        if (IsDocsRoute) Navigation.NavigateTo("/");
+        WorkspaceService.AddComponenteTab(tab);
+    }
+
+    private void OpenAlmacenCargasTab()
+    {
+        var tab = new WorkspaceTab
+        {
+            Icono = Icons.Material.Rounded.Inventory2,
+            Text = "Almacén y Liquidación",
+            TipoControl = typeof(PageAlmacenCargas),
+            EntityId = "almacen-cargas"
+        };
+        if (IsDocsRoute) Navigation.NavigateTo("/");
+        WorkspaceService.AddComponenteTab(tab);
+    }
+
+    private void OpenAdministracionOperativaTab()
+    {
+        var tab = new WorkspaceTab
+        {
+            Icono = Icons.Material.Rounded.AdminPanelSettings,
+            Text = "Administración y Reglas",
+            TipoControl = typeof(PageAdministracionOperativa),
+            EntityId = "administracion-operativa"
+        };
+        if (IsDocsRoute) Navigation.NavigateTo("/");
+        WorkspaceService.AddComponenteTab(tab);
     }
 
     private void GoHome()
